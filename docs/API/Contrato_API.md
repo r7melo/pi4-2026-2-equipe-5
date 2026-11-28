@@ -966,46 +966,46 @@ O instalador faz login como qualquer usuário (perfil `InstaladorCampo`) e só v
 
 ## 5. Status da implementação
 
-Situação em 09/11/2026 no backend (linhas com data mais recente foram atualizadas nessa data) (`backend/Backend.Api`, .NET 8, PostgreSQL). Exemplos de chamadas em `backend/Backend.Api/Backend.Api.http` e no Swagger (`/api/docs`).
+Situação em 28/11/2026 no backend (`backend/Backend.Api`, .NET 8, PostgreSQL). "Sprint 5" marca o que entrou com as migrations de 22/11 (issues #120 a #125). Exemplos de chamadas em `backend/Backend.Api/Backend.Api.http` e no Swagger (`/api/docs`).
 
 Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na versão anterior do contrato, falta ajustar à revisão de 07/11 · 🔀 implementada em PR aberto · ⏳ pendente.
 
 | # | Rota | Situação |
 |---|---|---|
-| 1 | `POST /api/auth/login` | ⚠️ a resposta ainda leva `equipeId` (e o token também) |
-| 2 | `GET /api/auth/me` | ⚠️ ainda leva `equipeId` |
-| 3–5 | Senha (esqueci, redefinir, alterar) | ⏳ |
+| 1 | `POST /api/auth/login` | ✅ (Sprint 5) sem `equipeId`; o token leva id, perfil e versão da credencial |
+| 2 | `GET /api/auth/me` | ✅ (Sprint 5) sem `equipeId` |
+| 3–5 | Senha (esqueci, redefinir, alterar) | ✅ (Sprint 5) link de 1 hora e uso único; trocar a senha invalida os tokens. Sem `SMTP_HOST` o e-mail não sai |
 | 6, 8, 9 | Usuários (listar, editar, ativar) | ✅ (28/11/2026) |
 | 7 | `POST /api/usuarios` | ✅ (28/11/2026) senha inicial gerada e enviada por e-mail; sem `equipeId` |
 | 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
 | 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
-| 13 | `POST /api/obras` | ⚠️ ainda aceita criar cliente junto e recebe `pagamento.dataConfirmacao` |
-| 14 | `GET /api/obras/{id}` | ⚠️ ainda devolve `pagamento.dataConfirmacao` para Engenharia e Instalador (RF-26) |
-| 15 | `PUT /api/obras/{id}` | ⚠️ ainda recebe `pagamento.dataConfirmacao` |
+| 13 | `POST /api/obras` | ⚠️ ainda exige `pagamento.dataConfirmacao` e aceita criar cliente junto (formato que o front usa). Seguir o contrato depende de `pagamento.data_confirmacao` aceitar nulo (seção 6) |
+| 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
+| 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
 | 17 | `PATCH /api/obras/{id}/status` | ✅ (`emailNotificacaoEnviado` sempre `false`: e-mail não implementado) |
-| 18 | `GET /api/obras/{id}/materiais` | ⚠️ ainda usa `tipo` livre e devolve `custoUnitario` para todos |
-| 19 | `POST /api/obras/{id}/materiais` | ⚠️ ainda recebe `tipo` e `custoUnitario` em vez de `produtoId` |
-| 20 | `PATCH /api/materiais/{id}` | ⏳ |
-| 20a–20c | Produtos | ⏳ (depende da tabela `produto`) |
+| 18 | `GET /api/obras/{id}/materiais` | ✅ (Sprint 5) por produto; `custoUnitario` só para Administrador e Financeiro |
+| 19 | `POST /api/obras/{id}/materiais` | ✅ (Sprint 5) recebe `produtoId`; preço copiado do catálogo na inclusão |
+| 20 | `PATCH /api/materiais/{id}` | ✅ (Sprint 5) só o próximo status da ordem (Q12) |
+| 20a–20c | Produtos | ✅ (Sprint 5) |
 | 21 | `GET /api/obras/{id}/historico` | ✅ |
 | 22–25 | Comentários | ✅ |
-| 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ⏳ (dependem de `equipe_integrante`) |
-| 28 | `GET /api/programacoes` | ⚠️ equipe fixa (`equipeId`), sem o objeto `equipe` |
-| 29 | `POST /api/programacoes` | ⚠️ recebe `equipeId` fixo em vez de `pessoasPrevistas`/`integrantesIds` |
-| 30 | `PUT /api/programacoes/{id}/reordenar` | ⚠️ propaga pela mesma equipe fixa, não por integrantes em comum |
+| 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ✅ (Sprint 5) |
+| 28 | `GET /api/programacoes` | ✅ (Sprint 5) com o objeto `equipe` (equipe temporal) |
+| 29 | `POST /api/programacoes` | ✅ (Sprint 5) recebe `pessoasPrevistas` e `integrantesIds`; conflito por instalador (409) |
+| 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (Sprint 5) propaga pelas programações com integrantes em comum |
 | 31, 32 | Custos | ✅ (28/11/2026) |
 | 33, 34 | Relatório de custo e DRE | ✅ (28/11/2026) no `CustosController` |
 | 35, 36 | Exportações | ✅ (28/11/2026) PDF e XLSX gerados no backend, até 1.000 registros |
-| 37 | `GET /api/instalador/instalacoes` | ✅ com a ressalva abaixo (sem `dataEntrada`/`dataSaida`) |
-| 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ com a ressalva abaixo |
+| 37 | `GET /api/instalador/instalacoes` | ✅ (Sprint 5) pelo vínculo em `equipe_integrante`, com `dataEntrada`/`dataSaida` |
+| 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ (Sprint 5) pelo vínculo em `equipe_integrante` |
 | 39 | `GET /api/instalador/manutencoes` | ✅ com a ressalva abaixo |
-| 40, 41 | Concluir e comentar manutenção | ✅ (28/11/2026) com a mesma ressalva da rota 39 (equipe fixa da manutenção) |
+| 40, 41 | Concluir e comentar manutenção | ✅ (28/11/2026) com a ressalva abaixo |
 | 42, 43 | Cronograma compartilhado | ✅ (28/11/2026) link válido por 30 dias |
-| — | `GET /api/equipes` | Implementada na versão anterior; sai com a equipe temporal |
+| — | `GET /api/equipes` | Fora do contrato: continua no backend porque o front ainda chama; sai quando o front deixar de usar |
 
-**Ressalva das rotas 37 a 39:** enquanto o banco tiver equipe fixa (`usuario.id_equipe`, `programacao_obra.id_equipe`), o backend identifica a equipe do instalador pelo token e filtra por ela. O resultado é o mesmo do contrato para quem está numa equipe fixa: as datas da programação são o período em que ele está escalado. Quando `equipe_integrante` existir, só a consulta muda: o filtro passa a ser "integra ou integrou a equipe da programação" e a rota 37 ganha `dataEntrada`/`dataSaida`. O formato da resposta e as regras de acesso não mudam.
+**Ressalva das rotas 39 a 41:** a manutenção ainda é ligada à equipe fixa (`manutencao.id_equipe`), e o backend encontra a equipe do instalador por `usuario.id_equipe`. Instalador cadastrado depois da Sprint 5, que só entra em equipes temporais, não vê manutenções. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal (seção 6).
 
 ### 5.1 Correspondência com a numeração anterior
 
@@ -1028,12 +1028,10 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 
 ## 6. Divergências em aberto com o banco
 
-O schema atual (`database/01_schema.sql` + migrations) ainda segue o modelo anterior à revisão de 07/11/2026. Para implementar as rotas novas, o banco precisa de:
+As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
-- **Equipe temporal:** `equipe` ligada 1:1 a `programacao_obra` (`id_programacao`, `pessoas_previstas`) e a tabela `equipe_integrante` (`id_equipe`, `id_usuario`, `data_entrada`, `data_saida`), com a restrição de sobreposição por instalador. Hoje existem `usuario.id_equipe`, `programacao_obra.id_equipe` e `equipe_instalador` (equipe fixa). Afeta as rotas 1, 2, 7, 26 a 30 e 37 a 41.
-- **Catálogo de produtos:** tabela `produto` (`nome`, `tipo`, `unidade`, `preco_unitario`, `ativo`) e `material.id_produto` no lugar de `material.tipo`. Afeta as rotas 18 a 20c, 33 e 38.
-- **Status `EmSolicitacao`** em `status_logistico_enum`, como status inicial do material. Afeta as rotas 19 e 20.
-- **Senha (RF-21) e invalidação de tokens (RF-22):** tabela para os tokens de redefinição (hash do token, usuário, expiração, uso) e um marcador por usuário para invalidar os JWT emitidos antes de uma troca de senha, perfil ou desativação (ex.: `usuario.tokens_validos_desde`). Afeta as rotas 3 a 5, 8 e 9.
+- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 continua exigindo `pagamento.dataConfirmacao`. Afeta a rota 13.
+- **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 
 ## 7. Próximos passos
