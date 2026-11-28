@@ -980,7 +980,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
 | 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
-| 13 | `POST /api/obras` | ⚠️ ainda exige `pagamento.dataConfirmacao` e aceita criar cliente junto (formato que o front usa). Seguir o contrato depende de `pagamento.data_confirmacao` aceitar nulo (seção 6) |
+| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, grava o dia do cadastro, porque `pagamento.data_confirmacao` é `NOT NULL` (seção 6) |
 | 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |

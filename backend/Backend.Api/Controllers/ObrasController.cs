@@ -16,14 +16,17 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
     // clienteNome, cidade e cpfCnpj soltos são o formato anterior, aceito enquanto o front não usa "cliente".
     public record CriarObraEntrada(int? ClienteId, ClienteEntrada? Cliente, string? ClienteNome, string? Cidade,
         string? CpfCnpj, string? Categoria, int? QuantidadePaineis, int? QuantidadeInversores, string? Endereco,
-        string? Descricao, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, PagamentoEntrada? Pagamento);
+        string? Descricao, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, PagamentoEntrada? Pagamento,
+        int? PrazoContratualDias);
     public record EditarObraEntrada(string? Cidade, string? Categoria, int? QuantidadePaineis,
         int? QuantidadeInversores, string? Endereco, string? Descricao, DateOnly? DataInicioEstimada,
         DateOnly? DataFimEstimada, PagamentoEntrada? Pagamento);
     public record MoverStatusEntrada(string? StatusNovo, string? Observacao);
     public record MaterialEntrada(int? ProdutoId, int? Quantidade);
 
-    // Rota 7 — UC-01, RF-03
+    /// <summary>Cadastra obra (rota 13, RF-03).</summary>
+    /// <remarks>Formato do contrato: clienteId e prazoContratualDias. Ainda aceita o formato anterior do front
+    /// (pagamento.prazoContratualDias, pagamento.dataConfirmacao e cliente novo em cliente).</remarks>
     [Authorize(Roles = Perfis.Gestao)]
     [HttpPost]
     public async Task<IActionResult> Criar(CriarObraEntrada e)
@@ -32,10 +35,12 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
             return Validacao("quantidadePaineis é obrigatório e deve ser maior que zero.");
         if (e.QuantidadeInversores < 0)
             return Validacao("quantidadeInversores não pode ser negativo.");
-        if (e.Pagamento?.PrazoContratualDias is null or <= 0)
-            return Validacao("pagamento.prazoContratualDias é obrigatório e deve ser maior que zero.");
-        if (e.Pagamento?.DataConfirmacao is null)
-            return Validacao("pagamento.dataConfirmacao é obrigatório.");
+        // Contrato: prazoContratualDias solto. pagamento { prazoContratualDias, dataConfirmacao } é o formato que o front usa.
+        if ((e.PrazoContratualDias ?? e.Pagamento?.PrazoContratualDias) is not int prazo || prazo <= 0)
+            return Validacao("prazoContratualDias é obrigatório e deve ser maior que zero.");
+        // shortcut: pagamento.data_confirmacao é NOT NULL no banco; sem a data, grava o dia do cadastro (o front já faz
+        // isso). Quando a coluna aceitar nulo, gravar nulo e deixar a data para o Financeiro (rota 32).
+        var dataConfirmacao = e.Pagamento?.DataConfirmacao ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));
         if (e.DataFimEstimada < e.DataInicioEstimada)
             return Validacao("dataFimEstimada não pode ser anterior a dataInicioEstimada.");
         if (e.Categoria is not null && !Categorias.Contains(e.Categoria))
@@ -60,8 +65,7 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
         {
             var obra = banco.CriarObra(e.ClienteId, clienteNovo, e.Categoria, e.QuantidadePaineis.Value,
                 e.QuantidadeInversores, e.Endereco.Trim(), Limpar(e.Descricao), e.DataInicioEstimada,
-                e.DataFimEstimada, e.Pagamento.DataConfirmacao.Value, e.Pagamento.PrazoContratualDias.Value,
-                this.UsuarioAtualId());
+                e.DataFimEstimada, dataConfirmacao, prazo, this.UsuarioAtualId());
             await notificador.ObraAtualizadaAsync();
             return Created($"/api/obras/{obra.Id}", obra);
         }
