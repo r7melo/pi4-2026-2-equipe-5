@@ -997,7 +997,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 30 | `PUT /api/programacoes/{id}/reordenar` | ⚠️ propaga pela mesma equipe fixa, não por integrantes em comum |
 | 31, 32 | Custos | ✅ (28/11/2026) |
 | 33, 34 | Relatório de custo e DRE | 🔀 PR #112 (`feat/backend-autorizacao-backup`) |
-| 35, 36 | Exportações | ⏳ |
+| 35, 36 | Exportações | ✅ (28/11/2026) PDF e XLSX gerados no backend, até 1.000 registros |
 | 37 | `GET /api/instalador/instalacoes` | ✅ com a ressalva abaixo (sem `dataEntrada`/`dataSaida`) |
 | 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ com a ressalva abaixo |
 | 39 | `GET /api/instalador/manutencoes` | ✅ com a ressalva abaixo |
