@@ -9,9 +9,6 @@ namespace Backend.Api.Controllers;
 [Authorize(Roles = Perfis.Gestao)]
 public class ClientesController(BancoDados banco) : ControllerBase
 {
-    public record ClienteEntrada(string? Nome, string? CpfCnpj, string? Cidade, string? Endereco,
-        string? Telefone, string? Email, string? DadosContrato);
-
     /// <summary>Lista os clientes com a quantidade de obras vinculadas (rota 10).</summary>
     /// <param name="nome">Parte do nome.</param>
     /// <param name="page">Página, a partir de 1.</param>
@@ -27,7 +24,7 @@ public class ClientesController(BancoDados banco) : ControllerBase
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
-    public IActionResult Criar(ClienteEntrada e) => Executar(() =>
+    public IActionResult Criar(ObrasController.ClienteEntrada e) => Executar(() =>
     {
         var cliente = banco.CriarCliente(Banco(e));
         return Created($"/api/clientes/{cliente.Id}", cliente);
@@ -39,7 +36,7 @@ public class ClientesController(BancoDados banco) : ControllerBase
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
-    public IActionResult Editar(int id, ClienteEntrada e) => Executar(() =>
+    public IActionResult Editar(int id, ObrasController.ClienteEntrada e) => Executar(() =>
         banco.EditarCliente(id, Banco(e)) is { } cliente ? Ok(cliente) : NaoEncontrado(id));
 
     /// <summary>Exclui cliente sem obras vinculadas, inclusive excluídas (rota 10b).</summary>
@@ -50,7 +47,7 @@ public class ClientesController(BancoDados banco) : ControllerBase
     public IActionResult Excluir(int id) => Executar(() =>
         banco.ExcluirCliente(id, this.UsuarioAtualId()) ? NoContent() : NaoEncontrado(id));
 
-    static ClienteNovoBanco Banco(ClienteEntrada e) =>
+    static ClienteNovoBanco Banco(ObrasController.ClienteEntrada e) =>
         new(e.Nome!, e.CpfCnpj!, e.Cidade, e.Endereco, e.Telefone, e.Email, e.DadosContrato);
 
     static ObjectResult NaoEncontrado(int id) => Erro.Criar(404, "CLIENTE_NOT_FOUND", $"Cliente {id} não encontrado.");
