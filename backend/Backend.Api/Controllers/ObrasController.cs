@@ -126,6 +126,29 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
         return Ok(Detalhe(obra, User.VeValores()));
     }
 
+    /// <summary>Exclusão lógica da obra (rota 16, RF-03).</summary>
+    /// <remarks>Sai das listagens, do Kanban e do Gantt (programações futuras removidas); histórico,
+    /// comentários e custos ficam. Obra EmAndamento não pode ser excluída.</remarks>
+    [Authorize(Roles = Perfis.Gestao)]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Excluir(int id)
+    {
+        try
+        {
+            if (!banco.ExcluirObra(id, this.UsuarioAtualId())) return ObraNaoEncontrada(id);
+        }
+        catch (RegraVioladaException ex)
+        {
+            return Erro.Criar(ex.Status, ex.Code, ex.Message);
+        }
+        await notificador.ObraAtualizadaAsync();
+        await notificador.ProgramacaoAtualizadaAsync();
+        return NoContent();
+    }
+
     // Rota 11 — UC-02, RF-04, RF-06, RF-10, RF-13
     [Authorize(Roles = Perfis.Gestao)]
     [HttpPatch("{id:int}/status")]

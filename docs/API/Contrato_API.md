@@ -983,7 +983,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 13 | `POST /api/obras` | ⚠️ ainda aceita criar cliente junto e recebe `pagamento.dataConfirmacao` |
 | 14 | `GET /api/obras/{id}` | ⚠️ ainda devolve `pagamento.dataConfirmacao` para Engenharia e Instalador (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ⚠️ ainda recebe `pagamento.dataConfirmacao` |
-| 16 | `DELETE /api/obras/{id}` | ⏳ |
+| 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
 | 17 | `PATCH /api/obras/{id}/status` | ✅ (`emailNotificacaoEnviado` sempre `false`: e-mail não implementado) |
 | 18 | `GET /api/obras/{id}/materiais` | ⚠️ ainda usa `tipo` livre e devolve `custoUnitario` para todos |
 | 19 | `POST /api/obras/{id}/materiais` | ⚠️ ainda recebe `tipo` e `custoUnitario` em vez de `produtoId` |
