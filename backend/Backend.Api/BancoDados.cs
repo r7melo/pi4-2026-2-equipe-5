@@ -16,7 +16,7 @@ public sealed record ClienteNovoBanco(string Nome, string CpfCnpj, string? Cidad
     string? Telefone, string? Email, string? DadosContrato);
 public sealed record ObraCriadaBanco(int Id, string Status, int ClienteId, string? Categoria,
     int QuantidadePaineis, int? QuantidadeInversores, string Endereco, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, DateOnly? DataInicioReal,
-    DateOnly? DataFimReal, DateTime CriadoEm);
+    DateOnly? DataFimReal, DateTime CriadoEm, string? Descricao, int PrazoContratualDias);
 public sealed record MovimentoBanco(int Id, string StatusAnterior, string StatusNovo,
     DateTime DataAlteracao, bool EmailNotificacaoEnviado, bool Alterado, string[] Permitidos);
 public sealed record AutorBanco(int Id, string Nome);
@@ -204,7 +204,7 @@ public sealed partial class BancoDados(string connectionString)
         }
         transacao.Commit();
         return new ObraCriadaBanco(obraId, status, idCliente, categoria, quantidadePaineis, quantidadeInversores,
-            endereco, inicio, fim, null, null, criadoEm);
+            endereco, inicio, fim, null, null, criadoEm, descricao, prazo);
     }
 
     // Campos nulos mantêm o valor atual.
