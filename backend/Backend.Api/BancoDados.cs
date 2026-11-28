@@ -161,7 +161,7 @@ public sealed partial class BancoDados(string connectionString)
             using var busca = Comando(conexao, transacao,
                 "SELECT id FROM cliente WHERE cpf_cnpj = @cpf", ("cpf", novo.CpfCnpj));
             if (busca.ExecuteScalar() is int existente)
-                throw new RegraVioladaException(409, "CPF_CNPJ_ALREADY_EXISTS",
+                throw new RegraVioladaException(409, "CPF_CNPJ_DUPLICADO",
                     $"CPF/CNPJ já cadastrado para o cliente {existente}. Informe o clienteId para usar esse cliente.");
             using var inserirCliente = Comando(conexao, transacao, """
                 INSERT INTO cliente (nome, cpf_cnpj, cidade, endereco, telefone, email, dados_contrato)
