@@ -70,20 +70,23 @@ await Caso("Falha na auditoria reverte custos e historico", async (cs, db) =>
     Check(antes == await Snapshot(cs), "Falha de auditoria deixou custos/historico parcial.");
 });
 
-await Caso("Instalacoes: equipe, kit sem custos, projeto/instrucoes e exclusao", async (cs, db) =>
+await Caso("Instalacoes: equipe temporal, kit sem custos, projeto/instrucoes e exclusao", async (cs, db) =>
 {
+    // Sprint 5: o vinculo vem de equipe_integrante, que a migration preenche a partir da equipe fixa do seed.
+    var equipe1 = await Scalar<int>(cs, "SELECT id FROM usuario WHERE id_equipe=1 AND id_perfil=5 ORDER BY id LIMIT 1");
+    var equipe2 = await Scalar<int>(cs, "SELECT id FROM usuario WHERE id_equipe=2 AND id_perfil=5 ORDER BY id LIMIT 1");
     await Sql(cs, "UPDATE obra SET projeto_arquivo='projeto-301.pdf', instrucoes='Fixar estrutura antes dos paineis.' WHERE id=301");
-    var lista = db.ListarInstalacoesEquipe(1);
+    var lista = db.ListarInstalacoes(equipe1);
     Check(lista.Count == 3 && lista.All(i => i.ObraId is 301 or 302 or 309), "Lista vazou outra equipe.");
-    var item = db.BuscarInstalacaoEquipe(301, 1)!;
+    var item = db.BuscarInstalacao(301, equipe1)!;
     Check(item.Projeto.Arquivo == "projeto-301.pdf" && item.Instrucoes!.StartsWith("Fixar") && item.Kit.Count == 3, "Detalhe incompleto.");
     var json = JsonSerializer.Serialize(item);
     Check(!json.Contains("Custo") && !json.Contains("Senha") && !json.Contains("Email") && !json.Contains("ValorObra"), "Detalhe de instalacao expoe dados sensiveis.");
     Check(typeof(KitInstalacaoBanco).GetProperties().Select(p => p.Name).Order().SequenceEqual(new[] { "Quantidade", "Tipo" }), "Kit inclui campos financeiros.");
-    Check(db.BuscarInstalacaoEquipe(301, 2) is null && db.BuscarInstalacaoEquipe(999999, 1) is null, "Detalhe de outra equipe/ausente foi exposto.");
-    Check(db.ListarInstalacoesEquipe(999999).Count == 0, "Equipe inexistente nao retorna lista vazia.");
+    Check(db.BuscarInstalacao(301, equipe2) is null && db.BuscarInstalacao(999999, equipe1) is null, "Detalhe de outra equipe/ausente foi exposto.");
+    Check(db.ListarInstalacoes(999999).Count == 0, "Usuario inexistente nao retorna lista vazia.");
     await Sql(cs, "UPDATE obra SET excluida_em=now() WHERE id=301");
-    Check(db.BuscarInstalacaoEquipe(301, 1) is null && db.ListarInstalacoesEquipe(1).All(i => i.ObraId != 301), "Instalacao excluida foi exposta.");
+    Check(db.BuscarInstalacao(301, equipe1) is null && db.ListarInstalacoes(equipe1).All(i => i.ObraId != 301), "Instalacao excluida foi exposta.");
 });
 
 await Caso("Manutencoes: filtro, equipe e dados invalidos sem efeitos", async (cs, db) =>
@@ -161,12 +164,15 @@ async Task Caso(string nome, Func<string, BancoDados, Task> teste)
         var banco = "pi4_operacoes_" + Guid.NewGuid().ToString("N");
         var cs = new NpgsqlConnectionStringBuilder(admin) { Database = banco }.ConnectionString;
         await Sql(admin, $"CREATE DATABASE \"{banco}\"");
-        try { await Sql(cs, schema); await Sql(cs, seed); await teste(cs, new(cs)); }
+        try { await Sql(cs, schema); await Sql(cs, seed); await Migrar(cs); await teste(cs, new(cs)); }
         finally { NpgsqlConnection.ClearAllPools(); await Sql(admin, $"DROP DATABASE \"{banco}\" WITH (FORCE)"); }
         passou++; Console.WriteLine("PASSOU: " + nome);
     }
     catch (Exception e) { falhou++; Console.WriteLine($"FALHOU: {nome}: {e}"); }
 }
+// Migrations da Sprint 5, como a API faz ao subir (o migrador e internal na API).
+static Task Migrar(string cs) => (Task)typeof(BancoDados).Assembly.GetType("Backend.Api.SchemaMigrator", true)!
+    .GetMethod("ApplyAndValidateAsync")!.Invoke(null, [cs])!;
 static async Task Sql(string cs, string sql) { await using var c = new NpgsqlConnection(cs); await c.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c); await cmd.ExecuteNonQueryAsync(); }
 static async Task<T> Scalar<T>(string cs, string sql) { await using var c = new NpgsqlConnection(cs); await c.OpenAsync(); await using var cmd = new NpgsqlCommand(sql, c); return (T)(await cmd.ExecuteScalarAsync())!; }
 static Task<string> Snapshot(string cs) => Scalar<string>(cs, "SELECT jsonb_build_object('custos',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM relatorio_custo t),'historico',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM historico_obra t),'audit',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM audit_log t),'manutencao',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM manutencao t),'comentario',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM comentario t))::text");

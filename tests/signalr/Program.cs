@@ -44,7 +44,7 @@ await Case("Preflight com credenciais aceita localhost e rejeita origem externa"
 
 await Case("Negociacao real exige JWT valido e perfil autorizado", async () =>
 {
-    foreach (var role in new[] { Perfis.Administrador, Perfis.Engenharia, Perfis.Financeiro, Perfis.Instalador, "EngenhariaObras" })
+    foreach (var role in new[] { Perfis.Administrador, Perfis.Engenharia, Perfis.Financeiro, Perfis.Instalador })
     {
         using var response = await Negotiate(http, Token(role));
         Check(response.StatusCode == HttpStatusCode.OK, $"Perfil {role} perdeu acesso ao hub.");
@@ -52,10 +52,11 @@ await Case("Negociacao real exige JWT valido e perfil autorizado", async () =>
         Check(body.Contains("connectionToken") && body.Contains("WebSockets"), "Nao respondeu negociacao SignalR.");
     }
     foreach (var token in new string?[] { null, Token(Perfis.Engenharia, expires: DateTime.UtcNow.AddMinutes(-1)),
-                 Token(Perfis.Engenharia, key: "assinatura-invalida-exclusiva-deste-teste-2026") })
+                 Token(Perfis.Engenharia, key: "assinatura-invalida-exclusiva-deste-teste-2026"),
+                 Token("EngenhariaObras", semVersao: true) })
     {
         using var denied = await Negotiate(http, token);
-        Check(denied.StatusCode == HttpStatusCode.Unauthorized, "Hub aceitou token ausente, expirado ou adulterado.");
+        Check(denied.StatusCode == HttpStatusCode.Unauthorized, "Hub aceitou token ausente, expirado, adulterado ou sem versao.");
     }
     using var reader = await Negotiate(http, Token("VisualizadorLeitor"));
     Check(reader.StatusCode == HttpStatusCode.Forbidden, "Perfil sem permissao recebeu acesso ao hub.");
@@ -153,20 +154,25 @@ await Case("Duas sessoes reais recebem os cinco topicos sem payload somente apos
         async () => await Scalar<string>(db.Connection, $"SELECT status::text FROM obra WHERE id={id}") == "NoDeposito");
     await Mutate("ObraAtualizada", HttpMethod.Patch, $"/api/obras/{id}/status", new { statusNovo = "Separado" }, HttpStatusCode.OK,
         async () => await Scalar<string>(db.Connection, $"SELECT status::text FROM obra WHERE id={id}") == "Separado");
+    var produto = await Scalar<int>(db.Connection, "SELECT min(id) FROM produto WHERE ativo");
     await Mutate("MaterialAtualizado", HttpMethod.Post, $"/api/obras/{id}/materiais",
-        new { tipo = "Material SignalR", quantidade = 2, custoUnitario = 12.34m, statusLogistico = "Comprado" }, HttpStatusCode.Created,
-        async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM material WHERE id_obra={id} AND tipo='Material SignalR'") == 1);
+        new { produtoId = produto, quantidade = 2 }, HttpStatusCode.Created,
+        async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM material WHERE id_obra={id} AND id_produto={produto}") == 1);
     await Mutate("ComentarioCriado", HttpMethod.Post, $"/api/obras/{id}/comentarios",
         new { descricao = "Comentario SignalR", tipo = "Cartao" }, HttpStatusCode.Created,
         async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM comentario WHERE id_obra={id} AND descricao='Comentario SignalR'") == 1
             && await Scalar<long>(db.Connection, $"SELECT count(*) FROM historico_obra WHERE id_obra={id} AND observacao='Comentario SignalR'") == 1);
+    // Equipe temporal (Sprint 5): o mesmo instalador nas duas programacoes faz a reordenacao propagar.
+    var instaladorLivre = await Scalar<int>(db.Connection, "SELECT id FROM usuario WHERE id_equipe=10 AND id_perfil=5 ORDER BY id LIMIT 1");
     var schedule = await Mutate("ProgramacaoCriada", HttpMethod.Post, "/api/programacoes",
-        new { obraId = id, equipeId = 10, dataInicio = "2030-01-07", prioridade = 1 }, HttpStatusCode.Created,
-        async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM programacao_obra WHERE id_obra={id} AND id_equipe=10") == 1
+        new { obraId = id, dataInicio = "2030-01-07", prioridade = 1, pessoasPrevistas = 1, integrantesIds = new[] { instaladorLivre } },
+        HttpStatusCode.Created,
+        async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM equipe_integrante i JOIN programacao_obra p ON p.id = i.id_programacao WHERE p.id_obra={id} AND i.id_usuario={instaladorLivre}") == 1
             && await Scalar<string>(db.Connection, $"SELECT status::text FROM obra WHERE id={id}") == "EmAndamento");
     var following = await Mutate("ProgramacaoCriada", HttpMethod.Post, "/api/programacoes",
-        new { obraId = 304, equipeId = 10, dataInicio = "2030-01-09", prioridade = 2 }, HttpStatusCode.Created,
-        async () => await Scalar<long>(db.Connection, "SELECT count(*) FROM programacao_obra WHERE id_obra=304 AND id_equipe=10") == 1);
+        new { obraId = 304, dataInicio = "2030-01-09", prioridade = 2, pessoasPrevistas = 1, integrantesIds = new[] { instaladorLivre } },
+        HttpStatusCode.Created,
+        async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM equipe_integrante i JOIN programacao_obra p ON p.id = i.id_programacao WHERE p.id_obra=304 AND i.id_usuario={instaladorLivre}") == 1);
     var scheduleId = schedule.GetProperty("id").GetInt32();
     var followingId = following.GetProperty("id").GetInt32();
     var reordered = await Mutate("ProgramacaoAtualizada", HttpMethod.Put, $"/api/programacoes/{scheduleId}/reordenar",
@@ -182,7 +188,9 @@ await Case("Duas sessoes reais recebem os cinco topicos sem payload somente apos
     using var agenda = await Send(client, installer, HttpMethod.Get, "/api/programacoes");
     Check(agenda.StatusCode == HttpStatusCode.OK, "Consulta da propria equipe regrediu.");
     var rows = await agenda.Content.ReadFromJsonAsync<JsonElement>();
-    Check(rows.EnumerateArray().All(row => row.GetProperty("equipeId").GetInt32() == 7), "Cronograma vazou outra equipe.");
+    var instalador07 = await Scalar<int>(db.Connection, "SELECT id FROM usuario WHERE email='instalador07@zl.com.br'");
+    Check(rows.GetArrayLength() > 0 && rows.EnumerateArray().All(row => row.GetProperty("equipe").GetProperty("integrantes")
+        .EnumerateArray().Any(i => i.GetProperty("usuarioId").GetInt32() == instalador07)), "Cronograma vazou outra equipe.");
 }));
 
 await Case("Mutacoes recusadas por 400, 403, 404 e 409 nao publicam nem alteram os dados", () => WithApi(async (db, api, client) =>
@@ -193,11 +201,11 @@ await Case("Mutacoes recusadas por 400, 403, 404 e 409 nao publicam nem alteram 
     var rejected = new (HttpMethod Method, string Path, object Body, string Role, HttpStatusCode Status)[]
     {
         (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="Concluido" }, Perfis.Engenharia, HttpStatusCode.BadRequest),
-        (HttpMethod.Post, "/api/obras/301/materiais", new { tipo="Invalido", quantidade=-1 }, Perfis.Engenharia, HttpStatusCode.BadRequest),
+        (HttpMethod.Post, "/api/obras/301/materiais", new { produtoId=1, quantidade=-1 }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Post, "/api/obras/301/comentarios", new { descricao=" " }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="NoDeposito" }, Perfis.Financeiro, HttpStatusCode.Forbidden),
         (HttpMethod.Put, "/api/obras/999999", new { descricao="Inexistente" }, Perfis.Engenharia, HttpStatusCode.NotFound),
-        (HttpMethod.Post, "/api/programacoes", new { obraId=304, equipeId=7, dataInicio="2026-10-09" }, Perfis.Engenharia, HttpStatusCode.Conflict),
+        (HttpMethod.Post, "/api/programacoes", new { obraId=304, dataInicio="2026-10-09", pessoasPrevistas=1, integrantesIds=new[] { 14 } }, Perfis.Engenharia, HttpStatusCode.Conflict),
         (HttpMethod.Put, "/api/programacoes/999999/reordenar", new { novaDataInicio="2030-01-07" }, Perfis.Engenharia, HttpStatusCode.NotFound),
     };
     foreach (var item in rejected)
@@ -229,17 +237,30 @@ await Case("Falha PostgreSQL real reverte criacao composta e nao publica evento"
 await Case("Falha do transporte preserva resposta e gravacao concluida", async () =>
 {
     await using var db = await TestDatabase.Create(admin);
+    var produto = await Scalar<int>(db.Connection, "SELECT min(id) FROM produto WHERE ativo");
+    var antes = await Scalar<long>(db.Connection, "SELECT count(*) FROM material WHERE id_obra=301");
     var proxy = new FailingProxy(async () =>
-        Check(await Scalar<long>(db.Connection, "SELECT count(*) FROM material WHERE tipo='SignalR transporte indisponivel'") == 1,
+        Check(await Scalar<long>(db.Connection, "SELECT count(*) FROM material WHERE id_obra=301") == antes + 1,
             "Tentou notificar antes de a gravacao estar visivel em outra conexao."));
     var notifier = new ObrasNotificador(new TestHubContext(proxy), NullLogger<ObrasNotificador>.Instance);
-    var controller = new ObrasController(new BancoDados(db.Connection), notifier);
+    var controller = new ObrasController(new BancoDados(db.Connection), notifier)
+    {
+        // A inclusao de material registra o autor (usuario 1 do seed, Engenharia no papel).
+        ControllerContext = new ControllerContext
+        {
+            HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    [new System.Security.Claims.Claim("sub", "1"), new System.Security.Claims.Claim("perfil", Perfis.Engenharia)], "Teste")),
+            },
+        },
+    };
     var response = await controller.RegistrarMaterial(301,
-        new ObrasController.MaterialEntrada("SignalR transporte indisponivel", 1, 1m, "Comprado"));
+        new ObrasController.MaterialEntrada(produto, 1));
     Check(response is CreatedResult { StatusCode: 201 }, "Falha do envio alterou sucesso REST.");
     Check(proxy.Attempts == 1 && proxy.LastTopic == "MaterialAtualizado" && proxy.ArgumentCount == 0 && proxy.BeforeFailureCompleted,
         "Envio nao foi exercitado sem payload depois do commit.");
-    Check(await Scalar<long>(db.Connection, "SELECT count(*) FROM material WHERE tipo='SignalR transporte indisponivel'") == 1,
+    Check(await Scalar<long>(db.Connection, "SELECT count(*) FROM material WHERE id_obra=301") == antes + 1,
         "Falha de transporte reverteu gravacao concluida.");
     // O mesmo caminho de falha protege todos os topicos, sem mocks na aplicacao em producao.
     await notifier.ObraAtualizadaAsync(); await notifier.ProgramacaoCriadaAsync();
@@ -310,9 +331,11 @@ static Task<string> Snapshot(string connection) => Scalar<string>(connection, ""
       'historico',(SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM historico_obra t))::text
     """);
 
-string Token(string role, DateTime? expires = null, string? key = null) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+// cv = versao da credencial do usuario 1 no seed (0); sem cv o token e recusado como os emitidos antes do RF-22.
+string Token(string role, DateTime? expires = null, string? key = null, bool semVersao = false) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
 {
-    Claims = new Dictionary<string, object> { ["sub"] = "1", ["perfil"] = role },
+    Claims = semVersao ? new Dictionary<string, object> { ["sub"] = "1", ["perfil"] = role }
+        : new Dictionary<string, object> { ["sub"] = "1", ["perfil"] = role, ["cv"] = "0" },
     Expires = expires ?? DateTime.UtcNow.AddMinutes(5),
     IssuedAt = DateTime.UtcNow.AddMinutes(-2),
     NotBefore = DateTime.UtcNow.AddMinutes(-2),
@@ -426,6 +449,9 @@ sealed class TestDatabase(string admin, string name, string connection) : IAsync
         {
             await Sql(fixture.Connection, await File.ReadAllTextAsync("database/01_schema.sql"));
             await Sql(fixture.Connection, await File.ReadAllTextAsync("database/02_seed.sql"));
+            // Migrations da Sprint 5 tambem para os casos que usam o controller sem subir a API.
+            await (Task)typeof(BancoDados).Assembly.GetType("Backend.Api.SchemaMigrator", true)!
+                .GetMethod("ApplyAndValidateAsync")!.Invoke(null, [fixture.Connection])!;
             return fixture;
         }
         catch { await fixture.DisposeAsync(); throw; }
