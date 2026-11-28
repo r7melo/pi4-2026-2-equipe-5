@@ -53,13 +53,13 @@ await Case("Cliente invalido e rejeitado antes de persistir", () => Database(asy
 
 await Case("CPF/CNPJ duplicado e concorrente depende da constraint real", () => Database(async (connection, banco) =>
 {
-    Rule(() => banco.CriarCliente(Cliente("Duplicado", "12.345.678/0001-95")), 409, "CPF_CNPJ_ALREADY_EXISTS");
+    Rule(() => banco.CriarCliente(Cliente("Duplicado", "12.345.678/0001-95")), 409, "CPF_CNPJ_DUPLICADO");
     using var barrier = new Barrier(2);
     var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(i => Task.Run(() =>
     {
         if (!barrier.SignalAndWait(TimeSpan.FromSeconds(15))) throw new InvalidOperationException("Barreira expirou.");
         try { banco.CriarCliente(Cliente("Concorrente " + i, "52998224725")); return "criado"; }
-        catch (RegraVioladaException e) when (e.Status == 409 && e.Code == "CPF_CNPJ_ALREADY_EXISTS") { return "duplicado"; }
+        catch (RegraVioladaException e) when (e.Status == 409 && e.Code == "CPF_CNPJ_DUPLICADO") { return "duplicado"; }
     })));
     Check(results.Count(r => r == "criado") == 1 && results.Count(r => r == "duplicado") == 1, "Duplicidade concorrente incorreta.");
     Check(await Scalar<long>(connection, "SELECT count(*) FROM cliente WHERE cpf_cnpj = '52998224725'") == 1, "Dois clientes com mesmo documento persistiram.");

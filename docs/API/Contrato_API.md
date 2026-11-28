@@ -983,7 +983,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 13 | `POST /api/obras` | ⚠️ ainda aceita criar cliente junto e recebe `pagamento.dataConfirmacao` |
 | 14 | `GET /api/obras/{id}` | ⚠️ ainda devolve `pagamento.dataConfirmacao` para Engenharia e Instalador (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ⚠️ ainda recebe `pagamento.dataConfirmacao` |
-| 16 | `DELETE /api/obras/{id}` | ⏳ |
+| 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
 | 17 | `PATCH /api/obras/{id}/status` | ✅ (`emailNotificacaoEnviado` sempre `false`: e-mail não implementado) |
 | 18 | `GET /api/obras/{id}/materiais` | ⚠️ ainda usa `tipo` livre e devolve `custoUnitario` para todos |
 | 19 | `POST /api/obras/{id}/materiais` | ⚠️ ainda recebe `tipo` e `custoUnitario` em vez de `produtoId` |
@@ -996,7 +996,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 29 | `POST /api/programacoes` | ⚠️ recebe `equipeId` fixo em vez de `pessoasPrevistas`/`integrantesIds` |
 | 30 | `PUT /api/programacoes/{id}/reordenar` | ⚠️ propaga pela mesma equipe fixa, não por integrantes em comum |
 | 31, 32 | Custos | ✅ (28/11/2026) |
-| 33, 34 | Relatório de custo e DRE | 🔀 PR #112 (`feat/backend-autorizacao-backup`) |
+| 33, 34 | Relatório de custo e DRE | ✅ (28/11/2026) no `CustosController` |
 | 35, 36 | Exportações | ✅ (28/11/2026) PDF e XLSX gerados no backend, até 1.000 registros |
 | 37 | `GET /api/instalador/instalacoes` | ✅ com a ressalva abaixo (sem `dataEntrada`/`dataSaida`) |
 | 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ com a ressalva abaixo |

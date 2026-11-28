@@ -25,28 +25,36 @@ internal static class SchemaMigrator
         await connection.OpenAsync();
 
         // Serializa inicializações concorrentes da API durante deploy/restart. O lock é de sessão porque
-        // as fases da Sprint 5 confirmam em transações separadas; fechar a conexão o libera.
+        // as fases da Sprint 5 confirmam em transações separadas. Fechar a conexão não basta: ela volta ao
+        // pool do Npgsql com a sessão viva, e outra instância esperaria o lock para sempre.
         await using (var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(741205, 20261018)", connection))
             await lockCommand.ExecuteNonQueryAsync();
-
-        await using (var transaction = await connection.BeginTransactionAsync())
+        try
         {
-            await ApplyBaselineAsync(connection, transaction);
-            await ApplyOnceAsync(connection, transaction, ProfileMigrationVersion);
-            await transaction.CommitAsync();
+            await using (var transaction = await connection.BeginTransactionAsync())
+            {
+                await ApplyBaselineAsync(connection, transaction);
+                await ApplyOnceAsync(connection, transaction, ProfileMigrationVersion);
+                await transaction.CommitAsync();
+            }
+
+            foreach (var version in Sprint5)
+            {
+                await using var transaction = await connection.BeginTransactionAsync();
+                await ApplyOnceAsync(connection, transaction, version);
+                await transaction.CommitAsync();
+            }
+
+            await using (var transaction = await connection.BeginTransactionAsync())
+            {
+                await ValidateSchemaAsync(connection, transaction);
+                await transaction.CommitAsync();
+            }
         }
-
-        foreach (var version in Sprint5)
+        finally
         {
-            await using var transaction = await connection.BeginTransactionAsync();
-            await ApplyOnceAsync(connection, transaction, version);
-            await transaction.CommitAsync();
-        }
-
-        await using (var transaction = await connection.BeginTransactionAsync())
-        {
-            await ValidateSchemaAsync(connection, transaction);
-            await transaction.CommitAsync();
+            await using var unlockCommand = new NpgsqlCommand("SELECT pg_advisory_unlock(741205, 20261018)", connection);
+            await unlockCommand.ExecuteNonQueryAsync();
         }
     }
 

@@ -40,5 +40,29 @@ public class CustosController(BancoDados banco) : ControllerBase
         }
     }
 
+    /// <summary>Custo total da obra concluída, com balanço de materiais (rota 33, RF-14 e RN-03).</summary>
+    /// <remarks>Obra não concluída ou com precificação incompleta responde 400 com o motivo.</remarks>
+    [Authorize(Roles = Perfis.Administrador + "," + Perfis.Financeiro)]
+    [HttpGet("~/api/obras/{id:int}/relatorio-custo")]
+    [ProducesResponseType(typeof(RelatorioCustoBanco), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
+    public IActionResult RelatorioCusto(int id) => Apurar(id, banco.BuscarRelatorioCusto);
+
+    /// <summary>DRE da obra concluída: valor, custo total e resultado (rota 34, RF-20 e RN-03).</summary>
+    /// <remarks>Obra não concluída ou com precificação incompleta responde 400 com o motivo.</remarks>
+    [Authorize(Roles = Perfis.Administrador + "," + Perfis.Financeiro)]
+    [HttpGet("~/api/obras/{id:int}/dre")]
+    [ProducesResponseType(typeof(DreObraBanco), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
+    public IActionResult Dre(int id) => Apurar(id, banco.BuscarDreObra);
+
+    IActionResult Apurar<T>(int id, Func<int, T?> apuracao) where T : class
+    {
+        try { return apuracao(id) is { } resultado ? Ok(resultado) : ObraNaoEncontrada(id); }
+        catch (RegraVioladaException ex) { return Erro.Criar(ex.Status, ex.Code, ex.Message); }
+    }
+
     static ObjectResult ObraNaoEncontrada(int id) => Erro.Criar(404, "OBRA_NOT_FOUND", $"Obra {id} não encontrada.");
 }

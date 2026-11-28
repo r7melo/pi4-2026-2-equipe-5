@@ -121,17 +121,19 @@ await Case("JWT real: novo/legado, perfis distintos, expirado e assinatura inval
         var user = new BancoDados(connection).BuscarUsuarioPorId(2)!;
         var (newToken, _) = auth.GerarToken(user);
         Check(new JsonWebToken(newToken).GetClaim(Autenticacao.ClaimPerfil).Value == "Engenharia", "JWT novo nao e canonico.");
-        var legacy = Token("EngenhariaObras", auth.Chave);
-        foreach (var token in new[] { newToken, legacy })
+        using (var response = await Get("/engenharia", newToken))
         {
-            using var response = await Get("/engenharia", token);
             Check(response.StatusCode == HttpStatusCode.OK, "Engenharia perdeu acesso com token valido.");
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            Check(body.RootElement.GetProperty("perfil").GetString() == "Engenharia", "Claim legada nao foi normalizada.");
-            using var forbidden = await Get("/financeiro", token);
-            Check(forbidden.StatusCode == HttpStatusCode.Forbidden, "Normalizacao concedeu acesso financeiro.");
+            Check(body.RootElement.GetProperty("perfil").GetString() == "Engenharia", "Perfil do token nao e canonico.");
         }
-        using var finance = await Get("/engenharia", Token(Perfis.Financeiro, auth.Chave));
+        using var forbidden = await Get("/financeiro", newToken);
+        Check(forbidden.StatusCode == HttpStatusCode.Forbidden, "Engenharia recebeu acesso financeiro.");
+        // Sprint 5: token sem a versao da credencial (cv), como os legados EngenhariaObras, e recusado.
+        using var legacy = await Get("/engenharia", Token("EngenhariaObras", auth.Chave));
+        Check(legacy.StatusCode == HttpStatusCode.Unauthorized, "Token legado sem versao da credencial foi aceito.");
+        var (financeToken, _) = auth.GerarToken(new BancoDados(connection).BuscarUsuarioPorId(3)!);
+        using var finance = await Get("/engenharia", financeToken);
         Check(finance.StatusCode == HttpStatusCode.Forbidden, "Perfil Financeiro foi elevado para Engenharia.");
         using var forged = await Get("/engenharia", Token("EngenhariaObras", new SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes("outra-chave-sem-relacao-com-a-chave-valida-2026"))));
         Check(forged.StatusCode == HttpStatusCode.Unauthorized, "Token com assinatura invalida foi aceito.");
@@ -203,10 +205,12 @@ static async Task<T> Scalar<T>(string connection, string sql)
 
 static async Task<string> Snapshot(string connection)
 {
-    var tables = new[] { "perfil_acesso", "usuario", "equipe", "equipe_instalador", "cliente", "obra", "pagamento", "material", "comentario", "historico_obra", "programacao_obra", "relatorio_custo", "manutencao", "audit_log", "cronograma_compartilhado" };
+    // material e programacao_obra ficam de fora: as migrations da Sprint 5 (produto e equipe temporal) os
+    // reescrevem de proposito. Em usuario, a coluna nova versao_credencial nasce 0 e nao conta como alteracao.
+    var tables = new[] { "perfil_acesso", "usuario", "equipe", "equipe_instalador", "cliente", "obra", "pagamento", "comentario", "historico_obra", "relatorio_custo", "manutencao", "audit_log", "cronograma_compartilhado" };
     var rows = new List<string>();
     foreach (var table in tables)
-        rows.Add(await Scalar<string>(connection, $"SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), '[]'::jsonb)::text FROM public.\"{table}\" t"));
+        rows.Add(await Scalar<string>(connection, $"SELECT COALESCE(jsonb_agg(to_jsonb(t) - 'versao_credencial' ORDER BY (to_jsonb(t) - 'versao_credencial')::text), '[]'::jsonb)::text FROM public.\"{table}\" t"));
     // A unica diferenca permitida nos dados de negocio e o rotulo canonico.
     return string.Join("\n", rows).Replace("\"EngenhariaObras\"", "\"Engenharia\"");
 }
