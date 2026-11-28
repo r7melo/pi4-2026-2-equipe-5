@@ -15,10 +15,20 @@ export interface LinkCronogramaCompartilhado {
   expiraEm: string;
 }
 
+/** Equipe temporal sem integrantes (rota 43 não expõe usuários). */
+export interface EquipeCompartilhada {
+  pessoasPrevistas: number;
+  pessoasAlocadas: number;
+  pessoasFaltantes: number;
+  pessoaDia: number;
+}
+
 export interface ProgramacaoCompartilhada extends PeriodoCompartilhado {
   id: number;
   obraId: number;
-  equipeId: number;
+  /** Formato anterior (equipe fixa), ainda usado pelo mock. */
+  equipeId?: number;
+  equipe?: EquipeCompartilhada;
   prioridade: number;
   duracaoEstimadaDias?: number;
 }

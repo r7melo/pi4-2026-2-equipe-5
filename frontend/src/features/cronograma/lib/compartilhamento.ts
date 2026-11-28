@@ -31,12 +31,22 @@ export function mensagemFalhaGeracao(erro: unknown): string {
   return "Não foi possível confirmar a geração. Uma nova tentativa pode criar outro link.";
 }
 
-const CAMPOS_PUBLICOS = new Set(["id", "obraId", "equipeId", "dataInicio", "dataFim", "prioridade", "duracaoEstimadaDias"]);
+const CAMPOS_PUBLICOS = new Set(["id", "obraId", "equipeId", "equipe", "dataInicio", "dataFim", "prioridade", "duracaoEstimadaDias"]);
+const CAMPOS_EQUIPE = ["pessoasPrevistas", "pessoasAlocadas", "pessoasFaltantes", "pessoaDia"];
+const idValido = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
+// Rota 43: equipe temporal só com contagens; qualquer outro campo (ex.: integrantes) é recusado.
+function equipePublicaValida(valor: unknown): boolean {
+  if (valor === null || typeof valor !== "object" || Array.isArray(valor)) return false;
+  const e = valor as Record<string, unknown>;
+  return Object.keys(e).length === CAMPOS_EQUIPE.length &&
+    CAMPOS_EQUIPE.every(campo => typeof e[campo] === "number" && Number.isSafeInteger(e[campo]) && (e[campo] as number) >= 0);
+}
 function programacaoPublicaValida(valor: unknown): valor is ProgramacaoCompartilhada {
   if (valor === null || typeof valor !== "object") return false;
   const p = valor as Record<string, unknown>;
   return Object.keys(p).every(campo => CAMPOS_PUBLICOS.has(campo)) &&
-    [p.id, p.obraId, p.equipeId].every(id => typeof id === "number" && Number.isSafeInteger(id) && id > 0) &&
+    [p.id, p.obraId].every(idValido) &&
+    (p.equipe !== undefined ? equipePublicaValida(p.equipe) && p.equipeId === undefined : idValido(p.equipeId)) &&
     typeof p.prioridade === "number" && Number.isFinite(p.prioridade) &&
     periodoCivilValido(p.dataInicio, p.dataFim) &&
     (p.duracaoEstimadaDias === undefined || (typeof p.duracaoEstimadaDias === "number" && Number.isFinite(p.duracaoEstimadaDias) && p.duracaoEstimadaDias > 0));
