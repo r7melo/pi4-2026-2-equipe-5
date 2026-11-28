@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 var adminConnection = Environment.GetEnvironmentVariable("USUARIOS_TEST_ADMIN_CONNECTION")
@@ -73,7 +74,7 @@ await Case("Senha tem salt aleatorio, preserva espacos e respeita limite UTF-8",
 await Case("Duplicidade sem diferenca de caixa retorna erro do dominio", () => Database(async (connection, banco) =>
 {
     var before = await UsersSnapshot(connection);
-    Rule(() => banco.CriarUsuario("Duplicado Usuario", " ADMIN@ZL.COM.BR ", "SenhaTeste123!", Perfis.Administrador), 409, "EMAIL_ALREADY_EXISTS");
+    Rule(() => banco.CriarUsuario("Duplicado Usuario", " ADMIN@ADMIN.COM ", "SenhaTeste123!", Perfis.Administrador), 409, "EMAIL_ALREADY_EXISTS");
     Check(before == await UsersSnapshot(connection), "E-mail duplicado deixou registro parcial.");
 }));
 
@@ -143,7 +144,8 @@ await Case("Usuario criado funciona com o AuthController existente", () => Datab
     var created = banco.CriarUsuario("Login Compativel", "login.novo@example.com", "SenhaTeste123!", Perfis.Engenharia);
     var host = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
     host.Configuration["JWT_SECRET"] = "segredo-isolado-do-teste-de-cadastro-2026";
-    var controller = new AuthController(banco, new Autenticacao(host.Configuration, host.Environment));
+    var controller = new AuthController(banco, new Autenticacao(host.Configuration, host.Environment),
+        new Email(host.Configuration, host.Environment, NullLogger<Email>.Instance), host.Configuration);
     var result = controller.Login(new AuthController.LoginEntrada(created.Email.ToUpperInvariant(), "SenhaTeste123!"));
     Check(result is OkObjectResult, "Login existente nao aceitou usuario criado pela DAL.");
     var response = JsonSerializer.SerializeToElement(((OkObjectResult)result).Value, publicJson);
@@ -154,7 +156,7 @@ await Case("Usuario criado funciona com o AuthController existente", () => Datab
     return Task.CompletedTask;
 }));
 
-await Case("Fluxo real: instalador livre, equipe e novo login sem ampliar token antigo", () => Database(async (connection, banco) =>
+await Case("Fluxo real: instalador livre entra na equipe temporal sem novo login", () => Database(async (connection, banco) =>
 {
     var primeiro = banco.CriarUsuario("Instalador Livre Um", "livre.um@example.com", "SenhaTeste123!", Perfis.Instalador);
     var segundo = banco.CriarUsuario("Instalador Livre Dois", "livre.dois@example.com", "SenhaTeste123!", Perfis.Instalador);
@@ -168,53 +170,39 @@ await Case("Fluxo real: instalador livre, equipe e novo login sem ampliar token 
 
     var host = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
     host.Configuration["JWT_SECRET"] = "segredo-isolado-do-fluxo-de-equipes-2026";
-    var autenticacao = new Autenticacao(host.Configuration, host.Environment);
-    var auth = new AuthController(banco, autenticacao);
+    var auth = new AuthController(banco, new Autenticacao(host.Configuration, host.Environment),
+        new Email(host.Configuration, host.Environment, NullLogger<Email>.Instance), host.Configuration);
     var setup = new ServiceCollection().AddSingleton(banco).AddLogging();
     setup.AddSignalR();
     setup.AddSingleton<ObrasNotificador>();
     using var services = setup.BuildServiceProvider();
-    string Login()
-    {
-        var result = auth.Login(new AuthController.LoginEntrada(primeiro.Email, "SenhaTeste123!"));
-        Check(result is OkObjectResult, "Instalador livre nao consegue fazer login.");
-        var body = JsonSerializer.SerializeToElement(((OkObjectResult)result).Value, publicJson);
-        return body.GetProperty("token").GetString()!;
-    }
-    ProgramacoesController Cronograma(string token) => new(banco, services.GetRequiredService<ObrasNotificador>())
+    var resultado = auth.Login(new AuthController.LoginEntrada(primeiro.Email, "SenhaTeste123!"));
+    Check(resultado is OkObjectResult, "Instalador livre nao consegue fazer login.");
+    var token = JsonSerializer.SerializeToElement(((OkObjectResult)resultado).Value, publicJson).GetProperty("token").GetString()!;
+    // Sprint 5 (RF-01): a equipe nao vai no token; o vinculo vem de equipe_integrante a cada requisicao.
+    Check(new JsonWebToken(token).Claims.All(c => c.Type is Autenticacao.ClaimId or Autenticacao.ClaimPerfil
+        or Autenticacao.ClaimVersao or "exp" or "iat" or "nbf" or "jti"), "Token recebeu claim de equipe.");
+    // Claims do token emitido acima; a validacao criptografica pelo middleware e coberta na suite de perfis/JWT.
+    var cronograma = new ProgramacoesController(banco, services.GetRequiredService<ObrasNotificador>())
     {
         ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext
             {
                 RequestServices = services,
-                // Claims de um token emitido pelo login real acima; validacao criptografica
-                // pelo middleware e coberta separadamente na suite de perfis/JWT.
                 User = new ClaimsPrincipal(new ClaimsIdentity(new JsonWebToken(token).Claims, "Teste"))
             }
         }
     };
-    var tokenAntigo = Login();
-    Check(!new JsonWebToken(tokenAntigo).Claims.Any(c => c.Type == Autenticacao.ClaimEquipe), "Token livre recebeu equipe.");
-    var semEquipe = Cronograma(tokenAntigo);
-    Check(semEquipe.Listar(null, null, null) is ObjectResult { StatusCode: 403 }, "Sem equipe recebeu cronograma global.");
-    Check(!semEquipe.PodeVerObra(banco, 301), "Sem equipe recebeu acesso a obra alheia.");
+    Check(cronograma.Listar(null, null, null) is OkObjectResult { Value: List<ProgramacaoBanco> vazio } && vazio.Count == 0,
+        "Instalador sem equipe recebeu cronograma de outros.");
+    Check(!cronograma.PodeVerObra(banco, 304), "Sem equipe recebeu acesso a obra alheia.");
 
-    var equipe = banco.CriarEquipe("Equipe do Fluxo Real", "Solar", primeiro.Id, [primeiro.Id, segundo.Id]);
-    Check(banco.BuscarUsuarioPorId(primeiro.Id)!.EquipeId == equipe.Id && banco.BuscarUsuarioPorId(segundo.Id)!.EquipeId == equipe.Id,
-        "Criacao da equipe nao atualizou os dois usuarios.");
-    Check(await Scalar<long>(connection, $"SELECT count(*) FROM equipe_instalador WHERE id_equipe = {equipe.Id}") == 2,
-        "Criacao da equipe deixou associacoes incompletas.");
-    Check(banco.ListarEquipes(null, null).Single(e => e.Id == equipe.Id).Responsavel.Id == primeiro.Id,
-        "Responsavel nao integra a equipe persistida.");
-    banco.CriarProgramacao(304, equipe.Id, new DateOnly(2026, 11, 2), 1, 1);
-    Check(Cronograma(tokenAntigo).Listar(null, null, null) is ObjectResult { StatusCode: 403 }, "Token anterior ganhou acesso implicitamente.");
-    var tokenNovo = Login();
-    Check(new JsonWebToken(tokenNovo).GetClaim(Autenticacao.ClaimEquipe).Value == equipe.Id.ToString(), "Novo login nao emitiu equipe atual.");
-    var comEquipe = Cronograma(tokenNovo);
-    Check(comEquipe.Listar(null, null, null) is OkObjectResult ok && ok.Value is List<ProgramacaoBanco> itens
-        && itens.Count == 1 && itens.All(p => p.EquipeId == equipe.Id && p.ObraId == 304), "Cronograma nao restringiu a nova equipe.");
-    Check(comEquipe.PodeVerObra(banco, 304) && !comEquipe.PodeVerObra(banco, 301), "Acesso por obra nao respeitou o novo vinculo.");
+    banco.CriarProgramacao(304, new DateOnly(2026, 12, 7), 1, 2, [primeiro.Id, segundo.Id], 1);
+    Check(cronograma.Listar(null, null, null) is OkObjectResult { Value: List<ProgramacaoBanco> itens }
+        && itens.Count == 1 && itens[0].ObraId == 304 && itens[0].Equipe.Integrantes.Any(i => i.UsuarioId == primeiro.Id),
+        "Cronograma nao mostrou a equipe temporal do instalador.");
+    Check(cronograma.PodeVerObra(banco, 304) && !cronograma.PodeVerObra(banco, 301), "Acesso por obra nao respeitou o vinculo.");
 }));
 
 Console.WriteLine($"Resultado: {passed} casos aprovados; {failed} reprovados.");
@@ -235,6 +223,9 @@ async Task Database(Func<string, BancoDados, Task> test)
     {
         await Sql(target, schema);
         await Sql(target, seed);
+        // Migrations da Sprint 5 (equipe temporal, produto, versao da credencial), como a API faz ao subir.
+        var migrator = typeof(BancoDados).Assembly.GetType("Backend.Api.SchemaMigrator", throwOnError: true)!;
+        await (Task)migrator.GetMethod("ApplyAndValidateAsync")!.Invoke(null, [target])!;
         await test(target, new BancoDados(target));
     }
     finally

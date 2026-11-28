@@ -9,7 +9,7 @@ token() {
     | python -c "import json,sys;print(json.loads(sys.stdin.buffer.read().decode('utf-8'))['token'])"
 }
 
-ADM=$(token admin@zl.com.br)
+ADM=$(token admin@admin.com)
 ENG=$(token engenharia@zlengenharia.com)
 FIN=$(token financeiro@zl.com.br)
 INS=$(token instalador@zl.com.br)
