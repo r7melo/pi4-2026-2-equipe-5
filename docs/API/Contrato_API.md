@@ -966,7 +966,7 @@ O instalador faz login como qualquer usuário (perfil `InstaladorCampo`) e só v
 
 ## 5. Status da implementação
 
-Situação em 09/11/2026 no backend (`backend/Backend.Api`, .NET 8, PostgreSQL). Exemplos de chamadas em `backend/Backend.Api/Backend.Api.http` e no Swagger (`/api/docs`).
+Situação em 09/11/2026 no backend (linhas com data mais recente foram atualizadas nessa data) (`backend/Backend.Api`, .NET 8, PostgreSQL). Exemplos de chamadas em `backend/Backend.Api/Backend.Api.http` e no Swagger (`/api/docs`).
 
 Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na versão anterior do contrato, falta ajustar à revisão de 07/11 · 🔀 implementada em PR aberto · ⏳ pendente.
 
@@ -975,10 +975,10 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 1 | `POST /api/auth/login` | ⚠️ a resposta ainda leva `equipeId` (e o token também) |
 | 2 | `GET /api/auth/me` | ⚠️ ainda leva `equipeId` |
 | 3–5 | Senha (esqueci, redefinir, alterar) | ⏳ |
-| 6, 8, 9 | Usuários (listar, editar, ativar) | ⏳ |
-| 7 | `POST /api/usuarios` | ⏳ controller; a camada de dados (`BancoDados.Usuarios.cs`) recebe senha e `equipeId`, que saíram do contrato |
-| 10, 11 | Clientes (listar, cadastrar) | ⏳ controller; camada de dados pronta (`BancoDados.Clientes.cs`), ainda sem `quantidadeObras` e usando `CPF_CNPJ_ALREADY_EXISTS` |
-| 10a, 10b | Clientes (editar, excluir) | ⏳ |
+| 6, 8, 9 | Usuários (listar, editar, ativar) | ✅ (28/11/2026) |
+| 7 | `POST /api/usuarios` | ✅ (28/11/2026) senha inicial gerada e enviada por e-mail; sem `equipeId` |
+| 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
+| 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
 | 13 | `POST /api/obras` | ⚠️ ainda aceita criar cliente junto e recebe `pagamento.dataConfirmacao` |
 | 14 | `GET /api/obras/{id}` | ⚠️ ainda devolve `pagamento.dataConfirmacao` para Engenharia e Instalador (RF-26) |
@@ -995,14 +995,14 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 28 | `GET /api/programacoes` | ⚠️ equipe fixa (`equipeId`), sem o objeto `equipe` |
 | 29 | `POST /api/programacoes` | ⚠️ recebe `equipeId` fixo em vez de `pessoasPrevistas`/`integrantesIds` |
 | 30 | `PUT /api/programacoes/{id}/reordenar` | ⚠️ propaga pela mesma equipe fixa, não por integrantes em comum |
-| 31, 32 | Custos | ⏳ controller; camada de dados pronta (`BancoDados.Custos.cs`) |
+| 31, 32 | Custos | ✅ (28/11/2026) |
 | 33, 34 | Relatório de custo e DRE | 🔀 PR #112 (`feat/backend-autorizacao-backup`) |
 | 35, 36 | Exportações | ⏳ |
 | 37 | `GET /api/instalador/instalacoes` | ✅ com a ressalva abaixo (sem `dataEntrada`/`dataSaida`) |
 | 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ com a ressalva abaixo |
 | 39 | `GET /api/instalador/manutencoes` | ✅ com a ressalva abaixo |
-| 40, 41 | Concluir e comentar manutenção | ⏳ controller; camada de dados pronta (`BancoDados.Manutencoes.cs`) |
-| 42, 43 | Cronograma compartilhado | ⏳ |
+| 40, 41 | Concluir e comentar manutenção | ✅ (28/11/2026) com a mesma ressalva da rota 39 (equipe fixa da manutenção) |
+| 42, 43 | Cronograma compartilhado | ✅ (28/11/2026) link válido por 30 dias |
 | — | `GET /api/equipes` | Implementada na versão anterior; sai com a equipe temporal |
 
 **Ressalva das rotas 37 a 39:** enquanto o banco tiver equipe fixa (`usuario.id_equipe`, `programacao_obra.id_equipe`), o backend identifica a equipe do instalador pelo token e filtra por ela. O resultado é o mesmo do contrato para quem está numa equipe fixa: as datas da programação são o período em que ele está escalado. Quando `equipe_integrante` existir, só a consulta muda: o filtro passa a ser "integra ou integrou a equipe da programação" e a rota 37 ganha `dataEntrada`/`dataSaida`. O formato da resposta e as regras de acesso não mudam.
