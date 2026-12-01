@@ -1000,12 +1000,12 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 35, 36 | Exportações | ✅ (28/11/2026) PDF e XLSX gerados no backend, até 1.000 registros |
 | 37 | `GET /api/instalador/instalacoes` | ✅ (Sprint 5) pelo vínculo em `equipe_integrante`, com `dataEntrada`/`dataSaida` |
 | 38 | `GET /api/instalador/instalacoes/{obraId}` | ✅ (Sprint 5) pelo vínculo em `equipe_integrante` |
-| 39 | `GET /api/instalador/manutencoes` | ✅ com a ressalva abaixo |
-| 40, 41 | Concluir e comentar manutenção | ✅ (28/11/2026) com a ressalva abaixo |
+| 39 | `GET /api/instalador/manutencoes` | ✅ (01/12/2026) pela equipe temporal da obra |
+| 40, 41 | Concluir e comentar manutenção | ✅ (01/12/2026) pela equipe temporal da obra |
 | 42, 43 | Cronograma compartilhado | ✅ (28/11/2026) link válido por 30 dias |
 | — | `GET /api/equipes` | Fora do contrato: continua no backend porque o front ainda chama; sai quando o front deixar de usar |
 
-**Ressalva das rotas 39 a 41:** a manutenção ainda é ligada à equipe fixa (`manutencao.id_equipe`), e o backend encontra a equipe do instalador por `usuario.id_equipe`. Instalador cadastrado depois da Sprint 5, que só entra em equipes temporais, não vê manutenções. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal (seção 6).
+**Vínculo das rotas 39 a 41:** o instalador vê, conclui e comenta a manutenção da obra cuja equipe temporal ele integra ou integrou (`equipe_integrante` → `programacao_obra.id_obra = manutencao.id_obra`). A equipe fixa da manutenção (`manutencao.id_equipe` + `equipe_instalador`) continua valendo para os dados de antes da Sprint 5.
 
 ### 5.1 Correspondência com a numeração anterior
 
@@ -1031,7 +1031,7 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
 - **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 grava o dia do cadastro quando `pagamento.dataConfirmacao` não é enviada; o backend confere a coluna a cada cadastro e passa a gravar nulo sozinho assim que ela aceitar. Afeta a rota 13.
-- **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
+- **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` continua `NOT NULL` e aponta para `equipe` (fixa). O backend já encontra o instalador pela equipe temporal da obra, mas uma manutenção nova ainda exige uma equipe fixa. `id_equipe` precisa aceitar nulo (ou sair) para a manutenção depender só da obra. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 
 ## 7. Próximos passos

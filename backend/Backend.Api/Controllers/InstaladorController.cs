@@ -32,8 +32,8 @@ public class InstaladorController(BancoDados banco) : ControllerBase
             LinkNavegacao(detalhe.Endereco), detalhe.Kit, detalhe.Projeto, detalhe.Instrucoes));
     }
 
-    /// <summary>Lista as manutenções da equipe do usuário logado (rota 39, RF-05 e RF-19).</summary>
-    /// <remarks>Manutenção ainda usa a equipe fixa (manutencao.id_equipe), buscada no banco pelo usuário do token.</remarks>
+    /// <summary>Lista as manutenções das obras cujas equipes o usuário logado integra ou integrou (rota 39, RF-05 e RF-19).</summary>
+    /// <remarks>Vínculo pela equipe temporal (equipe_integrante); a equipe fixa da manutenção vale para os dados antigos.</remarks>
     /// <param name="status">Opcional: <c>Pendente</c> ou <c>Concluida</c>.</param>
     [HttpGet("manutencoes")]
     [ProducesResponseType(typeof(List<ManutencaoBanco>), StatusCodes.Status200OK)]
@@ -42,9 +42,7 @@ public class InstaladorController(BancoDados banco) : ControllerBase
     {
         try
         {
-            // Sem equipe não há manutenção, mas o filtro inválido continua sendo recusado.
-            var equipe = banco.BuscarUsuarioPorId(this.UsuarioAtualId())?.EquipeId ?? 0;
-            return Ok(banco.ListarManutencoesEquipe(equipe, status));
+            return Ok(banco.ListarManutencoesInstalador(this.UsuarioAtualId(), status));
         }
         catch (RegraVioladaException ex)
         {

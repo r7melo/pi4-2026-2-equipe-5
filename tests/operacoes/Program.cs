@@ -91,38 +91,50 @@ await Caso("Instalacoes: equipe temporal, kit sem custos, projeto/instrucoes e e
 
 await Caso("Manutencoes: filtro, equipe e dados invalidos sem efeitos", async (cs, db) =>
 {
-    Check(db.ListarManutencoesEquipe(7).Single().Id == 1 && db.ListarManutencoesEquipe(7, "Concluida").Count == 0, "Filtro de manutencao incorreto.");
-    Check(db.BuscarManutencaoEquipe(1, 10) is null && db.BuscarManutencaoEquipe(999999, 7) is null, "Consulta vazou manutencao.");
-    Regra(() => db.ListarManutencoesEquipe(7, "Pendente' OR '1'='1"), 400, "INVALID_PARAMETER");
+    Check(db.ListarManutencoesInstalador(14).Single().Id == 1 && db.ListarManutencoesInstalador(14, "Concluida").Count == 0, "Filtro de manutencao incorreto.");
+    Check(db.BuscarManutencaoInstalador(1, 16) is null && db.BuscarManutencaoInstalador(999999, 14) is null, "Consulta vazou manutencao.");
+    Regra(() => db.ListarManutencoesInstalador(14, "Pendente' OR '1'='1"), 400, "INVALID_PARAMETER");
     var antes = await Snapshot(cs);
     foreach (var texto in new string?[] { null, "", "  ", "texto\0oculto" })
     {
-        Regra(() => db.ConcluirManutencao(1, texto, 7, 14), 400, "VALIDATION_ERROR");
-        Regra(() => db.CriarComentarioManutencao(1, texto, 7, 14), 400, "VALIDATION_ERROR");
+        Regra(() => db.ConcluirManutencao(1, texto, 14), 400, "VALIDATION_ERROR");
+        Regra(() => db.CriarComentarioManutencao(1, texto, 14), 400, "VALIDATION_ERROR");
     }
-    Regra(() => db.ConcluirManutencao(1, "Feito", 1, 8), 403, "ACCESS_DENIED");
-    Regra(() => db.ConcluirManutencao(1, "Feito", 7, 8), 403, "ACCESS_DENIED");
-    Regra(() => db.ConcluirManutencao(1, "Feito", 7, 1), 403, "ACCESS_DENIED");
-    Regra(() => db.ConcluirManutencao(999999, "Feito", 7, 14), 404, "MANUTENCAO_NOT_FOUND");
-    Regra(() => db.CriarComentarioManutencao(1, "Feito", 10, 17), 403, "ACCESS_DENIED");
+    Regra(() => db.ConcluirManutencao(1, "Feito", 8), 403, "ACCESS_DENIED");
+    Regra(() => db.ConcluirManutencao(1, "Feito", 1), 403, "ACCESS_DENIED");
+    Regra(() => db.ConcluirManutencao(999999, "Feito", 14), 404, "MANUTENCAO_NOT_FOUND");
+    Regra(() => db.CriarComentarioManutencao(1, "Feito", 17), 403, "ACCESS_DENIED");
     Check(antes == await Snapshot(cs), "Tentativa invalida deixou efeitos.");
     await Sql(cs, "UPDATE usuario SET ativo=FALSE WHERE id=14");
-    Regra(() => db.ConcluirManutencao(1, "Feito", 7, 14), 403, "ACCESS_DENIED");
-    await Sql(cs, "BEGIN; UPDATE usuario SET ativo=TRUE WHERE id=14; INSERT INTO equipe_instalador VALUES(7,17); UPDATE equipe SET id_responsavel=17 WHERE id=7; DELETE FROM equipe_instalador WHERE id_usuario=14 AND id_equipe=7; COMMIT");
-    Regra(() => db.ConcluirManutencao(1, "Feito", 7, 14), 403, "ACCESS_DENIED");
+    Regra(() => db.ConcluirManutencao(1, "Feito", 14), 403, "ACCESS_DENIED");
+    await Sql(cs, "BEGIN; UPDATE usuario SET ativo=TRUE WHERE id=14; INSERT INTO equipe_instalador VALUES(7,17); UPDATE equipe SET id_responsavel=17 WHERE id=7; DELETE FROM equipe_instalador WHERE id_usuario=14 AND id_equipe=7; DELETE FROM equipe_integrante WHERE id_usuario=14 AND id_programacao=609; COMMIT");
+    Regra(() => db.ConcluirManutencao(1, "Feito", 14), 403, "ACCESS_DENIED");
+    Check(db.ListarManutencoesInstalador(14).Count == 0, "Instalador sem vinculo ainda ve a manutencao.");
+});
+
+await Caso("Manutencao segue a equipe temporal da obra (integra ou integrou)", async (cs, db) =>
+{
+    // 14 fica so na equipe temporal da obra 308 (programacao 609), fora da equipe fixa 7 da manutencao.
+    await Sql(cs, "BEGIN; INSERT INTO equipe_instalador VALUES(7,17); UPDATE equipe SET id_responsavel=17 WHERE id=7; DELETE FROM equipe_instalador WHERE id_usuario=14 AND id_equipe=7; COMMIT");
+    Check(db.ListarManutencoesInstalador(14).Single().Id == 1 && db.BuscarManutencaoInstalador(1, 14) is not null, "Integrante da equipe temporal nao ve a manutencao.");
+    var comentario = db.CriarComentarioManutencao(1, "Cheguei na obra", 14);
+    Check(comentario.Usuario.Id == 14, "Comentario do integrante temporal incorreto.");
+    Check(db.ConcluirManutencao(1, "Inversor reiniciado", 14).Status == "Concluida", "Integrante temporal nao concluiu.");
+    // 17 continua na equipe fixa 7 sem integrar a obra: o vinculo antigo ainda vale.
+    Check(db.ListarManutencoesInstalador(17).Any(m => m.Id == 1), "Equipe fixa perdeu acesso a manutencao.");
 });
 
 await Caso("Conclusao sem comentario, servico persistido e repeticao sem duplicidade", async (cs, db) =>
 {
     var comentarios = await Scalar<long>(cs, "SELECT count(*) FROM comentario");
-    var feito = db.ConcluirManutencao(1, "  Disjuntor substituido.  ", 7, 14);
+    var feito = db.ConcluirManutencao(1, "  Disjuntor substituido.  ", 14);
     Check(feito.Status == "Concluida" && feito.DataConclusao.Kind == DateTimeKind.Utc, "Conclusao sem timestamp UTC.");
     Check(await Scalar<string>(cs, "SELECT observacao FROM historico_obra WHERE tipo_acao='ManutencaoConcluida' AND id_obra=308") == "Disjuntor substituido.", "Servico executado nao persistido.");
     Check(comentarios == await Scalar<long>(cs, "SELECT count(*) FROM comentario"), "Conclusao exigiu/criou comentario automaticamente.");
     var antes = await Snapshot(cs);
-    Regra(() => db.ConcluirManutencao(1, "Novamente", 7, 14), 400, "VALIDATION_ERROR");
+    Regra(() => db.ConcluirManutencao(1, "Novamente", 14), 400, "VALIDATION_ERROR");
     Check(antes == await Snapshot(cs), "Repeticao duplicou efeitos.");
-    var comentario = db.CriarComentarioManutencao(1, "D'Avila; SELECT 1; --", 7, 14);
+    var comentario = db.CriarComentarioManutencao(1, "D'Avila; SELECT 1; --", 14);
     Check(comentario.Tipo == "Manutencao" && comentario.Usuario.Id == 14 && comentario.Descricao == "D'Avila; SELECT 1; --", "Comentario incorreto.");
     Check(await Scalar<int>(cs, $"SELECT id_manutencao FROM comentario WHERE id={comentario.Id}") == 1, "Comentario nao vinculado a manutencao.");
     Check(await Scalar<long>(cs, "SELECT count(*) FROM audit_log WHERE acao IN('ConcluirManutencao','ComentarManutencao')") == 2, "Auditoria ausente.");
@@ -132,9 +144,9 @@ await Caso("Falhas na auditoria revertem conclusao e comentario de manutencao", 
 {
     var antes = await Snapshot(cs);
     await FalharAudit(cs);
-    FalhaPg(() => db.ConcluirManutencao(1, "Servico executado", 7, 14));
+    FalhaPg(() => db.ConcluirManutencao(1, "Servico executado", 14));
     Check(antes == await Snapshot(cs), "Conclusao parcial permaneceu.");
-    FalhaPg(() => db.CriarComentarioManutencao(1, "Comentario de teste", 7, 14));
+    FalhaPg(() => db.CriarComentarioManutencao(1, "Comentario de teste", 14));
     Check(antes == await Snapshot(cs), "Comentario/historico parcial permaneceu.");
 });
 
@@ -144,14 +156,14 @@ await Caso("Conclusoes concorrentes geram um unico efeito e obra excluida fica o
     var resultados = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(() =>
     {
         if (!barrier.SignalAndWait(TimeSpan.FromSeconds(15))) throw new InvalidOperationException("Barreira expirou.");
-        try { db.ConcluirManutencao(1, "Servico", 7, 14); return "concluiu"; }
+        try { db.ConcluirManutencao(1, "Servico", 14); return "concluiu"; }
         catch (RegraVioladaException e) when (e.Status == 400 && e.Code == "VALIDATION_ERROR") { return "repetiu"; }
     })));
     Check(resultados.Order().SequenceEqual(new[] { "concluiu", "repetiu" }), "Concorrencia duplicou conclusao.");
     Check(await Scalar<long>(cs, "SELECT count(*) FROM historico_obra WHERE tipo_acao='ManutencaoConcluida' AND id_obra=308") == 1, "Historico duplicado.");
     await Sql(cs, "UPDATE obra SET excluida_em=now() WHERE id=308");
-    Check(db.ListarManutencoesEquipe(7).Count == 0 && db.BuscarManutencaoEquipe(1, 7) is null, "Manutencao de obra excluida foi exposta.");
-    Regra(() => db.CriarComentarioManutencao(1, "Teste", 7, 14), 404, "MANUTENCAO_NOT_FOUND");
+    Check(db.ListarManutencoesInstalador(14).Count == 0 && db.BuscarManutencaoInstalador(1, 14) is null, "Manutencao de obra excluida foi exposta.");
+    Regra(() => db.CriarComentarioManutencao(1, "Teste", 14), 404, "MANUTENCAO_NOT_FOUND");
 });
 
 Console.WriteLine($"Resultado: {passou} casos aprovados; {falhou} reprovados.");
