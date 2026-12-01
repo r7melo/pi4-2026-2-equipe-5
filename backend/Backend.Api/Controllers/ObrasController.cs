@@ -155,7 +155,7 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
     // Rota 11 — UC-02, RF-04, RF-06, RF-10, RF-13
     [Authorize(Roles = Perfis.Gestao)]
     [HttpPatch("{id:int}/status")]
-    public async Task<IActionResult> MoverStatus(int id, MoverStatusEntrada e)
+    public async Task<IActionResult> MoverStatus(int id, MoverStatusEntrada e, [FromServices] Email email)
     {
         if (string.IsNullOrWhiteSpace(e.StatusNovo))
             return Erro.Criar(400, "MISSING_STATUS", "Novo status não informado (campo statusNovo).");
@@ -169,11 +169,24 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
                 $"Não é possível mover a obra de {movimento.StatusAnterior} para {e.StatusNovo}. " +
                 $"Próxima(s) etapa(s) permitida(s): {string.Join(", ", movimento.Permitidos)}.");
         await notificador.ObraAtualizadaAsync();
+        var emailEnviado = movimento.StatusNovo == "Concluido" && NotificarConclusao(id, email);
         return Ok(new
         {
             movimento.Id, movimento.StatusAnterior, movimento.StatusNovo,
-            movimento.DataAlteracao, movimento.EmailNotificacaoEnviado,
+            movimento.DataAlteracao, EmailNotificacaoEnviado = emailEnviado,
         });
+    }
+
+    // RF-13: e-mail de conclusão para o cliente, fora da transação; falha no envio só vai para o log e não
+    // desfaz a mudança de status. "Enviado" = entregue ao SMTP configurado, para um cliente com e-mail.
+    bool NotificarConclusao(int obraId, Email email)
+    {
+        var contato = banco.BuscarContatoConclusao(obraId);
+        if (string.IsNullOrWhiteSpace(contato?.ClienteEmail)) return false;
+        email.EnviarEmSegundoPlano(contato.ClienteEmail, $"Obra {obraId} concluída - ZL Engenharia Solar",
+            $"Olá, {contato.ClienteNome}.\n\nA instalação do seu sistema de energia solar em {contato.Endereco} " +
+            $"foi concluída (obra {obraId}).\n\nEm caso de dúvida, responda este e-mail ou fale com a ZL Engenharia Solar.");
+        return email.Configurado;
     }
 
     // Rota 12 — RF-06, RN-04

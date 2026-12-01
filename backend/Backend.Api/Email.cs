@@ -7,6 +7,9 @@ namespace Backend.Api;
 // Sem SMTP_HOST, em Development o conteúdo vai para o log; em produção só um aviso (sem o conteúdo).
 public sealed class Email(IConfiguration config, IHostEnvironment ambiente, ILogger<Email> logger)
 {
+    // Com SMTP configurado o e-mail sai de verdade; sem ele, só log (Development) ou aviso.
+    public bool Configurado => !string.IsNullOrWhiteSpace(config["SMTP_HOST"]);
+
     // Fora da requisição: falha ou demora no SMTP não muda a resposta (RF-21 responde sempre igual).
     public void EnviarEmSegundoPlano(string para, string assunto, string corpo) => _ = Task.Run(async () =>
     {

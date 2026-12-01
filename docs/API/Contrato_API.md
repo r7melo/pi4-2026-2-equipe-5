@@ -444,7 +444,7 @@ Para Engenharia e Instalador, a mesma resposta **sem** `valorObra` e sem `pagame
 - **Erros:** `400 VALIDATION_ERROR` (obra em execução), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 17. `PATCH /api/obras/{id}/status`
-- **Descrição:** Move o cartão entre as etapas do funil. Na mesma transação, atualiza a obra e grava `historico_obra` e `audit_log`. Indo para `Concluido`, dispara o e-mail de conclusão de forma assíncrona; falha no envio não desfaz a mudança. (RF-04, RF-10, RF-13)
+- **Descrição:** Move o cartão entre as etapas do funil. Na mesma transação, atualiza a obra e grava `historico_obra` e `audit_log`. Indo para `Concluido`, dispara o e-mail de conclusão para o e-mail do cliente da obra, de forma assíncrona; falha no envio só vai para o log e não desfaz a mudança. `emailNotificacaoEnviado` é `true` quando o e-mail foi entregue ao SMTP configurado (`SMTP_HOST`); é `false` para outros status, cliente sem e-mail ou SMTP não configurado. (RF-04, RF-10, RF-13)
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
@@ -996,7 +996,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
-| 17 | `PATCH /api/obras/{id}/status` | ✅ (`emailNotificacaoEnviado` sempre `false`: e-mail não implementado) |
+| 17 | `PATCH /api/obras/{id}/status` | ✅ (01/12/2026) e-mail de conclusão para o cliente (RF-13); depende de `SMTP_*` configurado |
 | 18 | `GET /api/obras/{id}/materiais` | ✅ (Sprint 5) por produto; `custoUnitario` só para Administrador e Financeiro |
 | 19 | `POST /api/obras/{id}/materiais` | ✅ (Sprint 5) recebe `produtoId`; preço copiado do catálogo na inclusão |
 | 20 | `PATCH /api/materiais/{id}` | ✅ (01/12/2026) só o próximo status da ordem (Q12); quantidade pela Engenharia em `EmSolicitacao` |
