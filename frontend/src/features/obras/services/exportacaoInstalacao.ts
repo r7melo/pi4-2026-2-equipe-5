@@ -1,6 +1,6 @@
 import { api } from "@/shared/api/api";
 import type { DadosInstalacao, FormatoExportacaoInstalacao } from "@/shared/types/exportacaoInstalacao";
-import { obraInstalacaoSchema, materiaisInstalacaoSchema, programacoesInstalacaoSchema, equipesInstalacaoSchema } from "../types/exportacaoInstalacao";
+import { obraInstalacaoSchema, materiaisInstalacaoSchema, programacoesInstalacaoSchema } from "../types/exportacaoInstalacao";
 import { normalizarTextoInstalacao } from "@/shared/lib/instalacao";
 
 function validarId(obraId: number): void {
@@ -28,10 +28,6 @@ export async function consultarDadosInstalacao(obraId: number, signal?: AbortSig
       }),
       api.get<unknown>("/programacoes", { signal: ctrl.signal }).then((r) => programacoesInstalacaoSchema.parse(r.data)),
     ]);
-    // Compatibilidade restrita a respostas antigas; equipes temporais dispensam cadastro fixo.
-    const equipes = programacoes.some(p => !p.equipe && p.equipeId)
-      ? equipesInstalacaoSchema.parse((await api.get<unknown>("/equipes", { signal: ctrl.signal })).data) : [];
-    const nomes = new Map(equipes.map((e) => [e.id, normalizarTextoInstalacao(e.nome)]));
     return {
       obraId: obra.id, tituloObra: `Obra #${obra.id} - ${obra.cliente.nome}`, clienteNome: obra.cliente.nome,
       endereco: normalizarTextoInstalacao(obra.endereco), observacoesTecnicas: normalizarTextoInstalacao(obra.descricao),
@@ -40,7 +36,7 @@ export async function consultarDadosInstalacao(obraId: number, signal?: AbortSig
         quantidade: m.quantidade ?? null, unidade: normalizarTextoInstalacao(m.unidade),
       })),
       programacoes: programacoes.filter((p) => p.obraId === obraId).map((p) => ({
-        id: p.id, equipeId: p.equipeId ?? null, nomeEquipe: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas` : p.equipeId ? nomes.get(p.equipeId) ?? null : null,
+        id: p.id, nomeEquipe: `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas`,
         dataInicio: normalizarTextoInstalacao(p.dataInicio), dataFim: normalizarTextoInstalacao(p.dataFim),
       })),
     };

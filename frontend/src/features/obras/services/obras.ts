@@ -11,7 +11,6 @@ import type {
 } from "../types/obras";
 import type { CriarObraPayload, ObraCriadaResposta } from "../types/obrasCadastro";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
-import { hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 
 /** GET /api/obras — Rota #4 do Contrato Oficial */
 export async function listarObras(params?: {
@@ -33,9 +32,6 @@ export async function excluirObra(id: number, sessao403?: number): Promise<void>
 export async function criarObra(payload: CriarObraPayload, sessao403?: number): Promise<ObraCadastrada> {
   const pagamento = {
     prazoContratualDias: payload.pagamento.prazoContratualDias,
-    dataConfirmacao:
-      payload.pagamento.dataConfirmacao ||
-      hojeCivilSaoPaulo(),
   };
 
   const enderecoEfetivo =

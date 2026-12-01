@@ -92,7 +92,7 @@ describe("Cálculos de DRE e Regras Financeiras (RF-20 / RN-03)", () => {
       true
     );
 
-    expect(dre.receitaBruta).toBe(0);
+    expect(dre.valorObra).toBe(0);
     expect(dre.custoMaoObra).toBe(0);
     expect(dre.margemPercentual).toBe(0);
   });

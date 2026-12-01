@@ -15,7 +15,6 @@ export interface Usuario {
   nome: string;
   email: string;
   perfil: UsuarioPerfil;
-  equipeId: number | null;
 }
 
 export interface AuthState {

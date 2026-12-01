@@ -208,12 +208,6 @@ function Conteudo({ geracao }: { geracao: number }) {
                       </Button>
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Equipe vinculada</dt>
-                    <dd className="mt-1 font-medium text-foreground">
-                      {consulta.data.equipeId == null ? "Sem equipe vinculada" : `Equipe #${consulta.data.equipeId}`}
-                    </dd>
-                  </div>
                 </dl>
               </>
             )}

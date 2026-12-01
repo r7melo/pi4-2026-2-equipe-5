@@ -83,7 +83,7 @@ describe("Datas Civis, Instalação e Formatador de Moeda", () => {
       observacoesTecnicas: "Telhado cerâmico",
       materiais: [{ id: 1, nome: "Módulo", quantidade: 10, unidade: "un" }],
       programacoes: [
-        { id: 1, equipeId: 1, nomeEquipe: "Equipe 1", dataInicio: "2026-10-05", dataFim: "2026-10-05" },
+        { id: 1, nomeEquipe: "Equipe 1", dataInicio: "2026-10-05", dataFim: "2026-10-05" },
       ],
     };
     expect(avaliarCompletudeInstalacao(baseDados)).toEqual([]);
@@ -91,7 +91,7 @@ describe("Datas Civis, Instalação e Formatador de Moeda", () => {
       avaliarCompletudeInstalacao({
         ...baseDados,
         programacoes: [
-          { id: 2, equipeId: 1, nomeEquipe: "Equipe 1", dataInicio: "2026-10-06", dataFim: "2026-10-05" },
+          { id: 2, nomeEquipe: "Equipe 1", dataInicio: "2026-10-06", dataFim: "2026-10-05" },
         ],
       })
     ).toEqual([{ grupo: "periodos", programacaoId: 2 }]);
@@ -99,7 +99,7 @@ describe("Datas Civis, Instalação e Formatador de Moeda", () => {
       avaliarCompletudeInstalacao({
         ...baseDados,
         programacoes: [
-          { id: 3, equipeId: 1, nomeEquipe: "Equipe 1", dataInicio: "0000-01-01", dataFim: "2026-10-05" },
+          { id: 3, nomeEquipe: "Equipe 1", dataInicio: "0000-01-01", dataFim: "2026-10-05" },
         ],
       })
     ).toEqual([{ grupo: "periodos", programacaoId: 3 }]);

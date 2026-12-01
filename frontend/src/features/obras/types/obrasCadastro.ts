@@ -23,7 +23,6 @@ export interface CriarObraPayload {
   dataFimEstimada: string;
   pagamento: {
     prazoContratualDias: number;
-    dataConfirmacao?: string;
   };
   endereco?: string;
   categoria?: string;

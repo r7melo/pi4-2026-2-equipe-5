@@ -275,7 +275,7 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
           quantidadeInversores: 2,
           dataInicioEstimada: "2026-12-01",
           dataFimEstimada: "2026-12-12",
-          pagamento: { prazoContratualDias: 30, dataConfirmacao: "2026-12-01" },
+          pagamento: { prazoContratualDias: 30 },
         },
         sessao - 1,
       ),
@@ -292,7 +292,7 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
         quantidadeInversores: 2,
         dataInicioEstimada: "2026-12-01",
         dataFimEstimada: "2026-12-12",
-        pagamento: { prazoContratualDias: 30, dataConfirmacao: "2026-12-01" },
+        pagamento: { prazoContratualDias: 30 },
       },
       sessao,
     );
@@ -303,6 +303,8 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     expect(criadaExistente.quantidadePaineis).toBe(18);
     expect(criadaExistente.dataFimEstimada).toBe("2026-12-12");
     expect(detalheCenario(criadaExistente.id)?.quantidadeInversores).toBe(2);
+    expect(detalheCenario(criadaExistente.id)?.pagamento).not.toHaveProperty("dataConfirmacao");
+    expect(JSON.parse(mock!.history.post[0].data).pagamento).not.toHaveProperty("dataConfirmacao");
     expect(mock?.history.post[0]).toMatchObject({
       url: "/obras",
       sessao403: sessao,
@@ -326,7 +328,7 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
         dataInicioEstimada: "2026-12-05",
         dataFimEstimada: "2026-12-15",
         descricao: "  Observação inicial da obra  ",
-        pagamento: { prazoContratualDias: 25, dataConfirmacao: "2026-12-05" },
+        pagamento: { prazoContratualDias: 25 },
       },
       sessao,
     );

@@ -3,7 +3,6 @@ import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
 import { obterObrasArmazenadas } from "../dados/obras";
 import { obterMateriaisArmazenados } from "../dados/materiais";
 import { obterProgramacoesArmazenadas } from "../dados/programacoes";
-import { obterEquipesArmazenadas } from "../dados/equipes";
 import { detalheCenario } from "../dados/detalhes";
 
 export function registrarInstalador(mock: MockAdapter): void {
@@ -15,17 +14,12 @@ export function registrarInstalador(mock: MockAdapter): void {
       return erroUsuarioMock(403, "ACCESS_DENIED", "Acesso restrito ao instalador de campo.");
     }
 
-    const equipeId = usuario.equipeId;
-    const equipes = obterEquipesArmazenadas();
-    const equipe = equipes.find((e) => e.id === equipeId || e.membros?.some((m) => m.id === usuario.id));
-
     const programacoes = obterProgramacoesArmazenadas();
     const progsFiltradas = programacoes.filter(p => p.equipe?.integrantes.some(i => i.usuarioId === usuario.id));
     const obras = obterObrasArmazenadas();
 
     const resultado = progsFiltradas.map((p) => {
       const obra = obras.find((o) => o.id === p.obraId);
-      const equipeProg = equipes.find((e) => e.id === p.equipeId);
       return {
         obraId: p.obraId,
         clienteNome: obra?.clienteNome || "Cliente",
@@ -33,7 +27,7 @@ export function registrarInstalador(mock: MockAdapter): void {
         status: obra?.status || "EmAndamento",
         dataInicio: p.dataInicio,
         dataFim: p.dataFim,
-        equipeNome: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas` : equipeProg?.nome || equipe?.nome || "Equipe",
+        equipeNome: `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas`,
       };
     });
 
@@ -68,14 +62,12 @@ export function registrarInstalador(mock: MockAdapter): void {
 
     const programacoes = obterProgramacoesArmazenadas();
     const prog = programacoes.find(p => p.obraId === obraId && p.equipe?.integrantes.some(i => i.usuarioId === usuario.id));
-    const equipes = obterEquipesArmazenadas();
     // Participação atual ou histórica na equipe temporal da obra (RN-09).
     const temVinculo = Boolean(prog);
     if (!temVinculo) {
       return [403, { error: { code: "ACCESS_DENIED", motivo: "ObraSemVinculoEquipe", message: "O instalador não possui vínculo com a equipe desta obra." } }];
     }
 
-    const equipeProg = prog ? equipes.find((e) => e.id === prog.equipeId) : undefined;
 
     const endereco = obra.endereco || detalheObra?.endereco || `${obra.cidade || "Crateús/CE"}`;
     const linkNavegacao = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`;
@@ -91,7 +83,7 @@ export function registrarInstalador(mock: MockAdapter): void {
       instrucoes: detalheObra?.descricao || "Fixar trilhos de alumínio antes de subir os painéis. Aterrar inversor na carcaça.",
       dataInicio: prog?.dataInicio || obra.dataFimEstimada,
       dataFim: prog?.dataFim || obra.dataFimEstimada,
-      equipeNome: equipeProg?.nome || "Equipe Alfa",
+      equipeNome: `${prog!.equipe.integrantes.length}/${prog!.equipe.pessoasPrevistas} pessoas vinculadas`,
     }];
   });
 }

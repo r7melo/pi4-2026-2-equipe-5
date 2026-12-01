@@ -12,9 +12,8 @@ export const materiaisInstalacaoSchema = z.array(z.object({
   quantidade: z.number().nullish(), unidade: texto,
 }));
 export const programacoesInstalacaoSchema = z.array(z.object({
-  id, obraId: id, equipeId: id.nullish(), equipe: equipeTemporalSchema.optional(), dataInicio: texto, dataFim: texto,
+  id, obraId: id, equipe: equipeTemporalSchema, dataInicio: texto, dataFim: texto,
 }));
-export const equipesInstalacaoSchema = z.array(z.object({ id, nome: texto }));
 
 export type EstadoExportacao =
   | { fase: "ocioso"; tentativa: number }

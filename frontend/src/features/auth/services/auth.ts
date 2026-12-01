@@ -28,7 +28,6 @@ export function mapearRespostaParaUsuario(dados: LoginResposta["usuario"]): Usua
       nomePerfil: nomePerfil,
       permissoes: configPerfil.permissoes,
     },
-    equipeId: dados.equipeId,
   };
 }
 

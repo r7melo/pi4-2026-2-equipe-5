@@ -7,8 +7,6 @@ export const usuarioItemSchema = z.object({
   nome: z.string().min(1),
   email: z.string().max(200).regex(EMAIL_USUARIO),
   perfil: z.enum(NOMES_PERFIS),
-  equipeId: id.nullable().optional(),
-  equipeNome: z.string().nullable().optional(),
   ativo: z.boolean(),
   revisao: z.string().min(1).optional(),
 });

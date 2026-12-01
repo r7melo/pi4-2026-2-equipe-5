@@ -23,6 +23,5 @@ export interface UsuarioCriado {
   nome: string;
   email: string;
   perfil: CadastroUsuarioDados["perfil"];
-  equipeId?: number | null;
   ativo: boolean;
 }

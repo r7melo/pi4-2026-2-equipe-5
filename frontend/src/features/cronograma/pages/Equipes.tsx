@@ -100,7 +100,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const mutacaoEmVoo = reagendamento.bloqueado || mutacoesAtivas > 0 || temporalBloqueado;
   const podeEditar = useCallback(() => canEdit && !reagendamento.bloqueado && podeInteragir(), [canEdit, reagendamento.bloqueado, podeInteragir]);
   const janela = useMemo(() => consulta.data?.length ? calcularJanelaProgramacoes(consulta.data) : undefined, [consulta.data]);
-  const linhas = useMemo(() => transformarTarefasGantt({ programacoesVisiveis: modo.ativo ? consulta.data : filtros.programacoesFiltradas, obras, equipes: undefined, homologacoesMap: mapaHomologacoes }), [consulta.data, filtros.programacoesFiltradas, obras, mapaHomologacoes, modo.ativo]);
+  const linhas = useMemo(() => transformarTarefasGantt({ programacoesVisiveis: modo.ativo ? consulta.data : filtros.programacoesFiltradas, obras, homologacoesMap: mapaHomologacoes }), [consulta.data, filtros.programacoesFiltradas, obras, mapaHomologacoes, modo.ativo]);
   const instaladores = useMemo(() => [...new Map((consulta.data ?? []).flatMap(p => p.equipe?.integrantes ?? []).map(i => [i.usuarioId, { id: i.usuarioId, nome: i.nome }])).values()], [consulta.data]);
   const selecionada = consulta.data?.find(p => p.id === overlays.tarefaSelecionadaId);
   const aptas = (obras ?? []).filter(o => ['Separado', 'EmAndamento', 'Assistencia'].includes(o.status ?? '') && (o.quantidadePaineis ?? 0) > 0);
@@ -237,7 +237,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       {selecionada && <ProgramacaoDrawer key={`${sessao}-${selecionada.id}`} programacao={selecionada} programacoes={consulta.data ?? []} obra={obras?.find(o => Number(o.id) === selecionada.obraId)} homologacao={mapaHomologacoes?.[selecionada.obraId]}
         canEdit={canEdit} podeEditar={podeEditar} onClose={() => overlays.setTarefaSelecionadaId(null)} onReagendar={aoReagendar} bloqueado={mutacaoEmVoo} fase={reagendamento.fase} aviso={reagendamento.aviso} renderizarAcoesObra={renderizarAcoesObra} />}
       {canEdit && <GanttCompartilharModal isOpen={overlays.modalCompartilharAberto} podeInteragir={podeEditar} onClose={() => overlays.setModalCompartilharAberto(false)} />}
-      <GanttFilterDrawer aberto={overlays.drawerFiltrosAberto} onFechar={() => overlays.setDrawerFiltrosAberto(false)} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} equipesDisponiveis={instaladores} onSalvarVisaoFavorita={salvarFiltros} />
+      <GanttFilterDrawer aberto={overlays.drawerFiltrosAberto} onFechar={() => overlays.setDrawerFiltrosAberto(false)} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} instaladoresDisponiveis={instaladores} onSalvarVisaoFavorita={salvarFiltros} />
     </>}
   </div>;
 }

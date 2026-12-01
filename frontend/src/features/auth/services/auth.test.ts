@@ -4,7 +4,7 @@ import type { NomePerfil } from "@/shared/types/autorizacao";
 import type { LoginResposta } from "../types/auth";
 
 function resposta(perfil: NomePerfil): LoginResposta["usuario"] {
-  return { id: 12, nome: "Pessoa de Teste", email: "pessoa@example.com", equipeId: 3, perfil };
+  return { id: 12, nome: "Pessoa de Teste", email: "pessoa@example.com", perfil };
 }
 
 describe("adaptação de perfis do login", () => {
@@ -15,7 +15,7 @@ describe("adaptação de perfis do login", () => {
     { perfil: "InstaladorCampo", id: 4, permissoes: ["obras:visualizar", "materiais:confirmar"] },
   ])("preserva identidade e permissões de $perfil", ({ perfil, id, permissoes }) => {
     expect(mapearRespostaParaUsuario(resposta(perfil))).toEqual({
-      id: 12, nome: "Pessoa de Teste", email: "pessoa@example.com", equipeId: 3,
+      id: 12, nome: "Pessoa de Teste", email: "pessoa@example.com",
       perfil: { nomePerfil: perfil, id, permissoes },
     });
   });

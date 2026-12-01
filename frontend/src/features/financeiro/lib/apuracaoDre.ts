@@ -107,7 +107,7 @@ export function apurarDrePainel(
       : statusObra;
 
   const valorObra = sanitizarNaoNegativo(
-    dreEfetivo?.valorObra ?? dreEfetivo?.receitaBruta ?? custos?.valorObra
+    dreEfetivo?.valorObra ?? custos?.valorObra
   );
   const custoMaoObra = sanitizarNaoNegativo(dreEfetivo?.custoMaoObra ?? custos?.custoMaoObra);
   const custoInsumos = sanitizarNaoNegativo(dreEfetivo?.custoInsumos ?? custos?.custoInsumos);
@@ -125,7 +125,7 @@ export function apurarDrePainel(
       ? normalizarZero(custoTotalServ)
       : normalizarZero(base.custoTotal);
 
-  const resultadoServ = dreEfetivo?.resultado ?? dreEfetivo?.lucroLiquido;
+  const resultadoServ = dreEfetivo?.resultado;
   const resultado =
     resultadoServ != null && Number.isFinite(resultadoServ)
       ? normalizarZero(resultadoServ)
@@ -142,7 +142,6 @@ export function apurarDrePainel(
   return {
     ...base,
     valorObra: normalizarZero(base.valorObra),
-    receitaBruta: normalizarZero(base.valorObra),
     custoMaoObra: normalizarZero(base.custoMaoObra),
     custoInsumos: normalizarZero(base.custoInsumos),
     custoMateriais: normalizarZero(base.custoMateriais ?? base.custoInsumos),

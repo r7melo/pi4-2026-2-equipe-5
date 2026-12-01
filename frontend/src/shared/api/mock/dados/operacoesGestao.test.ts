@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MockAdapter from "axios-mock-adapter";
 import { api } from "@/shared/api/api";
 import { coordenarTransporteMock } from "@/shared/api/mock/core/coordenacao";
-import { geracaoCenario, iniciarCenario } from "@/shared/api/mock/core/estadoCenario";
+import { CHAVE_CENARIO, geracaoCenario, iniciarCenario, lerBaseCenario, restaurarCenario } from "@/shared/api/mock/core/estadoCenario";
+import { consultarLinkCronograma } from "./linksCronograma";
+import { programacoesPublicasValidas } from "@/features/cronograma/lib/compartilhamento";
 import { MOCK_USUARIOS } from "@/shared/api/mock/dados/usuarios";
 import { registrarGestaoUsuarios } from "@/shared/api/mock/handlers/gestaoUsuarios";
 import { registrarUsuarios } from "@/shared/api/mock/handlers/usuarios";
@@ -96,7 +98,7 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
       },
       sessao,
     );
-    expect(criado.equipeId).toBeNull();
+    expect(criado).not.toHaveProperty("equipeId");
 
     const listagemInicial = await listarUsuarios(
       { page: 1, pageSize: 20, busca: emailInicial, ativo: "true" },
@@ -173,6 +175,22 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
       status: 409,
       codigo: "EMAIL_ALREADY_EXISTS",
     });
+  });
+
+  it("preserva cenário antigo até restauração explícita e publica somente contagens temporais", async () => {
+    const antigo = JSON.stringify({ ...JSON.parse(lerBaseCenario()!), massa: 1 });
+    localStorage.setItem(CHAVE_CENARIO, antigo);
+    await expect(iniciarCenario()).rejects.toThrow(/incompatíveis/);
+    expect(lerBaseCenario()).toBe(antigo);
+    await restaurarCenario(antigo);
+    expect(JSON.parse(lerBaseCenario()!).massa).toBe(2);
+    const publicas = consultarLinkCronograma({ dataInicio: "2000-01-01", dataFim: "2099-12-31" }, {});
+    expect(publicas.length).toBeGreaterThan(0);
+    expect(programacoesPublicasValidas(publicas)).toBe(true);
+    for (const p of publicas) {
+      expect(p).not.toHaveProperty("equipeId");
+      expect(p.equipe).not.toHaveProperty("integrantes");
+    }
   });
 
   it("lista participações ativas/futuras com nome da obra e ignora participações já encerradas", async () => {

@@ -19,7 +19,6 @@ vi.mock("@/shared/api/mock/core/auth", () => ({
       return {
         id: 15,
         nome: "Bruno Lima",
-        equipeId: 1,
         perfil: { nomePerfil: "InstaladorCampo" },
       };
     }
@@ -27,17 +26,23 @@ vi.mock("@/shared/api/mock/core/auth", () => ({
       return {
         id: 22,
         nome: "Diego Alves",
-        equipeId: 2,
         perfil: { nomePerfil: "InstaladorCampo" },
       };
     }
     return {
       id: 1,
       nome: "Gestor",
-      equipeId: null,
       perfil: { nomePerfil: texto },
     };
   },
+}));
+
+vi.mock("@/shared/api/mock/dados/programacoes", () => ({
+  obterProgramacoesArmazenadas: () => [307, 301, 303, 309].map((obraId) => ({
+    obraId,
+    equipe: { integrantes: [{ usuarioId: obraId === 309 ? 22 : 15,
+      dataEntrada: "2026-01-01", dataSaida: "2026-01-02" }] },
+  })),
 }));
 
 function criarClienteInstalador() {

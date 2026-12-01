@@ -35,7 +35,6 @@ function definirSessaoTeste(nomePerfil: NomePerfil | null) {
       nome: "Usuário Teste",
       email: "teste@zl.com.br",
       perfil: { id: 1, nomePerfil, permissoes: [] },
-      equipeId: null,
     },
   });
 }

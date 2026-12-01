@@ -12,7 +12,6 @@ export interface MaterialInstalacaoProjetado {
 }
 export interface ProgramacaoInstalacaoProjetada {
   id: number;
-  equipeId: number | null;
   nomeEquipe: string | null;
   dataInicio: string | null;
   dataFim: string | null;

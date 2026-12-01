@@ -1,5 +1,4 @@
 import type MockAdapter from "axios-mock-adapter";
-import { obterEquipesArmazenadas } from "../dados/equipes";
 import { obterObrasArmazenadas } from "../dados/obras";
 import {
   obterProgramacoesArmazenadas,
@@ -13,9 +12,6 @@ import { dataCivilValida, diaUtilCivil } from "@/shared/lib/datas/civil";
 
 export function registrarConsultasCronograma(mock: MockAdapter): void {
   // --- ROTAS DO GANTT ---
-
-  // GET /equipes
-  mock.onGet(/\/equipes\/?(\?.*)?$/).reply(() => [200, obterEquipesArmazenadas()]);
 
   // GET /programacoes (Contrato Canônico Rota #28)
   mock.onGet(/\/programacoes\/?(\?.*)?$/).reply(config => {
@@ -35,7 +31,7 @@ export function registrarConsultasCronograma(mock: MockAdapter): void {
 
     const saida = [];
     for (const p of filtradas) {
-      const { equipeId: _legado, equipe, ...resto } = p;
+      const { equipe, ...resto } = p;
       const equipeOrdenada = equipe
         ? Object.assign({}, equipe, {
             integrantes: [...equipe.integrantes].sort(

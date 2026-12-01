@@ -6,7 +6,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
-import type { Equipe } from "../types/equipes";
+import type { Usuario } from "@/shared/types/autorizacao";
 import type { GanttFiltrosAvancados } from "../types/gantt";
 import type { CategoriaObraGantt } from "@/features/cronograma/types/visaoCronograma";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
@@ -17,7 +17,7 @@ interface GanttFilterDrawerProps {
   filtrosAtuais: GanttFiltrosAvancados;
   onAplicarFiltros: (novos: GanttFiltrosAvancados) => void;
   onSalvarVisaoFavorita?: (filtros: GanttFiltrosAvancados) => void;
-  equipesDisponiveis: Equipe[];
+  instaladoresDisponiveis: Pick<Usuario, "id" | "nome">[];
 }
 
 export function GanttFilterDrawer({
@@ -26,7 +26,7 @@ export function GanttFilterDrawer({
   filtrosAtuais,
   onAplicarFiltros,
   onSalvarVisaoFavorita,
-  equipesDisponiveis,
+  instaladoresDisponiveis,
 }: GanttFilterDrawerProps) {
   const baseId = useId();
   const [prevAberto, setPrevAberto] = useState(aberto);
@@ -187,7 +187,7 @@ export function GanttFilterDrawer({
                 className={selectClass}
               >
                 <option value="">Todos</option>
-                {equipesDisponiveis.map((eq) => (
+                {instaladoresDisponiveis.map((eq) => (
                   <option key={eq.id} value={eq.id}>
                     {eq.nome}
                   </option>

@@ -16,7 +16,6 @@ import {
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
 import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
-import { hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 import { toast as sonnerToast } from "sonner";
 import {
   novaObraSchema,
@@ -137,8 +136,6 @@ export default function CadastrarObra() {
     const origem = contextoDemonstracao();
     const sessao = capturarSessaoOperacional();
     try {
-      const dataConfirmacao = dados.dataInicioEstimada || hojeCivilSaoPaulo();
-
       const payload: CriarObraPayload = {
         clienteId: dados.clienteId,
         clienteNome: dados.clienteNome,
@@ -152,7 +149,6 @@ export default function CadastrarObra() {
         dataFimEstimada: dados.dataFimEstimada,
         pagamento: {
           prazoContratualDias: Number(dados.pagamento.prazoContratualDias),
-          dataConfirmacao,
         },
       };
 

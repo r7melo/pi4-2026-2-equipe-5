@@ -1,6 +1,6 @@
 import type MockAdapter from "axios-mock-adapter";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
-import { validarCadastroUsuarioMock, equipeExisteParaUsuarioMock, gerarHashSenhaMock, obterUsuariosCriados, buscarUsuarioPorEmailMock, MOCK_USUARIOS, salvarUsuariosCriados } from "../dados/usuarios";
+import { validarCadastroUsuarioMock, gerarHashSenhaMock, obterUsuariosCriados, buscarUsuarioPorEmailMock, MOCK_USUARIOS, salvarUsuariosCriados } from "../dados/usuarios";
 import { extrairDados } from "../core/http";
 
 export function registrarUsuarios(mock: MockAdapter): void {
@@ -15,9 +15,6 @@ export function registrarUsuarios(mock: MockAdapter): void {
       const parsed = validarCadastroUsuarioMock(extrairDados<unknown>(config.data));
       if (!parsed.success) return erroUsuarioMock(400, "VALIDATION_ERROR", "Dados inválidos.");
       const dados = parsed.data;
-      if (!equipeExisteParaUsuarioMock(dados.equipeId)) {
-        return erroUsuarioMock(404, "EQUIPE_NOT_FOUND", "Equipe não encontrada.");
-      }
       const senhaHash = await gerarHashSenhaMock(dados.senha);
   
       // Seção síncrona: nenhuma suspensão entre releitura, validação e persistência.
@@ -25,9 +22,6 @@ export function registrarUsuarios(mock: MockAdapter): void {
       if (!operadorAtual) return erroUsuarioMock(401, "UNAUTHORIZED", "Sessão ausente ou expirada.");
       if (operadorAtual.perfil.nomePerfil !== "Administrador") {
         return erroUsuarioMock(403, "ACCESS_DENIED", "Acesso não permitido.");
-      }
-      if (!equipeExisteParaUsuarioMock(dados.equipeId)) {
-        return erroUsuarioMock(404, "EQUIPE_NOT_FOUND", "Equipe não encontrada.");
       }
       const usuarios = obterUsuariosCriados();
       if (buscarUsuarioPorEmailMock(dados.email)) {
@@ -39,12 +33,12 @@ export function registrarUsuarios(mock: MockAdapter): void {
       if (!Number.isSafeInteger(id)) throw new Error("Identificador indisponível.");
       const novo = {
         id, nome: dados.nome, email: dados.email, perfil: dados.perfil,
-        equipeId: dados.equipeId, ativo: true as const, senhaHash,
+        ativo: true as const, senhaHash,
       };
       salvarUsuariosCriados([...usuarios, novo]);
       return [201, {
         id: novo.id, nome: novo.nome, email: novo.email, perfil: novo.perfil,
-        equipeId: novo.equipeId, ativo: novo.ativo,
+        ativo: novo.ativo,
       }];
     } catch {
       return erroUsuarioMock(500, "INTERNAL_ERROR", "Não foi possível concluir o cadastro.");

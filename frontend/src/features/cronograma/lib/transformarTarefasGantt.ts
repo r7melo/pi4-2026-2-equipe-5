@@ -10,7 +10,7 @@ export function transformarTarefasGantt({ programacoesVisiveis, obras, homologac
     const obra = obras?.find(o => Number(o.id) === p.obraId);
     const resumo = p.equipe ? resumirEquipe(p.equipe, p.dataInicio, p.dataFim) : null;
     return {
-      id: p.id, type: 'task', text: obra?.clienteNome || `Obra ${p.obraId}`,
+      id: p.id, obraId: p.obraId, type: 'task', text: obra?.clienteNome || `Obra ${p.obraId}`,
       start_date: dataCivilParaGantt(p.dataInicio), end_date: fimCivilParaGanttExclusivo(p.dataFim),
       dataFimInclusiva: p.dataFim, duration: diasUteisCivis(p.dataInicio, p.dataFim),
       nomeEquipe: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas` : 'Equipe não informada',

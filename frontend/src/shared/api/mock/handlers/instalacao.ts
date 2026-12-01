@@ -4,7 +4,6 @@ import { obterObrasArmazenadas } from "../dados/obras";
 import { extrairQueryParams } from "../core/http";
 import { obterMateriaisArmazenados } from "../dados/materiais";
 import { obterProgramacoesArmazenadas } from "../dados/programacoes";
-import { obterEquipesArmazenadas } from "../dados/equipes";
 
 export function registrarInstalacao(mock: MockAdapter): void {
   // ─── RELATÓRIOS ───
@@ -31,8 +30,6 @@ export function registrarInstalacao(mock: MockAdapter): void {
   
     const materiaisObra = obterMateriaisArmazenados().filter((m) => Number(m.obraId) === obraId);
     const programacoesObra = obterProgramacoesArmazenadas().filter((p) => Number(p.obraId) === obraId);
-    const equipes = obterEquipesArmazenadas();
-    const mapaEquipes = new Map(equipes.map((e) => [e.id, e.nome]));
   
     const dados = {
       obraId: obra.id,
@@ -48,8 +45,7 @@ export function registrarInstalacao(mock: MockAdapter): void {
       })),
       programacoes: programacoesObra.map((p) => ({
         id: p.id,
-        equipeId: p.equipeId ?? null,
-        nomeEquipe: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas` : mapaEquipes.get(p.equipeId ?? 0) || "",
+        nomeEquipe: `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas`,
         dataInicio: p.dataInicio ? String(p.dataInicio).split("T")[0] : "",
         dataFim: p.dataFim ? String(p.dataFim).split("T")[0] : "",
       })),
