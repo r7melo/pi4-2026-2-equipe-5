@@ -12,10 +12,59 @@ DECLARE
     equipe_b INT;
     versao_atual BIGINT;
     restricao TEXT;
+    categoria_invalida TEXT;
     token_valido BYTEA := decode(repeat('11', 32), 'hex');
     token_expirado BYTEA := decode(repeat('22', 32), 'hex');
     token_revogado BYTEA := decode(repeat('33', 32), 'hex');
 BEGIN
+    UPDATE public.pagamento SET data_confirmacao = NULL WHERE id = 1;
+    IF NOT FOUND OR NOT EXISTS (
+        SELECT 1 FROM public.pagamento WHERE id = 1 AND data_confirmacao IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Pagamento não aceitou confirmação nula';
+    END IF;
+
+    INSERT INTO public.manutencao (descricao, id_obra, id_equipe)
+    VALUES ('Manutenção sem equipe para teste', 301, NULL);
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.manutencao'::regclass
+          AND conname = 'manutencao_id_equipe_fkey' AND contype = 'f'
+    ) OR NOT EXISTS (SELECT 1 FROM public.manutencao WHERE id = 2 AND id_equipe = 10) THEN
+        RAISE EXCEPTION 'FK ou equipe legada de manutenção não foi preservada';
+    END IF;
+
+    FOREACH categoria_invalida IN ARRAY ARRAY['Industrial', 'Rural', 'Manutenção'] LOOP
+        BEGIN
+            UPDATE public.obra SET categoria = categoria_invalida WHERE id = 301;
+            RAISE EXCEPTION 'Categoria inválida aceita: %', categoria_invalida;
+        EXCEPTION WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+            IF restricao <> 'ck_obra_categoria' THEN RAISE; END IF;
+        END;
+    END LOOP;
+    IF EXISTS (SELECT 1 FROM public.obra
+               WHERE categoria IS NOT NULL AND categoria NOT IN ('Residencial', 'Comercial')) THEN
+        RAISE EXCEPTION 'Ainda existem obras com categoria inválida';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.usuario u JOIN public.perfil_acesso p ON p.id = u.id_perfil
+               WHERE p.nome_perfil = 'VisualizadorLeitor' AND u.ativo) THEN
+        RAISE EXCEPTION 'Ainda existe usuário leitor ativo';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.perfil_acesso WHERE nome_perfil = 'VisualizadorLeitor') THEN
+        RAISE EXCEPTION 'Cadastro do perfil VisualizadorLeitor não foi preservado';
+    END IF;
+
+    IF (SELECT count(*) FROM public.cliente
+        WHERE cpf_cnpj IN ('12345678000195', '12345678000276', '12345678000357',
+                          '12345678000438', '12345678000519', '12345678000608',
+                          '12345678000780', '12345678000861', '12345678000942',
+                          '12345678001086')
+          AND email IS NOT NULL AND btrim(email) <> '') <> 10 THEN
+        RAISE EXCEPTION 'Clientes do seed sem e-mail preenchido';
+    END IF;
+
     IF (SELECT count(*) FROM public.produto) <> 7 OR
        (SELECT count(*) FROM public.material WHERE id_produto IS NOT NULL) <> 15 THEN
         RAISE EXCEPTION 'Conversão dos materiais incompleta';

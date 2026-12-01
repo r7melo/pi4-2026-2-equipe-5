@@ -24,7 +24,7 @@ Disponível para as rotas:
 - `material`: `quantidade_utilizada`, `custo_unitario`.
 - `comentario`: `tipo` e `id_manutencao`; `historico_obra`:
   `tipo_acao`; `relatorio_custo`: `valor_obra`.
-- `equipe.id_responsavel` e `pagamento.data_confirmacao` obrigatórios.
+- `equipe.id_responsavel` obrigatório; `pagamento.data_confirmacao` aceita `NULL`.
 - Tabelas `equipe_instalador`, `manutencao`, `audit_log` e
   `cronograma_compartilhado`.
 - `comentario.id_manutencao` para comentário de manutenção.
@@ -51,6 +51,19 @@ A referência é a `main` `3a78fed`.
 | `20261122_04_equipes_temporais.sql` | Cria equipe por programação e instala as restrições de integrantes, período e sobreposição. Converte os vínculos antigos e preserva a equipe fixa de manutenção. |
 | `20261122_05_redefinicao_senha.sql` | Instala o armazenamento do hash do token, consumo atômico e versão de credencial. |
 
+### Ajustes finais — `20261201_01_ajustes_finais_banco.sql`
+
+Executada após a fase 05, em transação própria pelo `SchemaMigrator`.
+Permite `NULL` em `pagamento.data_confirmacao` e `manutencao.id_equipe`,
+preservando a coluna e a FK de manutenção para o fallback da API.
+Normaliza categorias legadas para `Comercial` e instala `ck_obra_categoria`
+(apenas `Residencial`, `Comercial` ou `NULL`). Mantém o enum e o cadastro do
+perfil `VisualizadorLeitor`: exclui usuários sem referências e inativa os
+referenciados. O seed omite Roberto Leitor; a sequência continua em `MAX(id)`.
+Preenche e-mails ausentes dos dez clientes do seed por CPF/CNPJ com endereços
+`@example.com`, preservando os e-mails já existentes. A migration é idempotente
+e o runner a aplica nos caminhos novo e atualizado antes dos testes finais.
+
 ### Preparação e corte
 
 A instalação nova parte de `01_schema.sql` e usa as migrations para chegar ao
@@ -61,8 +74,8 @@ preços. Execute a carga uma vez na fixture local. Em outra base, faça seu pró
 mapeamento de produto, unidade e preços antes do corte. A fase 03 aborta se
 qualquer material ainda estiver sem produto ou status.
 
-O Backend 2 precisa embutir as cinco migrations no projeto e registrá-las no
-`SchemaMigrator` após as versões vigentes. A fase 01 deve confirmar antes de a
+O projeto embute as seis migrations e as registra no `SchemaMigrator`
+após as versões vigentes. A fase 01 deve confirmar antes de a
 fase 03 usar `EmSolicitacao`. Preserve a exclusão mútua entre confirmações e
 registre versão e checksum na transação da fase correspondente. As fases 03 e 04
 exigem a API adaptada no corte. A API atual escreve materiais sem `produtoId`,

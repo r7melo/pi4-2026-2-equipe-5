@@ -24,17 +24,17 @@ INSERT INTO equipe (id, nome, especialidade, id_responsavel) VALUES
 
 SELECT setval('equipe_id_seq', (SELECT MAX(id) FROM equipe));
 
-INSERT INTO cliente (id, nome, cidade, dados_contrato, cpf_cnpj, endereco) VALUES
-(1,  'Rede Alfa Supermercados',          'Campinas',         'Contrato n° 2026-001 | Projeto comercial 45 painéis', '12345678000195', 'Rua Alfa, 101'),
-(2,  'Indústria Metalúrgica Ramos',      'Sorocaba',         'Contrato n° 2026-002 | Galpão industrial 120 painéis', '12345678000276', 'Rua Industrial, 202'),
-(3,  'Residencial Vista Verde — Bloco A','Campinas',         'Contrato n° 2026-003 | Condomínio 24 painéis', '12345678000357', 'Rua Verde, 303'),
-(4,  'Fazenda Santa Maria',              'Itapetininga',     'Contrato n° 2026-004 | Área rural 80 painéis', '12345678000438', 'Estrada Rural, km 4'),
-(5,  'Hospital São Lucas',               'Santos',           'Contrato n° 2026-005 | Crítico — prioridade alta', '12345678000519', 'Avenida Saúde, 505'),
-(6,  'Condomínio Solar das Flores',      'São Paulo',        'Contrato n° 2026-006 | Residencial 36 painéis', '12345678000608', 'Rua das Flores, 606'),
-(7,  'Posto Alvorada Combustíveis',      'Guarulhos',        'Contrato n° 2026-007 | Comercial 50 painéis', '12345678000780', 'Avenida Alvorada, 707'),
-(8,  'Granja Silva',                     'Itu',              'Contrato n° 2026-008 | Rural — manutenção preventiva', '12345678000861', 'Estrada da Granja, km 8'),
-(9,  'Escola Estadual Dom Pedro II',     'Campinas',         'Contrato n° 2026-009 | Programa energia solar pública', '12345678000942', 'Rua Escolar, 909'),
-(10, 'Shopping Bela Vista',              'São Bernardo do Campo', 'Contrato n° 2026-010 | Grande porte 200 painéis', '12345678001086', 'Avenida Bela Vista, 1010');
+INSERT INTO cliente (id, nome, cidade, dados_contrato, cpf_cnpj, endereco, email) VALUES
+(1,  'Rede Alfa Supermercados',          'Campinas',         'Contrato n° 2026-001 | Projeto comercial 45 painéis', '12345678000195', 'Rua Alfa, 101', 'contato.redealfa@example.com'),
+(2,  'Indústria Metalúrgica Ramos',      'Sorocaba',         'Contrato n° 2026-002 | Galpão industrial 120 painéis', '12345678000276', 'Rua Industrial, 202', 'contato.metalurgicaramos@example.com'),
+(3,  'Residencial Vista Verde — Bloco A','Campinas',         'Contrato n° 2026-003 | Condomínio 24 painéis', '12345678000357', 'Rua Verde, 303', 'contato.vistaverde@example.com'),
+(4,  'Fazenda Santa Maria',              'Itapetininga',     'Contrato n° 2026-004 | Área rural 80 painéis', '12345678000438', 'Estrada Rural, km 4', 'contato.santamaria@example.com'),
+(5,  'Hospital São Lucas',               'Santos',           'Contrato n° 2026-005 | Crítico — prioridade alta', '12345678000519', 'Avenida Saúde, 505', 'contato.saolucas@example.com'),
+(6,  'Condomínio Solar das Flores',      'São Paulo',        'Contrato n° 2026-006 | Residencial 36 painéis', '12345678000608', 'Rua das Flores, 606', 'contato.solardasflores@example.com'),
+(7,  'Posto Alvorada Combustíveis',      'Guarulhos',        'Contrato n° 2026-007 | Comercial 50 painéis', '12345678000780', 'Avenida Alvorada, 707', 'contato.postoalvorada@example.com'),
+(8,  'Granja Silva',                     'Itu',              'Contrato n° 2026-008 | Rural — manutenção preventiva', '12345678000861', 'Estrada da Granja, km 8', 'contato.granjasilva@example.com'),
+(9,  'Escola Estadual Dom Pedro II',     'Campinas',         'Contrato n° 2026-009 | Programa energia solar pública', '12345678000942', 'Rua Escolar, 909', 'contato.dompedroii@example.com'),
+(10, 'Shopping Bela Vista',              'São Bernardo do Campo', 'Contrato n° 2026-010 | Grande porte 200 painéis', '12345678001086', 'Avenida Bela Vista, 1010', 'contato.belavista@example.com');
 
 SELECT setval('cliente_id_seq', (SELECT MAX(id) FROM cliente));
 
@@ -42,7 +42,6 @@ INSERT INTO usuario (id, nome, email, senha, id_perfil, id_equipe) VALUES
 (1,  'Carlos Administrador', 'admin@admin.com',              '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 1, NULL),
 (2,  'Ana Souza',            'engenharia@zlengenharia.com',  '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 2, 3),
 (3,  'Fernanda Financeiro',  'financeiro@zl.com.br',         '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 3, NULL),
-(4,  'Roberto Leitor',       'leitor@zl.com.br',             '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 4, NULL),
 (5,  'Marcos Instalador',    'instalador@zl.com.br',         '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 5, 3),
 (6,  'Paulo Engenheiro',     'paulo.eng@zl.com.br',          '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 2, 1),
 (7,  'Julia Engenheira',     'julia.eng@zl.com.br',          '$2b$12$hkTtA7rMA1J8/gfBHvzHme.rGJzrqOg6RVBhDOxK5tUOjhPcQPxaO', 2, 2),
@@ -64,13 +63,13 @@ INSERT INTO equipe_instalador (id_equipe, id_usuario) VALUES
 
 INSERT INTO obra (id, status, categoria, quantidade_paineis, data_inicio_estimada, data_fim_estimada, data_inicio_real, data_fim_real, id_cliente, quantidade_inversores, endereco) VALUES
 (301, 'MaterialComprado', 'Comercial', 45, '2026-09-20', '2026-10-06', NULL, NULL, 1, 2, 'Rua Alfa, 101'),
-(302, 'MaterialComprado', 'Industrial', 120, '2026-10-01', '2026-10-25', NULL, NULL, 2, 6, 'Rua Industrial, 202'),
+(302, 'MaterialComprado', 'Comercial', 120, '2026-10-01', '2026-10-25', NULL, NULL, 2, 6, 'Rua Industrial, 202'),
 (303, 'NoDeposito', 'Residencial', 24, '2026-10-05', '2026-10-14', NULL, NULL, 3, 1, 'Rua Verde, 303'),
-(304, 'Separado', 'Rural', 80, '2026-10-01', '2026-10-08', NULL, NULL, 4, 4, 'Estrada Rural, km 4'),
+(304, 'Separado', 'Comercial', 80, '2026-10-01', '2026-10-08', NULL, NULL, 4, 4, 'Estrada Rural, km 4'),
 (305, 'EmAndamento', 'Comercial', 96, '2026-09-25', '2026-10-02', '2026-09-26', NULL, 5, 5, 'Avenida Saúde, 505'),
 (306, 'EmAndamento', 'Residencial', 36, '2026-09-28', '2026-10-04', '2026-09-29', NULL, 6, 2, 'Rua das Flores, 606'),
 (307, 'Concluido', 'Comercial', 50, '2026-09-05', '2026-09-18', '2026-09-06', '2026-09-17', 7, 3, 'Avenida Alvorada, 707'),
-(308, 'Assistencia', 'Manutenção', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8'),
+(308, 'Assistencia', 'Comercial', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8'),
 (309, 'NoDeposito', 'Comercial', 60, '2026-10-08', '2026-10-20', NULL, NULL, 9, 3, 'Rua Escolar, 909'),
 (310, 'MaterialComprado', 'Comercial', 200, '2026-10-15', '2026-11-10', NULL, NULL, 10, 10, 'Avenida Bela Vista, 1010');
 

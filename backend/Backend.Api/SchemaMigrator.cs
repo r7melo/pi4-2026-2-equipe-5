@@ -16,6 +16,7 @@ internal static class SchemaMigrator
         "20261122_01_status_em_solicitacao.sql", "20261122_02_catalogo_produtos.sql",
         "20261122_03_materiais_corte.sql", "20261122_04_equipes_temporais.sql",
         "20261122_05_redefinicao_senha.sql",
+        "20261201_01_ajustes_finais_banco.sql",
     ];
     private const string CorteMateriais = "20261122_03_materiais_corte.sql";
 
