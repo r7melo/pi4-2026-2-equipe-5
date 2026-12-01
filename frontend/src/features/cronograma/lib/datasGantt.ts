@@ -1,4 +1,4 @@
-import { dataCivilValida, somarDiasCivisUTC } from "@/shared/lib/datasCivis";
+import { dataCivilValida, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
 
 export function dataCivilParaGantt(iso: string): Date {
   if (!dataCivilValida(iso)) {

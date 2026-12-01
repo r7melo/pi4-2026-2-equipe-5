@@ -3,9 +3,8 @@ import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { IntegranteTemporal, AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
 import { resumirEquipe, diasComFaltaCobertura } from '@/shared/lib/equipeTemporal';
-import { diasUteisCivis, hojeCivilSaoPaulo } from '@/shared/lib/datasCivis';
-import { dataBRParaIso, isoParaDataBR } from '@/shared/lib/datasBrasileiras';
-import { formatarDataBR } from '@/shared/lib/formatters';
+import { diasUteisCivis, hojeCivilSaoPaulo } from '@/shared/lib/datas/civil';
+import { formatarDataBR } from '@/shared/lib/datas/br';
 import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { cn } from '@/shared/lib/utils';
@@ -15,7 +14,8 @@ import FeedbackErro from '@/shared/components/feedback/FeedbackErro';
 import FeedbackLoading from '@/shared/components/feedback/FeedbackLoading';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { ComboboxPesquisavel, type OpcaoCombobox } from '@/shared/components/ui/ComboboxPesquisavel';
-import { DateInputBR } from '@/shared/components/ui/DateInputBR';
+import { DatePickerBR } from '@/shared/components/ui/DatePickerBR';
+import { DateRangePickerBR } from '@/shared/components/ui/DateRangePickerBR';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { IconActionButton } from '@/shared/components/ui/IconActionButton';
@@ -37,11 +37,11 @@ export function PainelEquipeTemporal({
   const prefixo = useId();
   const [previstas, setPrevistas] = useState(String(p?.equipe?.pessoasPrevistas ?? 1));
   const [usuarioId, setUsuarioId] = useState('');
-  const [entradaTexto, setEntradaTexto] = useState(() => isoParaDataBR(p?.dataInicio));
-  const [saidaTexto, setSaidaTexto] = useState(() => isoParaDataBR(p?.dataFim));
+  const [entrada, setEntrada] = useState(() => p?.dataInicio ?? '');
+  const [saida, setSaida] = useState(() => p?.dataFim ?? '');
   const [edicao, setEdicao] = useState<IntegranteTemporal | null>(null);
   const [remocao, setRemocao] = useState<IntegranteTemporal | null>(null);
-  const [saidaRemocaoTexto, setSaidaRemocaoTexto] = useState('');
+  const [saidaRemocao, setSaidaRemocao] = useState('');
   const [erro, setErro] = useState('');
   const [hoje, setHoje] = useState(() => hojeCivilSaoPaulo());
   const [sucesso, setSucesso] = useState('');
@@ -53,10 +53,6 @@ export function PainelEquipeTemporal({
   }, [podeEditar, canEdit]);
 
   const mutacao = useAlterarEquipeTemporal(p?.id ?? 0, verificarPermissao);
-
-  const entrada = dataBRParaIso(entradaTexto) ?? '';
-  const saida = dataBRParaIso(saidaTexto) ?? '';
-  const saidaRemocao = dataBRParaIso(saidaRemocaoTexto) ?? '';
 
   const equipe = p?.equipe;
   const consulta = useDisponibilidade(
@@ -205,8 +201,8 @@ export function PainelEquipeTemporal({
                   onClick={() => {
                     if (!verificarPermissao()) return;
                     setEdicao(i);
-                    setEntradaTexto(isoParaDataBR(i.dataEntrada));
-                    setSaidaTexto(isoParaDataBR(i.dataSaida));
+                    setEntrada(i.dataEntrada);
+                    setSaida(i.dataSaida);
                     setErro('');
                   }}
                   label={`Editar datas de ${i.nome}`}
@@ -222,7 +218,7 @@ export function PainelEquipeTemporal({
                     if (!verificarPermissao()) return;
                     setHoje(hojeCivilSaoPaulo());
                     setRemocao(i);
-                    setSaidaRemocaoTexto('');
+                    setSaidaRemocao('');
                     setErro('');
                   }}
                   label={`Remover ou encerrar ${i.nome}`}
@@ -267,31 +263,26 @@ export function PainelEquipeTemporal({
         void salvar({ tipo: 'incluir', usuarioId: Number(usuarioId), dataEntrada: entrada, dataSaida: saida });
       }}>
         <p className="text-xs font-semibold text-foreground">{edicao ? `Editar datas: ${edicao.nome}` : 'Incluir integrante'}</p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="min-w-0">
-            <label htmlFor={nome('entrada')} className="block text-[11px] font-medium text-muted-foreground mb-1">Entrada</label>
-            <DateInputBR
-              id={nome('entrada')}
-              name="dataEntrada"
-              tamanho="md"
-              required
-              valor={entradaTexto}
-              disabled={mutacao.isPending || mutacao.incerta}
-              onChange={valor => { setEntradaTexto(valor); setUsuarioId(''); setErro(''); }}
-            />
-          </div>
-          <div className="min-w-0">
-            <label htmlFor={nome('saida')} className="block text-[11px] font-medium text-muted-foreground mb-1">Saída</label>
-            <DateInputBR
-              id={nome('saida')}
-              name="dataSaida"
-              tamanho="md"
-              required
-              valor={saidaTexto}
-              disabled={mutacao.isPending || mutacao.incerta}
-              onChange={valor => { setSaidaTexto(valor); setUsuarioId(''); setErro(''); }}
-            />
-          </div>
+        <div className="space-y-1">
+          <label htmlFor={nome('periodo')} className="block text-[11px] font-medium text-muted-foreground">
+            Período (Entrada – Saída)
+          </label>
+          <DateRangePickerBR
+            id={nome('periodo')}
+            variante="campo"
+            align="end"
+            className="w-full h-9"
+            disabled={mutacao.isPending || mutacao.incerta}
+            dataInicial={entrada}
+            dataFinal={saida}
+            onChange={(inicio, fim) => {
+              setEntrada(inicio);
+              setSaida(fim);
+              setUsuarioId('');
+              setErro('');
+            }}
+            ariaLabel="Período do integrante"
+          />
         </div>
         {!edicao && <div>
           <label htmlFor={nome('instalador')} className="block text-[11px] font-medium text-muted-foreground mb-1">Instalador</label>
@@ -326,8 +317,8 @@ export function PainelEquipeTemporal({
               className="h-9 text-foreground-secondary border-border-subtle hover:bg-surface-subtle shadow-none"
               onClick={() => {
                 setEdicao(null);
-                setEntradaTexto(isoParaDataBR(p.dataInicio));
-                setSaidaTexto(isoParaDataBR(p.dataFim));
+                setEntrada(p.dataInicio);
+                setSaida(p.dataFim);
                 setErro('');
               }}
             >
@@ -348,10 +339,6 @@ export function PainelEquipeTemporal({
       confirmarBloqueado={mutacao.isPending || mutacao.incerta || (vinculoIniciado && !saidaRemocao)}
       onClose={() => { if (!mutacao.isPending) setRemocao(null); }}
       onConfirm={() => {
-        if (saidaRemocaoTexto.trim() && !saidaRemocao) {
-          setErro('Informe uma data de saída válida (dd/mm/aaaa).');
-          return;
-        }
         if (remocao && saidaRemocao && (saidaRemocao < remocao.dataEntrada || saidaRemocao > remocao.dataSaida)) {
           setErro(`Informe uma saída entre ${formatarDataBR(remocao.dataEntrada)} e ${formatarDataBR(remocao.dataSaida)}.`);
           return;
@@ -365,13 +352,11 @@ export function PainelEquipeTemporal({
           <label htmlFor={nome('encerrar')} className="block text-xs font-medium text-foreground-secondary">
             Data de saída{vinculoIniciado ? ' (obrigatória)' : ' (opcional)'}
           </label>
-          <DateInputBR
+          <DatePickerBR
             id={nome('encerrar')}
-            name="dataSaida"
-            tamanho="md"
-            required={vinculoIniciado}
-            valor={saidaRemocaoTexto}
-            onChange={valor => { setSaidaRemocaoTexto(valor); setErro(''); }}
+            valor={saidaRemocao}
+            onChange={iso => { setSaidaRemocao(iso); setErro(''); }}
+            onLimpar={!vinculoIniciado ? () => { setSaidaRemocao(''); setErro(''); } : undefined}
           />
           {erro && <p role="alert" className="text-xs text-destructive">{erro}</p>}
         </div>

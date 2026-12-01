@@ -4,7 +4,7 @@ import FeedbackErro from '@/shared/components/feedback/FeedbackErro';
 import FeedbackLoading from '@/shared/components/feedback/FeedbackLoading';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { Badge } from '@/shared/components/ui/Badge';
-import { formatarDataBR } from '@/shared/lib/formatters';
+import { formatarDataBR } from '@/shared/lib/datas/br';
 import { cn } from '@/shared/lib/utils';
 
 export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, desabilitado = false }: {

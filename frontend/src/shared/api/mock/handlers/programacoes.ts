@@ -9,7 +9,7 @@ import {
 } from "../dados/programacoes";
 import { extrairQueryParams } from "../core/http";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
-import { dataCivilValida, diaUtilCivil } from "@/shared/lib/datasCivis";
+import { dataCivilValida, diaUtilCivil } from "@/shared/lib/datas/civil";
 
 export function registrarConsultasCronograma(mock: MockAdapter): void {
   // --- ROTAS DO GANTT ---

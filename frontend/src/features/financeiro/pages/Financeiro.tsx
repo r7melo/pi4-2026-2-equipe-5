@@ -20,7 +20,7 @@ import {
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { assinarSessaoOperacional, capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { ModalLancamentoCustos } from "../components/ModalLancamentoCustos";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import {
   MENSAGEM_ERRO_CONSULTA_DRE,
   apurarDrePainel,

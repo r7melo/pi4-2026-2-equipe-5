@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataInstanteBR } from "@/shared/lib/datas/br";
 import { cn } from "@/shared/lib/utils";
 import { TIPOS_COMENTARIO, ROTULOS_COMENTARIO, type TipoComentario } from "../../types/comentarios";
 import type { ComentarioItemKanban, ComentariosObraProps } from "../../types/gavetaKanban";
@@ -124,7 +124,7 @@ export function AbaComentariosObra({ obraId, comentarios = COMENTARIOS_VAZIOS, c
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <time dateTime={c.dataHora} className="text-[11px] text-muted-foreground tabular-nums mr-1">{formatarDataBR(c.dataHora)}</time>
+              <time dateTime={c.dataHora} className="text-[11px] text-muted-foreground tabular-nums mr-1">{formatarDataInstanteBR(c.dataHora)}</time>
               {administrador && !edicao && <>
                 {onEditarComentario && (
                   <IconActionButton

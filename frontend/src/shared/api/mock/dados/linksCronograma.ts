@@ -1,6 +1,6 @@
 import { armazenamentoCenario } from "../core/estadoCenario";
 import type { PeriodoCompartilhado, LinkCronogramaCompartilhado, FiltrosCronogramaCompartilhado, ProgramacaoCompartilhada } from "@/shared/types/compartilhamentoCronograma";
-import { dataCivilValida, periodoCivilValido, instanteISOValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from "@/shared/lib/datasCivis";
+import { dataCivilValida, periodoCivilValido, instanteISOValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
 import { obterProgramacoesArmazenadas } from "./programacoes";
 
 export const STORAGE_LINKS_CRONOGRAMA = "mock_links_cronograma_v1";

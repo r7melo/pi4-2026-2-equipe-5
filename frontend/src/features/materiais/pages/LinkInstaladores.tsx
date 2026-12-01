@@ -21,7 +21,7 @@ import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 import {
   useComentarManutencao,
   useConcluirManutencao,

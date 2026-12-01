@@ -6,13 +6,9 @@ import type { PeriodoCompartilhado } from "@/shared/types/compartilhamentoCronog
 import type { GanttCompartilharModalProps } from "../types/compartilhamento";
 import { Modal } from "@/shared/components/ui/Modal";
 import { Button } from "@/shared/components/ui/Button";
-import { DateInputBR } from "@/shared/components/ui/DateInputBR";
-import {
-  dataBRParaIso,
-  isoParaDataBR,
-} from "@/shared/lib/datasBrasileiras";
-import { periodoCivilValido } from "@/shared/lib/datasCivis";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 import { useCompartilharCronograma } from "@/features/cronograma/hooks/useCompartilharCronograma";
 import { periodoMesAtual } from "@/features/cronograma/lib/compartilhamento";
 
@@ -26,8 +22,6 @@ export function GanttCompartilharModal(props: GanttCompartilharModalProps) {
 function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloqueada }: GanttCompartilharModalProps) {
   const id = useId();
   const [periodo, setPeriodo] = useState<PeriodoCompartilhado>(periodoMesAtual);
-  const [textoInicio, setTextoInicio] = useState(() => isoParaDataBR(periodo.dataInicio));
-  const [textoFim, setTextoFim] = useState(() => isoParaDataBR(periodo.dataFim));
   const [validacao, setValidacao] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [avisoManual, setAvisoManual] = useState("");
@@ -58,10 +52,10 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
   const fechar = () => {
     if (!geracao.estaEnviando() && geracao.podeAgir()) onClose();
   };
-  function editar(campo: keyof PeriodoCompartilhado, valor: string) {
+  function editarPeriodo(dataInicio: string, dataFim: string) {
     if (!geracao.podeAgir() || geracao.estaEnviando()) return;
     linkAtual.current = undefined;
-    setPeriodo(anterior => ({ ...anterior, [campo]: valor }));
+    setPeriodo({ dataInicio, dataFim });
     setValidacao("");
     setCopiado(false);
     setAvisoManual("");
@@ -69,13 +63,11 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
   }
   function gerar() {
     if (!geracao.podeAgir() || geracao.estaEnviando()) return;
-    const isoInicio = dataBRParaIso(textoInicio);
-    const isoFim = dataBRParaIso(textoFim);
-    if (!isoInicio || !isoFim || !periodoCivilValido(isoInicio, isoFim)) {
+    if (!periodo.dataInicio || !periodo.dataFim || !periodoCivilValido(periodo.dataInicio, periodo.dataFim)) {
       setValidacao("Informe início e fim válidos em dd/mm/aaaa, com o fim igual ou posterior ao início.");
       return;
     }
-    const periodoValido: PeriodoCompartilhado = { dataInicio: isoInicio, dataFim: isoFim };
+    const periodoValido: PeriodoCompartilhado = { dataInicio: periodo.dataInicio, dataFim: periodo.dataFim };
     setPeriodo(periodoValido);
     setValidacao("");
     setCopiado(false);
@@ -125,44 +117,22 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
         onSubmit={evento => { evento.preventDefault(); gerar(); }}
         className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5 text-xs"
       >
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label htmlFor={id + "-inicio"} className="block font-semibold text-foreground-secondary">
-              Data inicial *
-            </label>
-            <DateInputBR
-              id={id + "-inicio"}
-              tamanho="md"
-              required
-              data-autofocus
-              valor={textoInicio}
-              disabled={pendente}
-              onChange={mascarado => {
-                setTextoInicio(mascarado);
-                const iso = mascarado.length === 10 ? dataBRParaIso(mascarado) : undefined;
-                editar("dataInicio", iso ?? "");
-              }}
-              aria-describedby={validacao ? id + "-erro" : undefined}
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor={id + "-fim"} className="block font-semibold text-foreground-secondary">
-              Data final *
-            </label>
-            <DateInputBR
-              id={id + "-fim"}
-              tamanho="md"
-              required
-              valor={textoFim}
-              disabled={pendente}
-              onChange={mascarado => {
-                setTextoFim(mascarado);
-                const iso = mascarado.length === 10 ? dataBRParaIso(mascarado) : undefined;
-                editar("dataFim", iso ?? "");
-              }}
-              aria-describedby={validacao ? id + "-erro" : undefined}
-            />
-          </div>
+        <div className="space-y-1">
+          <label htmlFor={id + "-periodo"} className="block font-semibold text-foreground-secondary">
+            Período *
+          </label>
+          <DateRangePickerBR
+            id={id + "-periodo"}
+            variante="campo"
+            align="start"
+            className="w-full"
+            disabled={pendente}
+            dataInicial={periodo.dataInicio}
+            dataFinal={periodo.dataFim}
+            onChange={editarPeriodo}
+            ariaLabel="Período compartilhado"
+            ariaDescribedBy={validacao ? id + "-erro" : undefined}
+          />
         </div>
 
         {validacao && <p id={id + "-erro"} role="alert" className="text-xs font-medium text-destructive">{validacao}</p>}

@@ -107,13 +107,6 @@ export function getCategoriaBadgeStyle(categoria: string) {
       return "bg-info-light text-info border-info-border";
     case "comercial":
       return "bg-accent-light text-accent border-accent-border";
-    case "industrial":
-      return "bg-muted text-foreground-muted border-border-strong";
-    case "rural":
-      return "bg-success-light text-success border-success-border";
-    case "manutenção":
-    case "manutencao":
-      return "bg-warning-light text-warning border-warning-border";
     default:
       return "bg-muted text-foreground-muted border-border-subtle";
   }

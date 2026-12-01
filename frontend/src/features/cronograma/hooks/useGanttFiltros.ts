@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, type SetStateAction } from "react";
-import { formatarDataISO } from "@/shared/lib/formatters";
+import { hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 import { useGanttStore } from "@/features/cronograma/stores/useGanttStore";
 import type { GanttFiltrosAvancados } from "@/features/cronograma/types/gantt";
 import type {
@@ -17,13 +17,13 @@ export function useGanttFiltros({
   obras,
   podeUsarInterface,
 }: UseGanttFiltrosParams = {}): UseGanttFiltrosRetorno {
-  const [hojeISO, setHojeISO] = useState(() => formatarDataISO(new Date()));
+  const [hojeISO, setHojeISO] = useState(() => hojeCivilSaoPaulo());
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const atualizar = () => {
       clearTimeout(timer);
       const agora = new Date();
-      setHojeISO(formatarDataISO(agora));
+      setHojeISO(hojeCivilSaoPaulo(agora));
       // Calendário local: o próximo dia pode ter 23 ou 25 horas.
       const proximoDia = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1);
       timer = setTimeout(atualizar, Math.max(1, proximoDia.getTime() - agora.getTime()));

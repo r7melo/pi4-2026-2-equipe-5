@@ -10,7 +10,7 @@ import {
   dataCivilParaGantt,
   fimGanttParaCivilInclusivo,
 } from "@/features/cronograma/lib/datasGantt";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 
 export function ehCelulaHoje(
   ganttInstance: typeof gantt,

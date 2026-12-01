@@ -20,7 +20,7 @@ import {
   useLoteMateriais,
 } from "../hooks/useMateriais";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import { MENSAGEM_ERRO_403_MATERIAL, useSessaoMontadaMaterial } from "../hooks/useSessaoMontadaMaterial";
 import {
   validarFormularioMaterial,

@@ -1,6 +1,6 @@
 import type { FiltrosRelatorioDemonstracao } from "@/shared/types/demonstracao";
 import { lerDadosCenario, salvarDadosCenario } from "../core/estadoCenario";
-import { periodoCivilValido } from "@/shared/lib/datasCivis";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
 type Registro = FiltrosRelatorioDemonstracao & { usuarioId: number };
 export function criarLinkRelatorio(filtros: FiltrosRelatorioDemonstracao, usuarioId: number): string {
   if (!periodoCivilValido(filtros.periodoInicio, filtros.periodoFim) || typeof filtros.clienteFiltro !== "string") throw new Error("Confira os filtros do relatório.");

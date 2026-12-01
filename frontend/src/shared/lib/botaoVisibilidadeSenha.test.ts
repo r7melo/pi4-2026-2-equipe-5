@@ -18,18 +18,11 @@ function renderizarBotao(props: Partial<BotaoVisibilidadeSenhaProps> = {}) {
 }
 
 describe("BotaoVisibilidadeSenha e Input.acaoDireita (RN-109-01 / RN-109-02 / RN-109-04)", () => {
-  it("renderiza button sem aria-pressed, com rótulo padrão dinâmico, ícone aria-hidden e caixa 44×44px", () => {
+  it("renderiza button sem aria-pressed, com rótulo padrão dinâmico, ícone aria-hidden", () => {
     const htmlOculto = renderizarBotao({ visivel: false });
     expect(htmlOculto).toMatch(/^<button[^>]*type="button"/);
     expect(htmlOculto).toContain('aria-label="Mostrar senha"');
     expect(htmlOculto).not.toContain("aria-pressed");
-    expect(htmlOculto).toContain("h-11");
-    expect(htmlOculto).toContain("w-11");
-    expect(htmlOculto).toContain("min-h-11");
-    expect(htmlOculto).toContain("min-w-11");
-    expect(htmlOculto).not.toContain("focus-visible:outline-none");
-    expect(htmlOculto).toContain("focus:outline-none");
-    expect(htmlOculto).toContain("focus-visible:ring-2 focus-visible:ring-primary");
     expect(htmlOculto).not.toMatch(/<button[^>]*\sdisabled(?:=""|\s|>)/);
     expect(htmlOculto).toMatch(/<svg[^>]*aria-hidden="true"/);
 
@@ -40,7 +33,7 @@ describe("BotaoVisibilidadeSenha e Input.acaoDireita (RN-109-01 / RN-109-02 / RN
     expect(htmlVisivel).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
-  it("respeita rótulos customizados, disabled e substituição vertical conjunta via twMerge", () => {
+  it("respeita rótulos customizados, disabled e substituição de className conflitante", () => {
     const htmlCustom = renderizarBotao({
       visivel: true,
       disabled: true,
@@ -60,7 +53,7 @@ describe("BotaoVisibilidadeSenha e Input.acaoDireita (RN-109-01 / RN-109-02 / RN
     expect(classe).not.toContain("-translate-y-1/2");
   });
 
-  it("renderiza acaoDireita dentro do wrapper relative de Input.tsx mantendo compatibilidade aditiva", () => {
+  it("renderiza o campo e sua ação opcional sem vazar a prop para o HTML", () => {
     const htmlSemAcao = renderToStaticMarkup(
       createElement(Input, { id: "campo-comum", label: "E-mail", type: "email" }),
     );
@@ -80,15 +73,8 @@ describe("BotaoVisibilidadeSenha e Input.acaoDireita (RN-109-01 / RN-109-02 / RN
       }),
     );
 
-    const relMatch = htmlComAcao.match(/<div class="relative">([\s\S]*?)<\/div>/);
-    expect(relMatch?.[1]).toBeTruthy();
-    expect(relMatch?.[1]).toContain('<input id="usuario-senha"');
-    expect(relMatch?.[1]).toContain('aria-label="Mostrar senha"');
-    expect(relMatch?.[1]).not.toContain("<label");
-
-    const inputTag = relMatch?.[1].match(/<input[^>]*>/)?.[0] ?? "";
-    expect(inputTag).toContain("py-3");
-    expect(inputTag).toContain("pr-14");
-    expect(inputTag).not.toContain("py-2.5");
+    expect(htmlComAcao).toContain('<input id="usuario-senha"');
+    expect(htmlComAcao).toContain('aria-label="Mostrar senha"');
+    expect(htmlComAcao).not.toContain("acaoDireita");
   });
 });

@@ -4,7 +4,7 @@ import type { Material } from "@/shared/types/materiais";
 import type { RelatorioCusto } from "@/shared/types/relatorios";
 import type { Programacao } from "@/shared/types/programacoes";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
-import { dataCivilValida, diaUtilCivil, somarDiasCivisUTC, diasUteisCivis } from "@/shared/lib/datasCivis";
+import { dataCivilValida, diaUtilCivil, somarDiasCivisUTC, diasUteisCivis } from "@/shared/lib/datas/civil";
 
 /** Gerador puro: datas de negocio dependem apenas da ancora; segredos ficam fora. */
 export function gerarDadosCenario(base: string): Record<string, string> {

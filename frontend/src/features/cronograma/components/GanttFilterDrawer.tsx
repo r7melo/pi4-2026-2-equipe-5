@@ -4,12 +4,8 @@ import { toast } from "sonner";
 import { SearchInput } from "@/shared/components/ui/SearchInput";
 import { Button } from "@/shared/components/ui/Button";
 import { Drawer } from "@/shared/components/ui/Drawer";
-import { DateInputBR } from "@/shared/components/ui/DateInputBR";
+import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
-import {
-  dataBRParaIso,
-  isoParaDataBR,
-} from "@/shared/lib/datasBrasileiras";
 import type { Equipe } from "../types/equipes";
 import type { GanttFiltrosAvancados } from "../types/gantt";
 import type { CategoriaObraGantt } from "@/features/cronograma/types/visaoCronograma";
@@ -24,22 +20,6 @@ interface GanttFilterDrawerProps {
   equipesDisponiveis: Equipe[];
 }
 
-interface DatasFiltroBR {
-  inicioDe: string;
-  inicioAte: string;
-  fimDe: string;
-  fimAte: string;
-}
-
-function extrairDatasBR(filtros: GanttFiltrosAvancados): DatasFiltroBR {
-  return {
-    inicioDe: isoParaDataBR(filtros.dataInicioDe),
-    inicioAte: isoParaDataBR(filtros.dataInicioAte),
-    fimDe: isoParaDataBR(filtros.dataFimDe),
-    fimAte: isoParaDataBR(filtros.dataFimAte),
-  };
-}
-
 export function GanttFilterDrawer({
   aberto,
   onFechar,
@@ -51,66 +31,33 @@ export function GanttFilterDrawer({
   const baseId = useId();
   const [prevAberto, setPrevAberto] = useState(aberto);
   const [form, setForm] = useState<GanttFiltrosAvancados>(filtrosAtuais);
-  const [datasBR, setDatasBR] = useState<DatasFiltroBR>(() => extrairDatasBR(filtrosAtuais));
   const [limpezas, setLimpezas] = useState(0);
 
   if (prevAberto !== aberto) {
     setPrevAberto(aberto);
     if (aberto) {
       setForm(filtrosAtuais);
-      setDatasBR(extrairDatasBR(filtrosAtuais));
       setLimpezas(0);
     }
   }
 
-  const resolverPayloadComDatas = (): GanttFiltrosAvancados | null => {
-    const converter = (br: string): string | undefined | null => {
-      const limpo = br.trim();
-      if (!limpo) return undefined;
-      return dataBRParaIso(limpo) ?? null;
-    };
-
-    const dataInicioDe = converter(datasBR.inicioDe);
-    const dataInicioAte = converter(datasBR.inicioAte);
-    const dataFimDe = converter(datasBR.fimDe);
-    const dataFimAte = converter(datasBR.fimAte);
-
-    if ([dataInicioDe, dataInicioAte, dataFimDe, dataFimAte].some((d) => d === null)) {
-      toast.error("Informe datas válidas no formato dd/mm/aaaa.");
-      return null;
-    }
-
-    return {
-      ...form,
-      dataInicioDe: dataInicioDe ?? undefined,
-      dataInicioAte: dataInicioAte ?? undefined,
-      dataFimDe: dataFimDe ?? undefined,
-      dataFimAte: dataFimAte ?? undefined,
-    };
-  };
-
   const handleLimpar = () => {
     const limpo: GanttFiltrosAvancados = {};
     setForm(limpo);
-    setDatasBR({ inicioDe: "", inicioAte: "", fimDe: "", fimAte: "" });
     onAplicarFiltros(limpo);
     setLimpezas((n) => n + 1);
     toast.info("Filtros do cronograma redefinidos");
   };
 
   const handleAplicar = () => {
-    const payload = resolverPayloadComDatas();
-    if (!payload) return;
-    onAplicarFiltros(payload);
+    onAplicarFiltros(form);
     onFechar();
     toast.success("Filtros aplicados ao cronograma");
   };
 
   const handleSalvarFavorito = () => {
-    const payload = resolverPayloadComDatas();
-    if (!payload) return;
-    onAplicarFiltros(payload);
-    onSalvarVisaoFavorita?.(payload);
+    onAplicarFiltros(form);
+    onSalvarVisaoFavorita?.(form);
     toast.success("Visão personalizada salva com sucesso!");
     onFechar();
   };
@@ -174,9 +121,6 @@ export function GanttFilterDrawer({
                 <option value="">Todas</option>
                 <option value="Residencial">Residencial</option>
                 <option value="Comercial">Comercial</option>
-                <option value="Industrial">Industrial</option>
-                <option value="Rural">Rural</option>
-                <option value="Manutenção">Manutenção</option>
               </select>
             </div>
 
@@ -309,51 +253,63 @@ export function GanttFilterDrawer({
           </h3>
 
           <div className="space-y-1">
-            <span className="block text-[11px] font-medium text-muted-foreground">
+            <label htmlFor={`${baseId}-inicio`} className="block text-[11px] font-medium text-muted-foreground">
               Início da instalação
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <DateInputBR
-                id={`${baseId}-inicio-de`}
-                aria-label="Início a partir de"
-                tamanho="sm"
-                placeholder="De (dd/mm/aaaa)"
-                valor={datasBR.inicioDe}
-                onChange={(val) => setDatasBR({ ...datasBR, inicioDe: val })}
-              />
-              <DateInputBR
-                id={`${baseId}-inicio-ate`}
-                aria-label="Início até"
-                tamanho="sm"
-                placeholder="Até (dd/mm/aaaa)"
-                valor={datasBR.inicioAte}
-                onChange={(val) => setDatasBR({ ...datasBR, inicioAte: val })}
-              />
-            </div>
+            </label>
+            <DateRangePickerBR
+              id={`${baseId}-inicio`}
+              variante="campo"
+              align="end"
+              className="w-full"
+              dataInicial={form.dataInicioDe ?? ""}
+              dataFinal={form.dataInicioAte ?? ""}
+              onChange={(inicio, fim) =>
+                setForm((prev) => ({
+                  ...prev,
+                  dataInicioDe: inicio || undefined,
+                  dataInicioAte: fim || undefined,
+                }))
+              }
+              onLimpar={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  dataInicioDe: undefined,
+                  dataInicioAte: undefined,
+                }))
+              }
+              ariaLabel="Período de início da instalação"
+              labelLimpar="Limpar período de início"
+            />
           </div>
 
           <div className="space-y-1">
-            <span className="block text-[11px] font-medium text-muted-foreground">
+            <label htmlFor={`${baseId}-fim`} className="block text-[11px] font-medium text-muted-foreground">
               Término previsto
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <DateInputBR
-                id={`${baseId}-fim-de`}
-                aria-label="Término a partir de"
-                tamanho="sm"
-                placeholder="De (dd/mm/aaaa)"
-                valor={datasBR.fimDe}
-                onChange={(val) => setDatasBR({ ...datasBR, fimDe: val })}
-              />
-              <DateInputBR
-                id={`${baseId}-fim-ate`}
-                aria-label="Término até"
-                tamanho="sm"
-                placeholder="Até (dd/mm/aaaa)"
-                valor={datasBR.fimAte}
-                onChange={(val) => setDatasBR({ ...datasBR, fimAte: val })}
-              />
-            </div>
+            </label>
+            <DateRangePickerBR
+              id={`${baseId}-fim`}
+              variante="campo"
+              align="end"
+              className="w-full"
+              dataInicial={form.dataFimDe ?? ""}
+              dataFinal={form.dataFimAte ?? ""}
+              onChange={(inicio, fim) =>
+                setForm((prev) => ({
+                  ...prev,
+                  dataFimDe: inicio || undefined,
+                  dataFimAte: fim || undefined,
+                }))
+              }
+              onLimpar={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  dataFimDe: undefined,
+                  dataFimAte: undefined,
+                }))
+              }
+              ariaLabel="Período de término previsto"
+              labelLimpar="Limpar período de término"
+            />
           </div>
         </section>
       </form>

@@ -1,4 +1,4 @@
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataInstanteBR } from "@/shared/lib/datas/br";
 import { Badge, type BadgeVariante } from "@/shared/components/ui/Badge";
 import { cn } from "@/shared/lib/utils";
 import type { HistoricoItemKanban } from "../../types/gavetaKanban";
@@ -86,7 +86,7 @@ export function AbaHistoricoObra({
                   </span>
                 </div>
                 <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
-                  {formatarDataBR(h.dataAlteracao)}
+                  {formatarDataInstanteBR(h.dataAlteracao)}
                 </span>
               </div>
 

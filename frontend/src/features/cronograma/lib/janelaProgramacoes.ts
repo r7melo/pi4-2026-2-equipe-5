@@ -1,5 +1,5 @@
 import type { Programacao } from "@/shared/types/programacoes";
-import { periodoCivilValido } from "@/shared/lib/datasCivis";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
 
 /** ISO da régua: anos 0/10000 são internos aos buffers, nunca datas de alocação. */
 export interface JanelaDatasGantt {

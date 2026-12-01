@@ -7,7 +7,7 @@ import {
   deslocamentoDiasUteisCivil,
   deslocarDiasUteisCivil,
   dataFimDiasUteisCivil,
-} from "./datasCivis";
+} from "@/shared/lib/datas/civil";
 
 export interface ProjecaoReordenacao {
   principal: Programacao;

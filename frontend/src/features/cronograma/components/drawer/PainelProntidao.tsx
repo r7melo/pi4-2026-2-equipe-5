@@ -1,6 +1,6 @@
 import { Package, FileCheck, AlertTriangle } from "lucide-react";
 import { Badge } from "@/shared/components/ui/Badge";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 import { materialEstaPronto } from "@/features/cronograma/lib/prontidaoObra";
 import type { PainelProntidaoProps } from "@/features/cronograma/types/gavetaGantt";
 

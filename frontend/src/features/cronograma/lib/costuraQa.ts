@@ -1,5 +1,5 @@
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
-import { dataCivilValida } from "@/shared/lib/datasCivis";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import type { JanelaDatasGantt } from "./janelaProgramacoes";
 
 /**

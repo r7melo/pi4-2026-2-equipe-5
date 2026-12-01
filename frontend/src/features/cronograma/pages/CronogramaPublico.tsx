@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import { useCronogramaPublico } from "@/features/cronograma/hooks/useCronogramaPublico";
 import { dataCivilParaGanttPublico } from "@/features/cronograma/lib/compartilhamento";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
-import { diasUteisCivis } from "@/shared/lib/datasCivis";
+import { diasUteisCivis } from "@/shared/lib/datas/civil";
 import {
   GanttDhtmlxWrapper,
   type GanttTask,

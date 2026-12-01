@@ -1,13 +1,12 @@
 import type { PeriodoCompartilhado, ProgramacaoCompartilhada } from "@/shared/types/compartilhamentoCronograma";
 import type { LinkCronogramaValidado } from "../types/compartilhamento";
-import { instanteISOValido, periodoCivilValido } from "@/shared/lib/datasCivis";
-import { formatarDataISO } from "@/shared/lib/formatters";
+import { dateLocalParaIso, instanteISOValido, periodoCivilValido } from "@/shared/lib/datas/civil";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
 
 export function periodoMesAtual(agora = new Date()): PeriodoCompartilhado {
   return {
-    dataInicio: formatarDataISO(new Date(agora.getFullYear(), agora.getMonth(), 1)),
-    dataFim: formatarDataISO(new Date(agora.getFullYear(), agora.getMonth() + 1, 0)),
+    dataInicio: dateLocalParaIso(new Date(agora.getFullYear(), agora.getMonth(), 1)),
+    dataFim: dateLocalParaIso(new Date(agora.getFullYear(), agora.getMonth() + 1, 0)),
   };
 }
 
@@ -39,7 +38,7 @@ function equipePublicaValida(valor: unknown): boolean {
   if (valor === null || typeof valor !== "object" || Array.isArray(valor)) return false;
   const e = valor as Record<string, unknown>;
   return Object.keys(e).length === CAMPOS_EQUIPE.length &&
-    CAMPOS_EQUIPE.every(campo => typeof e[campo] === "number" && Number.isSafeInteger(e[campo]) && (e[campo] as number) >= 0);
+    CAMPOS_EQUIPE.every(campo => typeof e[campo] === "number" && Number.isSafeInteger(e[campo]) && e[campo] >= 0);
 }
 function programacaoPublicaValida(valor: unknown): valor is ProgramacaoCompartilhada {
   if (valor === null || typeof valor !== "object") return false;

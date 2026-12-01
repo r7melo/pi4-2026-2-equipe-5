@@ -1,7 +1,7 @@
 import type { GanttTask } from '@/features/cronograma/types/gantt';
 import type { TransformarTarefasGanttParams } from '@/features/cronograma/types/visaoCronograma';
 import { dataCivilParaGantt, fimCivilParaGanttExclusivo } from './datasGantt';
-import { diasUteisCivis } from '@/shared/lib/datasCivis';
+import { diasUteisCivis } from '@/shared/lib/datas/civil';
 import { resumirEquipe } from '@/shared/lib/equipeTemporal';
 import { materialEstaPronto } from './prontidaoObra';
 

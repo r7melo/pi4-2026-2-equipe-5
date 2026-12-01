@@ -1,5 +1,5 @@
 import type { FiltrosRelatorioDemonstracao } from "@/shared/types/demonstracao";
-import { periodoCivilValido } from "./datasCivis";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
 /** O periodo do relatorio considera termino real, ou o estimado enquanto nao concluida. */
 export function filtrarPeriodo<T extends { clienteNome: string; dataFimReal?: string; dataFimEstimada: string }>(obras: T[], filtros: FiltrosRelatorioDemonstracao): T[] {
   if (!periodoCivilValido(filtros.periodoInicio, filtros.periodoFim)) return [];

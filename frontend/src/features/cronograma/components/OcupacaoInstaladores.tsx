@@ -1,11 +1,7 @@
 import { useId, useState } from 'react';
-import { dataCivilValida, periodoCivilValido, somarDiasCivisUTC } from '@/shared/lib/datasCivis';
-import {
-  dataBRParaIso,
-  isoParaDataBR,
-} from '@/shared/lib/datasBrasileiras';
-import { formatarDataISO, formatarDataBR } from '@/shared/lib/formatters';
-import { DateInputBR } from '@/shared/components/ui/DateInputBR';
+import { dataCivilValida, hojeCivilSaoPaulo, periodoCivilValido, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
+import { formatarDataBR } from '@/shared/lib/datas/br';
+import { DateRangePickerBR } from '@/shared/components/ui/DateRangePickerBR';
 import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
 import { Badge } from '@/shared/components/ui/Badge';
 import { cn } from '@/shared/lib/utils';
@@ -16,10 +12,10 @@ import { EmptyState } from '@/shared/components/feedback/EmptyState';
 
 export function OcupacaoInstaladores() {
   const id = useId();
-  const [inicioInicial] = useState(() => formatarDataISO(new Date()));
-  const [fimInicial] = useState(() => somarDiasCivisUTC(formatarDataISO(new Date()), 14));
-  const [textoInicio, setTextoInicio] = useState(() => isoParaDataBR(inicioInicial));
-  const [textoFim, setTextoFim] = useState(() => isoParaDataBR(fimInicial));
+  const [inicioInicial] = useState(() => hojeCivilSaoPaulo());
+  const [fimInicial] = useState(() => somarDiasCivisUTC(hojeCivilSaoPaulo(), 14));
+  const [rascunhoInicio, setRascunhoInicio] = useState(inicioInicial);
+  const [rascunhoFim, setRascunhoFim] = useState(fimInicial);
   const [periodo, setPeriodo] = useState({ inicio: inicioInicial, fim: fimInicial });
   const [abaMobile, setAbaMobile] = useState<'instaladores' | 'diaria'>('instaladores');
   const [erro, setErro] = useState('');
@@ -53,49 +49,36 @@ export function OcupacaoInstaladores() {
             className="grid grid-cols-2 sm:flex sm:items-end gap-2 shrink-0"
             onSubmit={e => {
               e.preventDefault();
-              const inicioIso = dataBRParaIso(textoInicio);
-              const fimIso = dataBRParaIso(textoFim);
               if (
-                !inicioIso ||
-                !fimIso ||
-                !dataCivilValida(inicioIso) ||
-                !dataCivilValida(fimIso) ||
-                !periodoCivilValido(inicioIso, fimIso) ||
-                (Date.parse(fimIso) - Date.parse(inicioIso)) / 86400000 > 366
+                !rascunhoInicio ||
+                !rascunhoFim ||
+                !dataCivilValida(rascunhoInicio) ||
+                !dataCivilValida(rascunhoFim) ||
+                !periodoCivilValido(rascunhoInicio, rascunhoFim) ||
+                (Date.parse(rascunhoFim) - Date.parse(rascunhoInicio)) / 86400000 > 366
               ) {
                 setErro('Informe um período válido em dd/mm/aaaa com até 366 dias de diferença.');
                 return;
               }
               setErro('');
-              setPeriodo({ inicio: inicioIso, fim: fimIso });
+              setPeriodo({ inicio: rascunhoInicio, fim: rascunhoFim });
             }}
           >
-            <div className="min-w-0">
-              <label htmlFor={`${id}-inicio`} className="block text-[11px] font-medium text-muted-foreground mb-1">
-                Início
+            <div className="min-w-0 col-span-2 sm:col-span-1">
+              <label htmlFor={`${id}-periodo`} className="block text-[11px] font-medium text-muted-foreground mb-1">
+                Período
               </label>
-              <DateInputBR
-                id={`${id}-inicio`}
-                name="dataInicio"
-                tamanho="xs"
-                required
-                valor={textoInicio}
-                onChange={setTextoInicio}
-                className="sm:w-[110px]"
-              />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor={`${id}-fim`} className="block text-[11px] font-medium text-muted-foreground mb-1">
-                Fim
-              </label>
-              <DateInputBR
-                id={`${id}-fim`}
-                name="dataFim"
-                tamanho="xs"
-                required
-                valor={textoFim}
-                onChange={setTextoFim}
-                className="sm:w-[110px]"
+              <DateRangePickerBR
+                id={`${id}-periodo`}
+                variante="toolbar"
+                align="end"
+                dataInicial={rascunhoInicio}
+                dataFinal={rascunhoFim}
+                onChange={(inicio, fim) => {
+                  setRascunhoInicio(inicio);
+                  setRascunhoFim(fim);
+                }}
+                ariaLabel="Período da ocupação"
               />
             </div>
             <button

@@ -1,5 +1,5 @@
 import { equipeTemporalSchema } from "./equipeTemporal";
-import { periodoCivilValido, diasUteisCivis } from "./datasCivis";
+import { periodoCivilValido, diasUteisCivis } from "@/shared/lib/datas/civil";
 import type {
   Programacao,
   ProgramacaoAfetada,

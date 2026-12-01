@@ -1,7 +1,7 @@
 import axios from "axios";
 import { z } from "zod";
 import { api, ApiErro } from "@/shared/api/api";
-import { dataCivilValida, hojeCivilSaoPaulo } from "@/shared/lib/datasCivis";
+import { dataCivilValida, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 import { herdarContexto403 } from "@/shared/lib/sessaoOperacao";
 import { usuarioItemSchema, usuariosRespostaSchema, erroGestaoSchema, statusRespostaSchema } from "../types/gestaoUsuarios";
 import type { FiltrosUsuarios, EditarUsuario, StatusUsuario } from "../types/gestaoUsuarios";

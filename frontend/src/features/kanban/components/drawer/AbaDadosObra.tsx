@@ -3,8 +3,9 @@ import { Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
-import { DateInputBR } from "@/shared/components/ui/DateInputBR";
-import { dataBRParaIso, isoParaDataBR } from "@/shared/lib/datasBrasileiras";
+import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
+import { isoParaDataBR } from "@/shared/lib/datas/br";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import { cn } from "@/shared/lib/utils";
 import type {
   ObraKanbanCard,
@@ -39,7 +40,7 @@ export function AbaDadosObra({
     quantidadePaineis: detalhe?.quantidadePaineis ?? card.quantidadePaineis ?? 0,
     quantidadeInversores:
       detalhe?.quantidadeInversores !== undefined ? String(detalhe.quantidadeInversores) : "",
-    previsaoFim: isoParaDataBR(detalhe?.dataFimEstimada ?? card.dataFimEstimada),
+    previsaoFim: (detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "").slice(0, 10),
     observacoes: detalhe?.descricao ?? detalhe?.observacoes ?? card.observacoes ?? "",
   });
 
@@ -65,14 +66,13 @@ export function AbaDadosObra({
     let previsaoISO: string | undefined;
     const previsaoLimpa = formDados.previsaoFim.trim();
     if (previsaoLimpa) {
-      const convertida = dataBRParaIso(previsaoLimpa);
-      if (!convertida) {
+      if (!dataCivilValida(previsaoLimpa)) {
         setErroPrevisao(true);
         document.getElementById("campo-abadadosobra-2")?.focus();
         toast.error("Informe uma data válida no formato dd/mm/aaaa.");
         return;
       }
-      previsaoISO = convertida;
+      previsaoISO = previsaoLimpa;
     }
 
     const inversoresLimpo = formDados.quantidadeInversores.trim();
@@ -164,17 +164,21 @@ export function AbaDadosObra({
             <label htmlFor="campo-abadadosobra-2" className="text-xs font-semibold text-foreground-muted block">
               Previsão de Término
             </label>
-            <DateInputBR
+            <DatePickerBR
               id="campo-abadadosobra-2"
               valor={formDados.previsaoFim}
-              onChange={(valor) => {
-                setFormDados({ ...formDados, previsaoFim: valor });
+              onChange={(iso) => {
+                setFormDados({ ...formDados, previsaoFim: iso });
                 if (erroPrevisao) setErroPrevisao(false);
               }}
-              tamanho="md"
+              onLimpar={() => {
+                setFormDados({ ...formDados, previsaoFim: "" });
+                if (erroPrevisao) setErroPrevisao(false);
+              }}
               invalido={erroPrevisao}
-              aria-describedby={erroPrevisao ? "erro-previsao-kanban" : undefined}
+              ariaDescribedBy={erroPrevisao ? "erro-previsao-kanban" : undefined}
               disabled={!canEdit || loadingDetalhe}
+              align="end"
               className={cn(
                 !erroPrevisao && "border-border-strong",
                 "disabled:bg-muted disabled:text-muted-foreground"

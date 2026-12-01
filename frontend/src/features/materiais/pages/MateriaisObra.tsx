@@ -35,7 +35,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import type { StatusLogistico, Material } from "@/shared/types/materiais";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import { cn } from "@/shared/lib/utils";
 
 const ICONE_TABELA_POR_STATUS: Record<StatusLogistico, typeof Clock> = {

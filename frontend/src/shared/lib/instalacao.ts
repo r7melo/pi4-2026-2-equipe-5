@@ -1,5 +1,5 @@
 import type { DadosInstalacao, FaltanteInstalacao, GrupoDadoAusente } from "@/shared/types/exportacaoInstalacao";
-import { dataCivilValida, periodoCivilValido } from "@/shared/lib/datasCivis";
+import { dataCivilValida, periodoCivilValido } from "@/shared/lib/datas/civil";
 
 export function normalizarTextoInstalacao(valor?: string | null): string | null {
   return valor?.trim() || null;

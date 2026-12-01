@@ -8,8 +8,8 @@ import {
   ehCelulaHoje,
   escaparHtml,
 } from "@/features/cronograma/lib/ganttConfiguracao";
-import { diasUteisCivis } from "@/shared/lib/datasCivis";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { diasUteisCivis } from "@/shared/lib/datas/civil";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 
 const TOOLTIP_STATUS_META: Record<
   string,

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useDialogNativo } from "@/shared/hooks/useDialogNativo";
+import { DialogPortalContext } from "@/shared/contexts/DialogPortalContext";
 
 export interface ModalProps {
   isOpen: boolean;
@@ -55,7 +56,9 @@ export function Modal({ isOpen, onClose, titulo, subtitulo, icone, tamanho = "md
         <X aria-hidden="true" className="w-4 h-4" />
       </button>
     </div>}
-    {children}
+    <DialogPortalContext.Provider value={ref}>
+      {children}
+    </DialogPortalContext.Provider>
   </dialog>, document.body);
 }
 

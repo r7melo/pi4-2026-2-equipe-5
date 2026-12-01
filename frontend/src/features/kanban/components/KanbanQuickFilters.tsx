@@ -69,6 +69,8 @@ export default function KanbanQuickFilters({
         type="button"
         ref={botaoFiltrosRef}
         popoverTarget={painelId}
+        aria-label="Filtros"
+        title="Filtros do funil"
         aria-expanded={aberto}
         aria-controls={painelId}
         style={{ anchorName: ancoraFiltros }}
@@ -76,17 +78,16 @@ export default function KanbanQuickFilters({
           if (!suportaPopover) setAberto((prev) => !prev);
         }}
         className={cn(
-          "controle-compacto inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer shrink-0",
-          compacto ? "h-7 px-2.5" : "h-9 px-3",
+          "controle-compacto relative inline-flex items-center justify-center text-xs font-medium rounded-md border transition-colors cursor-pointer shrink-0",
+          compacto ? "w-7 h-7" : "w-9 h-9",
           temFiltroAtivo
             ? "bg-info-light text-info border-info-border"
-            : "bg-surface text-foreground border-border-strong hover:bg-surface-subtle"
+            : "bg-surface text-foreground-muted border-border-strong hover:bg-surface-subtle"
         )}
       >
-        <Filter className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-        <span>Filtros</span>
+        <Filter className="w-3.5 h-3.5" aria-hidden="true" />
         {temFiltroAtivo && (
-          <span className="min-w-4 h-4 px-1 rounded-full bg-info text-primary-foreground text-[10px] font-semibold inline-flex items-center justify-center tabular-nums shrink-0">
+          <span className="absolute -top-1.5 -right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-info text-primary-foreground text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
             {totalAtivos}
           </span>
         )}

@@ -1,13 +1,12 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { formatarDataBR } from '@/shared/lib/formatters';
+import { formatarDataBR } from '@/shared/lib/datas/br';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/shared/components/ui/Modal';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
 import { Button } from '@/shared/components/ui/Button';
-import { DateInputBR } from '@/shared/components/ui/DateInputBR';
+import { DatePickerBR } from '@/shared/components/ui/DatePickerBR';
 import { ComboboxPesquisavel, type OpcaoCombobox } from '@/shared/components/ui/ComboboxPesquisavel';
-import { dataCivilValida, diaUtilCivil, dataFimDiasUteisCivil } from '@/shared/lib/datasCivis';
-import { dataBRParaIso } from '@/shared/lib/datasBrasileiras';
+import { dataCivilValida, diaUtilCivil, dataFimDiasUteisCivil } from '@/shared/lib/datas/civil';
 import { capturarSessaoOperacional, sessaoOperacionalVigente, deveExibirErroLocal } from '@/shared/lib/sessaoOperacao';
 import { useCriarProgramacao } from '../hooks/useProgramacoes';
 import { mensagemEquipe, useDisponibilidade, useSessaoCronograma, confirmarConsultaTemporal } from '../hooks/useEquipeTemporal';
@@ -18,7 +17,7 @@ import type { ObraGanttResumo } from '../types/visaoCronograma';
 export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: ObraGanttResumo[]; onClose: () => void; podeEditar: () => boolean }) {
   const prefixo = useId();
   const [obraId, setObraId] = useState('');
-  const [inicioTexto, setInicioTexto] = useState('');
+  const [inicio, setInicio] = useState('');
   const [previstas, setPrevistas] = useState('1');
   const [integrantes, setIntegrantes] = useState<number[]>([]);
   const [erro, setErro] = useState('');
@@ -40,12 +39,11 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
 
   const obra = obras.find(o => Number(o.id) === Number(obraId));
   const dias = Math.max(1, Math.ceil((obra?.quantidadePaineis ?? 0) / 9));
-  const inicio = dataBRParaIso(inicioTexto) ?? '';
   let fim = '';
   if (inicio && dataCivilValida(inicio) && diaUtilCivil(inicio)) {
     try { fim = dataFimDiasUteisCivil(inicio, dias); } catch { /* Limite de calendário: envio impedido. */ }
   }
-  const inicioInvalidoTexto = inicioTexto.length === 10 && (!inicio || !diaUtilCivil(inicio));
+  const inicioInvalidoTexto = Boolean(inicio && (!dataCivilValida(inicio) || !diaUtilCivil(inicio)));
   const disponibilidade = useDisponibilidade(inicio, fim, false);
   const nome = (campo: string) => `${prefixo}-${campo}`;
 
@@ -104,14 +102,12 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
               <label htmlFor={nome('inicio')} className="block text-[11px] font-semibold text-muted-foreground mb-1">
                 Início (dia útil)
               </label>
-              <DateInputBR
+              <DatePickerBR
                 id={nome('inicio')}
-                name="dataInicio"
-                tamanho="md"
-                required
-                valor={inicioTexto}
+                valor={inicio}
                 disabled={executando}
-                onChange={mascarado => { setInicioTexto(mascarado); setIntegrantes([]); setErro(''); }}
+                desabilitarFinsDeSemana
+                onChange={iso => { setInicio(iso); setIntegrantes([]); setErro(''); }}
               />
             </div>
             <div className="min-w-0">

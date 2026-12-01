@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ConfirmDialog } from '@/shared/components/feedback/ConfirmDialog';
 import { projetarReordenacao } from '@/shared/lib/reordenarProgramacoes';
 import { temVinculosParciais } from '@/shared/lib/equipeTemporal';
-import { formatarDataBR } from '@/shared/lib/formatters';
+import { formatarDataBR } from '@/shared/lib/datas/br';
 import type { Programacao } from '@/shared/types/programacoes';
 import { FormularioReagendamento } from './drawer/FormularioReagendamento';
 import type { FormularioReagendamentoProps } from '../types/gavetaGantt';

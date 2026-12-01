@@ -52,6 +52,19 @@
   --accent: #4338ca;
   --accent-light: #eef2ff;
   --accent-border: #c7d2fe;
+
+  /* Mapeamento de variáveis shadcn/ui (base-nova) */
+  --background: var(--background-app);
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground-secondary);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--info);
+  --radius: 0.5rem;
 }
 
 .dark {
@@ -104,6 +117,18 @@
   --accent: #818cf8;
   --accent-light: #1e1b4b;
   --accent-border: #312e81;
+
+  /* Mapeamento de variáveis shadcn/ui (base-nova) */
+  --background: var(--background-app);
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground-secondary);
+  --border: var(--border-subtle);
+  --input: var(--border-strong);
+  --ring: var(--info);
 }
 
 @theme inline {
@@ -150,6 +175,23 @@
   --color-accent-light: var(--accent-light);
   --color-accent-border: var(--accent-border);
 
+  /* Tokens shadcn/ui (base-nova) */
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
   --text-micro: 0.625rem;
 }
 
@@ -193,39 +235,41 @@ body {
   --error-border: var(--destructive-border);
 }
 
-/* Foco sempre visível, inclusive quando box-shadow é removido pelo sistema. */
-:root :is(a, button, input[type="checkbox"], input[type="radio"], summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 3px;
-}
-:root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
-  border-color: var(--info);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--info) 18%, transparent);
-  outline: 2px solid transparent;
-  outline-offset: 0;
-}
-:root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
-  border-color: var(--info);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--info) 22%, transparent);
-  outline: 2px solid transparent;
-  outline-offset: 0;
-}
-:root :is(button, input:not([type="checkbox"]):not([type="radio"]), select):not(.controle-compacto) {
-  min-block-size: 24px;
-  min-inline-size: 24px;
-}
-@media (pointer: coarse) {
-  :root :is(button, input:not([type="checkbox"]):not([type="radio"]), select):not(.controle-compacto) {
-    min-block-size: 44px;
-    min-inline-size: 44px;
+@layer base {
+  /* Foco sempre visível, inclusive quando box-shadow é removido pelo sistema. */
+  :root :is(a, button, input[type="checkbox"], input[type="radio"], summary, [tabindex]):not([data-slot="calendar"] button):focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 3px;
   }
-}
-@media (max-width: 767px) {
-  :root :is(input, select, textarea):not(.controle-compacto) { font-size: 1rem; }
-}
-@media (forced-colors: active) {
-  :root :is(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline-color: Highlight;
+  :root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
+    border-color: var(--info);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--info) 18%, transparent);
+    outline: 2px solid transparent;
+    outline-offset: 0;
+  }
+  :root :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+    border-color: var(--info);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--info) 22%, transparent);
+    outline: 2px solid transparent;
+    outline-offset: 0;
+  }
+  :root :is(button, input:not([type="checkbox"]):not([type="radio"]), select):not(.controle-compacto):not([data-slot="calendar"] button) {
+    min-block-size: 24px;
+    min-inline-size: 24px;
+  }
+  @media (pointer: coarse) {
+    :root :is(button, input:not([type="checkbox"]):not([type="radio"]), select):not(.controle-compacto):not([data-slot="calendar"] button) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+  }
+  @media (max-width: 767px) {
+    :root :is(input, select, textarea):not(.controle-compacto) { font-size: 1rem; }
+  }
+  @media (forced-colors: active) {
+    :root :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+      outline-color: Highlight;
+    }
   }
 }
 .mwg-dialog { color-scheme: inherit; }

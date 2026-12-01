@@ -26,7 +26,7 @@ import {
   dataFimDiasUteisCivil,
   diasUteisCivis,
   proximoDiaUtilCivil,
-} from "@/shared/lib/datasCivis";
+} from "@/shared/lib/datas/civil";
 
 import {
   configurarDhtmlxBase,

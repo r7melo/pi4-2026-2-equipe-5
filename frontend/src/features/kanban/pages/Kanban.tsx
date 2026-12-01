@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import { podeVerModo } from "@/shared/lib/podeVerModo";
 import { BotaoModoDisplay } from "@/shared/components/display/BotaoModoDisplay";
@@ -79,6 +79,20 @@ export default function Kanban({
   const limparFiltrosStore = useKanbanFilterStore((s) => s.limparFiltros);
 
   const buscaInputRef = useRef<HTMLInputElement>(null);
+  const restaurarFocoBuscaRef = useRef(false);
+  const atribuirBuscaRef = useCallback((campo: HTMLInputElement | null) => {
+    // A busca muda de lugar no breakpoint. Oculta-la pelo modo display nao
+    // deve agendar foco: nessa saida, o destino e o acionador do modo.
+    if (!campo && buscaInputRef.current === document.activeElement &&
+        window.matchMedia("(min-width: 768px)").matches !== isDesktop) {
+      restaurarFocoBuscaRef.current = true;
+    }
+    buscaInputRef.current = campo;
+    if (campo && restaurarFocoBuscaRef.current) {
+      restaurarFocoBuscaRef.current = false;
+      campo.focus();
+    }
+  }, [isDesktop]);
 
   useEffect(() => {
     if (modoAtivo || typeof document === "undefined") return;
@@ -111,7 +125,7 @@ export default function Kanban({
 
   const renderCampoBusca = (compactoDesktop: boolean) => (
     <SearchInput
-      ref={buscaInputRef}
+      ref={atribuirBuscaRef}
       valor={busca}
       onChange={setBusca}
       onLimpar={() => setBusca("")}
@@ -196,12 +210,11 @@ export default function Kanban({
           ) : undefined
         }
       >
-        {modoAtivo ? (
-          podeVerModo(perfil) && elegivelParaModo ? <BotaoModoDisplay compacto /> : null
-        ) : isDesktop ? (
-          <div className="flex items-center gap-1.5">
-            {renderCampoBusca(true)}
-            {podeVerModo(perfil) && elegivelParaModo && <BotaoModoDisplay compacto />}
+        <div className="flex items-center gap-1.5">
+          {!modoAtivo && isDesktop && renderCampoBusca(true)}
+          {/* Manter o acionador montado permite restaurar o foco ao sair do modo. */}
+          {podeVerModo(perfil) && elegivelParaModo && <BotaoModoDisplay compacto />}
+          {!modoAtivo && isDesktop && (
             <KanbanQuickFilters
               categoriaFiltro={categoriaFiltro}
               setCategoriaFiltro={setCategoriaFiltro}
@@ -212,36 +225,22 @@ export default function Kanban({
               temLimpezaDisponivel={temLimpezaDisponivel}
               compacto
             />
+          )}
+          {!modoAtivo && (
             <RoleGate allowedRoles={["Administrador", "Engenharia"]}>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => { void navigate("/cadastrarobra"); }}
                 aria-label="Nova obra"
-                className="h-7 py-0 px-2.5 controle-compacto text-xs gap-1.5 shrink-0"
+                className={`h-7 py-0 px-2.5 controle-compacto text-xs ${isDesktop ? "gap-1.5" : "gap-1"} shrink-0`}
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Nova obra</span>
               </Button>
             </RoleGate>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5">
-            {podeVerModo(perfil) && elegivelParaModo && <BotaoModoDisplay compacto />}
-            <RoleGate allowedRoles={["Administrador", "Engenharia"]}>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => { void navigate("/cadastrarobra"); }}
-                aria-label="Nova obra"
-                className="h-7 py-0 px-2.5 controle-compacto text-xs gap-1 shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Nova obra</span>
-              </Button>
-            </RoleGate>
-          </div>
-        )}
+          )}
+        </div>
       </PageHeader>
 
       {!isDesktop && !modoAtivo && (

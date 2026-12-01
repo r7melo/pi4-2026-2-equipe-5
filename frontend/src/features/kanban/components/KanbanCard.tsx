@@ -1,5 +1,12 @@
-import { PopoverAcoes } from "@/shared/components/ui/PopoverAcoes";
-import { useId, useCallback, useState, useMemo, useLayoutEffect, useRef, memo } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/shared/components/shadcn/dropdown-menu";
+import { useState, useMemo, useLayoutEffect, useRef, memo } from "react";
 import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import { useDraggable } from "@dnd-kit/core";
 import { MoreVertical, ArrowRight, Lock } from "lucide-react";
@@ -26,9 +33,6 @@ export default memo(function KanbanCard({
   materiaisObra,
   somenteLeitura = false,
 }: KanbanCardProps) {
-  const menuId = useId();
-  const ancoraMenu = "--mover-" + menuId.replace(/[^a-zA-Z0-9_-]/g, "");
-  const fecharMenu = useCallback(() => setMenuMoverAberto(false), []);
   const [menuMoverAberto, setMenuMoverAberto] = useState(false);
 
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
@@ -129,47 +133,54 @@ export default memo(function KanbanCard({
             )}
 
             {canDrag && proximosStatusValidos.length > 0 && (
-              <div className="relative">
-                <button
+              <DropdownMenu
+                open={menuMoverAberto}
+                onOpenChange={(proximo) => {
+                  if (proximo && !podeEditarAgora()) return;
+                  setMenuMoverAberto(proximo);
+                }}
+              >
+                <DropdownMenuTrigger
                   type="button"
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!podeEditarAgora()) return;
-                    setMenuMoverAberto((prev) => !prev);
-                  }}
-                  title="Mover para..." aria-label="Mover para..." aria-expanded={menuMoverAberto} aria-controls={menuId} style={{ anchorName: ancoraMenu }}
-                  className="w-6 h-6 rounded text-muted-foreground hover:text-info hover:bg-info-light flex items-center justify-center transition-colors cursor-pointer"
+                  onClick={(e) => e.stopPropagation()}
+                  title="Mover para..."
+                  aria-label="Mover para..."
+                  className="controle-compacto w-6 h-6 rounded text-muted-foreground hover:text-info hover:bg-info-light flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                </DropdownMenuTrigger>
 
-                {menuMoverAberto && (
-                  <PopoverAcoes id={menuId} ancora={ancoraMenu} onFechar={fecharMenu}>
-                    <div className="px-2.5 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider border-b border-border-subtle">
+                <DropdownMenuContent
+                  align="end"
+                  className="w-44"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="border-b border-border-subtle mb-1">
                       Mover para
-                    </div>
+                    </DropdownMenuLabel>
                     {proximosStatusValidos.map((st) => {
                       const labelDest = COLUNAS_KANBAN.find((c) => c.id === st)?.label || st;
                       return (
-                        <button
+                        <DropdownMenuItem
                           key={st}
-                          type="button"
                           onClick={() => {
                             if (!podeEditarAgora()) return;
                             setMenuMoverAberto(false);
                             onMover?.(card, st);
                           }}
-                          className="w-full text-left px-2.5 py-1.5 hover:bg-info-light hover:text-info text-foreground-muted flex items-center justify-between transition-colors cursor-pointer"
+                          className="data-highlighted:bg-info-light data-highlighted:text-info"
                         >
                           <span>{labelDest}</span>
-                          <ArrowRight className="w-3 h-3 text-subtle-foreground" />
-                        </button>
+                          <ArrowRight className="w-3 h-3 text-subtle-foreground" aria-hidden="true" />
+                        </DropdownMenuItem>
                       );
                     })}
-                  </PopoverAcoes>
-                )}
-              </div>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         }

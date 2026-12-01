@@ -21,7 +21,7 @@ const baseObras: ObraKanbanCard[] = [
     id: 11,
     status: "EmAndamento",
     clienteNome: "Beta Rural",
-    categoria: "Rural",
+    categoria: "Residencial",
     quantidadePaineis: 12,
     dataFimEstimada: "2026-11-20",
   },

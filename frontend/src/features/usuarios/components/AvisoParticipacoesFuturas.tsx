@@ -1,7 +1,7 @@
 import { CalendarDays, Loader2 } from "lucide-react";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Badge } from "@/shared/components/ui/Badge";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 import { useParticipacoesFuturasInstalador } from "../hooks/useGestaoUsuarios";
 
 interface AvisoParticipacoesFuturasProps {

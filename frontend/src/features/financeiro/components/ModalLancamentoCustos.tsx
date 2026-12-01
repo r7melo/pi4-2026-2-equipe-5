@@ -15,7 +15,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useAtualizarCustosObra } from "../hooks/useRelatorios";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import {
   capturarSessaoOperacional,
   deveExibirErroLocal,

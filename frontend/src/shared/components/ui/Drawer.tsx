@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useDialogNativo } from "@/shared/hooks/useDialogNativo";
+import { DialogPortalContext } from "@/shared/contexts/DialogPortalContext";
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -54,7 +55,9 @@ export function Drawer({ isOpen, onClose, titulo, subtitulo, icone, acoesHeader,
           </button>
         </div>
       </div>}
-      {children}
+      <DialogPortalContext.Provider value={ref}>
+        {children}
+      </DialogPortalContext.Provider>
     </div>
   </dialog>, document.body);
 }

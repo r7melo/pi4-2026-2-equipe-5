@@ -11,11 +11,6 @@ function getCategoriaCardBadgeStyle(categoria: string): string {
       return "bg-muted text-foreground-muted";
     case "comercial":
       return "bg-accent-light text-accent";
-    case "rural":
-      return "bg-success-light text-success";
-    case "manutenção":
-    case "manutencao":
-      return "bg-warning-light text-warning";
     default:
       return "bg-muted text-foreground-muted";
   }

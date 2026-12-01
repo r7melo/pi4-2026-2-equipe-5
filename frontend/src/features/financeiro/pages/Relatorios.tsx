@@ -9,10 +9,12 @@ import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Badge, type BadgeVariante } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { useObrasSelect, useLinkRelatorioDemonstracao, useExportarRelatorio } from "@/features/financeiro/hooks/useRelatorios";
 import { ApiErro } from '@/shared/api/api';
 import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
+import { dateLocalParaIso, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -60,9 +62,9 @@ export default function Relatorios() {
   const [periodoInicio, setPeriodoInicio] = useState(() => {
     const d = new Date();
     d.setMonth(d.getMonth() - 1);
-    return d.toISOString().split("T")[0];
+    return dateLocalParaIso(d);
   });
-  const [periodoFim, setPeriodoFim] = useState(() => new Date().toISOString().split("T")[0]);
+  const [periodoFim, setPeriodoFim] = useState(() => hojeCivilSaoPaulo());
 
   useEffect(() => {
     montadoRef.current = true;
@@ -110,7 +112,7 @@ export default function Relatorios() {
       if (!vigente()) return;
       const limparDownload = baixarArquivoBlob(
         blob,
-        `relatorio-zl-${new Date().toISOString().split("T")[0]}.${formato === "pdf" ? "pdf" : "xlsx"}`,
+        `relatorio-zl-${hojeCivilSaoPaulo()}.${formato === "pdf" ? "pdf" : "xlsx"}`,
       );
       if (!vigente()) {
         limparDownload();
@@ -203,29 +205,22 @@ export default function Relatorios() {
 
           {/* Barra de filtros em grade responsiva alinhada */}
           <div className="bg-surface rounded-xl border border-border-subtle p-4 grid grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <div className="space-y-1">
-              <label htmlFor="relatorio-periodo-inicio" className="block text-[11px] font-medium text-muted-foreground">
-                Início
+            <div className="col-span-2 lg:col-span-2 space-y-1">
+              <label htmlFor="relatorio-periodo" className="block text-[11px] font-medium text-muted-foreground">
+                Período
               </label>
-              <input
-                type="date"
-                id="relatorio-periodo-inicio"
-                value={periodoInicio}
-                onChange={(e) => setPeriodoInicio(e.target.value)}
-                className="w-full h-8 text-xs font-mono tabular-nums bg-surface border border-border-strong text-foreground rounded-lg px-2.5 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label htmlFor="relatorio-periodo-fim" className="block text-[11px] font-medium text-muted-foreground">
-                Fim
-              </label>
-              <input
-                type="date"
-                id="relatorio-periodo-fim"
-                value={periodoFim}
-                onChange={(e) => setPeriodoFim(e.target.value)}
-                className="w-full h-8 text-xs font-mono tabular-nums bg-surface border border-border-strong text-foreground rounded-lg px-2.5 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors"
+              <DateRangePickerBR
+                id="relatorio-periodo"
+                variante="campo"
+                align="start"
+                className="w-full"
+                dataInicial={periodoInicio}
+                dataFinal={periodoFim}
+                onChange={(inicio, fim) => {
+                  setPeriodoInicio(inicio);
+                  setPeriodoFim(fim);
+                }}
+                ariaLabel="Período do relatório"
               />
             </div>
 

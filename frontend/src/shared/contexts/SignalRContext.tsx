@@ -1,5 +1,4 @@
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
-/* oxlint-disable react/only-export-components */
 /* oxlint-disable react/set-state-in-effect */
 import {
   createContext,
@@ -23,7 +22,7 @@ interface SignalRContextValue {
   connection: signalR.HubConnection | null;
 }
 
-export const SignalRContext = createContext<SignalRContextValue | null>(null);
+const SignalRContext = createContext<SignalRContextValue | null>(null);
 
 
 interface SignalRProviderProps {

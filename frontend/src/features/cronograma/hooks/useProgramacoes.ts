@@ -24,7 +24,7 @@ import type {
   ReordenarProgramacaoResposta,
   CriarProgramacaoPayload,
 } from "@/shared/types/programacoes";
-import { proximoDiaUtilCivil } from "@/shared/lib/datasCivis";
+import { proximoDiaUtilCivil } from "@/shared/lib/datas/civil";
 import { projetarReordenacao } from "@/shared/lib/reordenarProgramacoes";
 import type { IdentidadeOperacao } from "@/features/cronograma/lib/coordenadorReagendamento";
 import {

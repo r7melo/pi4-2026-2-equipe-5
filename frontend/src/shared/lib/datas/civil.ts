@@ -176,3 +176,21 @@ export function hojeCivilSaoPaulo(agora: Date = new Date()): string {
   }
   return new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
 }
+
+/** Converte um Date do calendário local para string ISO civil `YYYY-MM-DD` (ou `""` se inválido). */
+export function dateLocalParaIso(data?: Date): string {
+  if (!(data instanceof Date) || !Number.isFinite(data.getTime())) return "";
+  const ano = String(data.getFullYear()).padStart(4, "0");
+  const mes = String(data.getMonth() + 1).padStart(2, "0");
+  const dia = String(data.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+/** Converte string ISO civil `YYYY-MM-DD` para Date local ao meio-dia (evita virada por DST), ou `undefined` se inválida. */
+export function isoParaDateLocal(iso?: string): Date | undefined {
+  if (!iso || !dataCivilValida(iso)) return undefined;
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const data = new Date(ano, mes - 1, dia, 12, 0, 0, 0);
+  if (ano < 100) data.setFullYear(ano);
+  return data;
+}

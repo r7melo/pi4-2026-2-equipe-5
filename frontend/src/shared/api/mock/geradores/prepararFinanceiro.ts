@@ -1,4 +1,4 @@
-import { dataCivilValida, periodoCivilValido } from '@/shared/lib/datasCivis';
+import { dataCivilValida, periodoCivilValido } from '@/shared/lib/datas/civil';
 import type { ObraFinanceiraEntrada, ApuracaoFinanceiraEntrada, ContextoFinanceiro, DocumentoFinanceiro } from './contratosFinanceiros';
 
 export class FalhaRelatorioFinanceiro extends Error {

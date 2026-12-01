@@ -5,7 +5,7 @@ import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useState, useEffect, useId, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Save,
@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
+import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
+import { hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 import { toast as sonnerToast } from "sonner";
 import {
   novaObraSchema,
@@ -78,6 +80,7 @@ export default function CadastrarObra() {
   }, []);
 
   const {
+    control,
     register,
     handleSubmit,
     setValue,
@@ -134,7 +137,7 @@ export default function CadastrarObra() {
     const origem = contextoDemonstracao();
     const sessao = capturarSessaoOperacional();
     try {
-      const dataConfirmacao = dados.dataInicioEstimada || new Date().toISOString().split("T")[0];
+      const dataConfirmacao = dados.dataInicioEstimada || hojeCivilSaoPaulo();
 
       const payload: CriarObraPayload = {
         clienteId: dados.clienteId,
@@ -457,14 +460,22 @@ export default function CadastrarObra() {
                     <label htmlFor={inicioId} className="text-xs font-medium text-foreground-secondary block">
                       Data de Início Estimada <span aria-hidden="true" className="text-destructive">*</span>
                     </label>
-                    <input
-                      id={inicioId}
-                      type="date"
-                      required
-                      aria-invalid={!!errors.dataInicioEstimada}
-                      aria-describedby={errors.dataInicioEstimada ? `${inicioId}-erro` : undefined}
-                      className={`${CLASSE_CONTROLE_OBRA} font-mono tabular-nums`}
-                      {...register("dataInicioEstimada")}
+                    <Controller
+                      name="dataInicioEstimada"
+                      control={control}
+                      render={({ field }) => (
+                        <DatePickerBR
+                          id={inicioId}
+                          valor={field.value ?? ""}
+                          onChange={(iso) => {
+                            field.onChange(iso);
+                            field.onBlur();
+                          }}
+                          invalido={!!errors.dataInicioEstimada}
+                          ariaDescribedBy={errors.dataInicioEstimada ? `${inicioId}-erro` : undefined}
+                          className="h-11 text-sm bg-surface-subtle"
+                        />
+                      )}
                     />
                     {errors.dataInicioEstimada?.message && (
                       <p id={`${inicioId}-erro`} className="text-xs text-destructive font-medium">
@@ -477,14 +488,22 @@ export default function CadastrarObra() {
                     <label htmlFor={fimId} className="text-xs font-medium text-foreground-secondary block">
                       Data de Término Estimada <span aria-hidden="true" className="text-destructive">*</span>
                     </label>
-                    <input
-                      id={fimId}
-                      type="date"
-                      required
-                      aria-invalid={!!errors.dataFimEstimada}
-                      aria-describedby={errors.dataFimEstimada ? `${fimId}-erro` : undefined}
-                      className={`${CLASSE_CONTROLE_OBRA} font-mono tabular-nums`}
-                      {...register("dataFimEstimada")}
+                    <Controller
+                      name="dataFimEstimada"
+                      control={control}
+                      render={({ field }) => (
+                        <DatePickerBR
+                          id={fimId}
+                          valor={field.value ?? ""}
+                          onChange={(iso) => {
+                            field.onChange(iso);
+                            field.onBlur();
+                          }}
+                          invalido={!!errors.dataFimEstimada}
+                          ariaDescribedBy={errors.dataFimEstimada ? `${fimId}-erro` : undefined}
+                          className="h-11 text-sm bg-surface-subtle"
+                        />
+                      )}
                     />
                     {errors.dataFimEstimada?.message && (
                       <p id={`${fimId}-erro`} className="text-xs text-destructive font-medium">

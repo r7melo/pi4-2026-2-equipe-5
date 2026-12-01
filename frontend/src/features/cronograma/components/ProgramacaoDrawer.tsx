@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { formatarDataBR } from '@/shared/lib/formatters';
-import { diasUteisCivis } from '@/shared/lib/datasCivis';
+import { formatarDataBR } from '@/shared/lib/datas/br';
+import { diasUteisCivis } from '@/shared/lib/datas/civil';
 import { Drawer } from '@/shared/components/ui/Drawer';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { ObraGanttResumo, HomologacaoGanttResumo } from '../types/visaoCronograma';

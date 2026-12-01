@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from '../core/auth';
 import { extrairDados, extrairQueryParams } from '../core/http';
 import { alterarEquipeMock, disponibilidadeTemporal, ocupacaoTemporal, FalhaEquipeTemporal, criarProgramacaoTemporal } from '../dados/equipesTemporais';
-import { dataCivilValida, periodoCivilValido } from '@/shared/lib/datasCivis';
+import { dataCivilValida, periodoCivilValido } from '@/shared/lib/datas/civil';
 import { obterProgramacoesArmazenadas } from '../dados/programacoes';
 import type { AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
 

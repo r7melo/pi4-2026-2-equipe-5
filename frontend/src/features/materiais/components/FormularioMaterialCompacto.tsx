@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, type FormEvent } from "react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
 import { STATUS_LOGISTICO_OPCOES, obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
 import type {

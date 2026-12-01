@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
 import { deveExibirErroLocal } from "@/shared/lib/sessaoOperacao";
-import { isoParaDataBR } from "@/shared/lib/datasBrasileiras";
+import { isoParaDataBR } from "@/shared/lib/datas/br";
 import { Button } from "@/shared/components/ui/Button";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Drawer } from "@/shared/components/ui/Drawer";

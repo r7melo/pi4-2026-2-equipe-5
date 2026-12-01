@@ -5,7 +5,7 @@ import type MockAdapter from "axios-mock-adapter";
 import { obterObrasArmazenadas } from "../dados/obras";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
 import { extrairDados, extrairQueryParams } from "../core/http";
-import { periodoCivilValido } from "@/shared/lib/datasCivis";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
 import { criarLinkCronograma, buscarLinkCronograma, consultarLinkCronograma, filtrosPublicosValidos } from "../dados/linksCronograma";
 
 export function registrarCronogramaPublico(mock: MockAdapter): void {

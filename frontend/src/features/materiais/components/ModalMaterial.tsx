@@ -8,7 +8,7 @@ import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/
 import { Package, Loader2, ChevronDown } from "lucide-react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import {
   STATUS_LOGISTICO_OPCOES,
   obterMetaStatusLogistico,

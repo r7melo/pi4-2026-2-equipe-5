@@ -1,9 +1,13 @@
 import { obterEquipesArmazenadas } from "./equipes";
 import { armazenamentoCenario, lerDadosCenario, salvarDadosCenario } from "../core/estadoCenario";
 import type { Programacao, ProgramacaoAfetada, CriarProgramacaoPayload } from "@/shared/types/programacoes";
-import { diasUteisCivis } from "@/shared/lib/datasCivis";
+import {
+  anteriorDiaUtilCivil,
+  dataFimDiasUteisCivil,
+  diasUteisCivis,
+  proximoDiaUtilCivil,
+} from "@/shared/lib/datas/civil";
 import { projetarReordenacao } from "@/shared/lib/reordenarProgramacoes";
-import { proximoDiaUtil, normalizarDataMeioDiaUTC, formatarDataISO, normalizarDataFimInclusiva, calcularDiasUteisInclusivos, calcularUltimoDiaUtil } from "@/shared/lib/formatters";
 import { obterObrasArmazenadas } from "./obras";
 
 const STORAGE_KEY_PROG = "mock_programacoes_v4";
@@ -65,22 +69,21 @@ export function criarProgramacaoArmazenada(payload: CriarProgramacaoPayload): Pr
   if (!obra) throw new Error("Obra não encontrada.");
   if (!obterEquipesArmazenadas().some(e => e.id === Number(payload.equipeId))) throw new Error("Equipe não encontrada.");
 
-  const novoInicio = proximoDiaUtil(normalizarDataMeioDiaUTC(payload.dataInicio));
-  const novoInicioISO = formatarDataISO(novoInicio);
+  const novoInicioISO = proximoDiaUtilCivil(payload.dataInicio);
   let duracaoDias: number;
   let novoFimISO: string;
 
   if (payload.dataFim) {
-    let fim = normalizarDataFimInclusiva(payload.dataFim);
+    let fim = anteriorDiaUtilCivil(payload.dataFim);
     if (fim < novoInicioISO) {
       fim = novoInicioISO;
     }
-    duracaoDias = Math.max(1, calcularDiasUteisInclusivos(novoInicio, fim));
+    duracaoDias = Math.max(1, diasUteisCivis(novoInicioISO, fim));
     novoFimISO = fim;
   } else {
     const paineis = obra.quantidadePaineis;
     duracaoDias = Math.max(1, Math.ceil(paineis / 9));
-    novoFimISO = formatarDataISO(calcularUltimoDiaUtil(novoInicio, duracaoDias));
+    novoFimISO = dataFimDiasUteisCivil(novoInicioISO, duracaoDias);
   }
 
   const novaProg: Programacao = {

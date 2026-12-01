@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { EquipeTemporal } from '@/shared/types/equipeTemporal';
 import type { Programacao } from '@/shared/types/programacoes';
-import { dataCivilValida, periodoCivilValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from './datasCivis';
+import { dataCivilValida, periodoCivilValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
 
 const id = z.number().int().positive();
 const quantidade = z.number().int().nonnegative();

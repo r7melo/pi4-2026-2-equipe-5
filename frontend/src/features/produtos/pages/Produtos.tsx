@@ -11,7 +11,7 @@ import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import EmptyState from "@/shared/components/feedback/EmptyState";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
-import { formatarMoeda } from "@/shared/lib/formatters";
+import { formatarMoeda } from "@/shared/lib/moeda";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import type { Produto } from "@/shared/types/produtos";
 import { useEditarProduto, useProdutos } from "../hooks/useProdutos";

@@ -1,15 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
-import { DateInputBR } from "@/shared/components/ui/DateInputBR";
+import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
 import {
   dataCivilValida,
   proximoDiaUtilCivil,
-} from "@/shared/lib/datasCivis";
-import {
-  dataBRParaIso,
-  isoParaDataBR,
-} from "@/shared/lib/datasBrasileiras";
+} from "@/shared/lib/datas/civil";
 import {
   capturarSessaoOperacional,
   sessaoOperacionalVigente,
@@ -26,9 +22,7 @@ export function FormularioReagendamento({
   reagendamentoFase = "livre",
   avisoReagendamento = null,
 }: FormularioReagendamentoProps) {
-  const [dataInicioRascunho, setDataInicioRascunho] = useState(() =>
-    isoParaDataBR(dataInicio)
-  );
+  const [dataInicioRascunho, setDataInicioRascunho] = useState(dataInicio);
   const [erroDataInicio, setErroDataInicio] = useState<string | null>(null);
   const [avisoAjuste, setAvisoAjuste] = useState<string | null>(null);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
@@ -46,7 +40,7 @@ export function FormularioReagendamento({
       id: tarefaId,
       dataInicio,
     });
-    setDataInicioRascunho(isoParaDataBR(dataInicio));
+    setDataInicioRascunho(dataInicio);
     setErroDataInicio(null);
     setAvisoAjuste(null);
     setMensagemSucesso(null);
@@ -56,7 +50,7 @@ export function FormularioReagendamento({
       id: tarefaId,
       dataInicio,
     });
-    setDataInicioRascunho(isoParaDataBR(dataInicio));
+    setDataInicioRascunho(dataInicio);
   }
 
   useEffect(() => {
@@ -66,26 +60,18 @@ export function FormularioReagendamento({
     };
   }, []);
 
-  const handleDataChange = (valor: string) => {
+  const handleDataChange = (iso: string) => {
     setMensagemSucesso(null);
 
-    if (!valor) {
+    if (!iso) {
       setDataInicioRascunho("");
       setAvisoAjuste(null);
       setErroDataInicio("Data inicial é obrigatória.");
       return;
     }
 
-    if (valor.length < 10) {
-      setDataInicioRascunho(valor);
-      setAvisoAjuste(null);
-      setErroDataInicio(null);
-      return;
-    }
-
-    const iso = dataBRParaIso(valor);
-    if (!iso || !dataCivilValida(iso)) {
-      setDataInicioRascunho(valor);
+    if (!dataCivilValida(iso)) {
+      setDataInicioRascunho(iso);
       setAvisoAjuste(null);
       setErroDataInicio("Data inicial inválida. Use o formato dd/mm/aaaa.");
       return;
@@ -94,10 +80,10 @@ export function FormularioReagendamento({
     setErroDataInicio(null);
     const normalizada = proximoDiaUtilCivil(iso);
     if (normalizada !== iso) {
-      setDataInicioRascunho(isoParaDataBR(normalizada));
+      setDataInicioRascunho(normalizada);
       setAvisoAjuste("Data ajustada para a próxima segunda-feira útil.");
     } else {
-      setDataInicioRascunho(valor);
+      setDataInicioRascunho(iso);
       setAvisoAjuste(null);
     }
   };
@@ -114,16 +100,15 @@ export function FormularioReagendamento({
       return;
     }
 
-    const iso = dataBRParaIso(dataInicioRascunho);
-    if (!iso || !dataCivilValida(iso)) {
+    if (!dataCivilValida(dataInicioRascunho)) {
       setErroDataInicio("Data inicial inválida. Use o formato dd/mm/aaaa.");
       inputDataInicioRef.current?.focus();
       return;
     }
 
-    const dataFinal = proximoDiaUtilCivil(iso);
-    if (dataFinal !== iso) {
-      setDataInicioRascunho(isoParaDataBR(dataFinal));
+    const dataFinal = proximoDiaUtilCivil(dataInicioRascunho);
+    if (dataFinal !== dataInicioRascunho) {
+      setDataInicioRascunho(dataFinal);
       setAvisoAjuste("Data ajustada para a próxima segunda-feira útil.");
     }
 
@@ -172,15 +157,14 @@ export function FormularioReagendamento({
           >
             Novo início (dia útil)
           </label>
-          <DateInputBR
+          <DatePickerBR
             ref={inputDataInicioRef}
             id="gantt-input-data-inicio"
-            tamanho="md"
             valor={dataInicioRascunho}
-            readOnly={!canEdit}
             invalido={Boolean(erroDataInicio)}
-            disabled={salvandoLocal || reagendamentoBloqueado || reagendamentoFase !== "livre"}
-            aria-describedby={
+            disabled={!canEdit || salvandoLocal || reagendamentoBloqueado || reagendamentoFase !== "livre"}
+            desabilitarFinsDeSemana
+            ariaDescribedBy={
               erroDataInicio
                 ? "gantt-data-inicio-hint gantt-data-inicio-erro"
                 : "gantt-data-inicio-hint"

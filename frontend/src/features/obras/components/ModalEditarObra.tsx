@@ -4,7 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Modal } from "@/shared/components/ui/Modal";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
-import { dataBRParaIso, isoParaDataBR, mascararDataBR } from "@/shared/lib/datasBrasileiras";
+import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import { useEditarObra } from "@/features/obras/hooks/useObraDetalhe";
 import {
   editarObraFormSchema,
@@ -34,16 +35,16 @@ export function ModalEditarObra({ isOpen, onClose, obra }: ModalEditarObraProps)
   const editarObraMutation = useEditarObra();
   const chaveSessao = `${isOpen}-${obra.id}-${obra.dataInicioEstimada ?? ""}-${obra.dataFimEstimada ?? ""}`;
   const [chaveAnterior, setChaveAnterior] = useState(chaveSessao);
-  const [dataInicioBR, setDataInicioBR] = useState(() => isoParaDataBR(obra.dataInicioEstimada));
-  const [dataFimBR, setDataFimBR] = useState(() => isoParaDataBR(obra.dataFimEstimada));
+  const [dataInicio, setDataInicio] = useState(() => (obra.dataInicioEstimada ?? "").slice(0, 10));
+  const [dataFim, setDataFim] = useState(() => (obra.dataFimEstimada ?? "").slice(0, 10));
   const [erroDataInicio, setErroDataInicio] = useState<string | undefined>(undefined);
   const [erroDataFim, setErroDataFim] = useState<string | undefined>(undefined);
 
   if (chaveAnterior !== chaveSessao) {
     setChaveAnterior(chaveSessao);
     if (isOpen) {
-      setDataInicioBR(isoParaDataBR(obra.dataInicioEstimada));
-      setDataFimBR(isoParaDataBR(obra.dataFimEstimada));
+      setDataInicio((obra.dataInicioEstimada ?? "").slice(0, 10));
+      setDataFim((obra.dataFimEstimada ?? "").slice(0, 10));
       setErroDataInicio(undefined);
       setErroDataFim(undefined);
     }
@@ -67,17 +68,15 @@ export function ModalEditarObra({ isOpen, onClose, obra }: ModalEditarObraProps)
   }, [isOpen, obra, reset]);
 
   const onSubmit = async (data: EditarObraFormData) => {
-    const inicioLimpo = dataInicioBR.trim();
-    const fimLimpo = dataFimBR.trim();
-    const inicioISO = inicioLimpo ? dataBRParaIso(inicioLimpo) : undefined;
-    const fimISO = fimLimpo ? dataBRParaIso(fimLimpo) : undefined;
+    const inicioLimpo = dataInicio.trim();
+    const fimLimpo = dataFim.trim();
 
-    if (inicioLimpo && !inicioISO) {
+    if (inicioLimpo && !dataCivilValida(inicioLimpo)) {
       setErroDataInicio("Informe uma data válida no formato dd/mm/aaaa");
       document.getElementById("editar-inicio-estimado")?.focus();
       return;
     }
-    if (fimLimpo && !fimISO) {
+    if (fimLimpo && !dataCivilValida(fimLimpo)) {
       setErroDataFim("Informe uma data válida no formato dd/mm/aaaa");
       document.getElementById("editar-conclusao-estimada")?.focus();
       return;
@@ -89,8 +88,8 @@ export function ModalEditarObra({ isOpen, onClose, obra }: ModalEditarObraProps)
       categoria: data.categoria,
       quantidadePaineis: data.quantidadePaineis,
       quantidadeInversores: data.quantidadeInversores,
-      dataInicioEstimada: inicioISO ?? undefined,
-      dataFimEstimada: fimISO ?? undefined,
+      dataInicioEstimada: inicioLimpo || undefined,
+      dataFimEstimada: fimLimpo || undefined,
       descricao: data.descricao || undefined,
       pagamento: {
         prazoContratualDias: data.prazoContratualDias,
@@ -222,36 +221,62 @@ export function ModalEditarObra({ isOpen, onClose, obra }: ModalEditarObraProps)
 
         {/* Linha 4: Datas Estimadas da Obra (Rota #15) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Input
-            id="editar-inicio-estimado"
-            label="Início Estimado"
-            type="text"
-            inputMode="numeric"
-            maxLength={10}
-            placeholder="dd/mm/aaaa"
-            className="font-mono tabular-nums"
-            value={dataInicioBR}
-            onChange={(e) => {
-              setDataInicioBR(mascararDataBR(e.target.value));
-              if (erroDataInicio) setErroDataInicio(undefined);
-            }}
-            error={erroDataInicio ?? errors.dataInicioEstimada?.message}
-          />
-          <Input
-            id="editar-conclusao-estimada"
-            label="Conclusão Estimada"
-            type="text"
-            inputMode="numeric"
-            maxLength={10}
-            placeholder="dd/mm/aaaa"
-            className="font-mono tabular-nums"
-            value={dataFimBR}
-            onChange={(e) => {
-              setDataFimBR(mascararDataBR(e.target.value));
-              if (erroDataFim) setErroDataFim(undefined);
-            }}
-            error={erroDataFim ?? errors.dataFimEstimada?.message}
-          />
+          <div className="space-y-1.5 w-full">
+            <label
+              htmlFor="editar-inicio-estimado"
+              className="block text-sm font-semibold text-foreground-muted"
+            >
+              Início Estimado
+            </label>
+            <DatePickerBR
+              id="editar-inicio-estimado"
+              valor={dataInicio}
+              onChange={(iso) => {
+                setDataInicio(iso);
+                if (erroDataInicio) setErroDataInicio(undefined);
+              }}
+              onLimpar={() => {
+                setDataInicio("");
+                if (erroDataInicio) setErroDataInicio(undefined);
+              }}
+              invalido={Boolean(erroDataInicio ?? errors.dataInicioEstimada?.message)}
+              align="start"
+              className="h-10 text-sm"
+            />
+            {(erroDataInicio ?? errors.dataInicioEstimada?.message) && (
+              <p className="text-xs text-destructive font-medium">
+                {erroDataInicio ?? errors.dataInicioEstimada?.message}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5 w-full">
+            <label
+              htmlFor="editar-conclusao-estimada"
+              className="block text-sm font-semibold text-foreground-muted"
+            >
+              Conclusão Estimada
+            </label>
+            <DatePickerBR
+              id="editar-conclusao-estimada"
+              valor={dataFim}
+              onChange={(iso) => {
+                setDataFim(iso);
+                if (erroDataFim) setErroDataFim(undefined);
+              }}
+              onLimpar={() => {
+                setDataFim("");
+                if (erroDataFim) setErroDataFim(undefined);
+              }}
+              invalido={Boolean(erroDataFim ?? errors.dataFimEstimada?.message)}
+              align="end"
+              className="h-10 text-sm"
+            />
+            {(erroDataFim ?? errors.dataFimEstimada?.message) && (
+              <p className="text-xs text-destructive font-medium">
+                {erroDataFim ?? errors.dataFimEstimada?.message}
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Linha 5: Descrição e Observações */}

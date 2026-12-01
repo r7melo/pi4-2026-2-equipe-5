@@ -11,6 +11,7 @@ import type {
 } from "../types/obras";
 import type { CriarObraPayload, ObraCriadaResposta } from "../types/obrasCadastro";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import { hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
 
 /** GET /api/obras — Rota #4 do Contrato Oficial */
 export async function listarObras(params?: {
@@ -34,7 +35,7 @@ export async function criarObra(payload: CriarObraPayload, sessao403?: number): 
     prazoContratualDias: payload.pagamento.prazoContratualDias,
     dataConfirmacao:
       payload.pagamento.dataConfirmacao ||
-      new Date().toISOString().split("T")[0],
+      hojeCivilSaoPaulo(),
   };
 
   const enderecoEfetivo =

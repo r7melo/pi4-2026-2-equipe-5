@@ -4,7 +4,7 @@ import type { StatusObra } from "@/shared/constants/kanbanStatus";
 /**
  * Categoria escalar de obra para isolamento de tipos no Cronograma Gantt.
  */
-export type CategoriaObraGantt = "Residencial" | "Comercial" | "Industrial" | "Rural" | "Manutenção";
+export type CategoriaObraGantt = "Residencial" | "Comercial";
 
 export type NivelZoom = "day" | "week" | "month";
 

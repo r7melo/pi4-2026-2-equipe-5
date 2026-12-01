@@ -1,11 +1,6 @@
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
 
-export type CategoriaObraKanban =
-  | "Residencial"
-  | "Comercial"
-  | "Industrial"
-  | "Rural"
-  | "Manutenção";
+export type CategoriaObraKanban = "Residencial" | "Comercial";
 
 export interface ObraKanbanCard {
   id: number;

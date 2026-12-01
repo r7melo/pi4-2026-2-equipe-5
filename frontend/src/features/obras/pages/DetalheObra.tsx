@@ -40,7 +40,7 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { formatarDataBR } from "@/shared/lib/formatters";
+import { formatarDataBR } from "@/shared/lib/datas/br";
 
 function formatarDataHoraEvento(iso?: string | null): string {
   if (!iso) return "—";

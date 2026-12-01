@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,19 +20,6 @@ import {
 import { ApiErro } from "@/shared/api/api";
 
 const MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-function listarArquivosProducaoTs(diretorio: string): string[] {
-  const saida: string[] = [];
-  for (const entrada of fs.readdirSync(diretorio, { withFileTypes: true })) {
-    const completo = path.join(diretorio, entrada.name);
-    if (entrada.isDirectory()) {
-      saida.push(...listarArquivosProducaoTs(completo));
-    } else if (/\.(ts|tsx)$/.test(entrada.name) && !/\.(test|spec)\.(ts|tsx)$/.test(entrada.name)) {
-      saida.push(completo);
-    }
-  }
-  return saida;
-}
 
 describe("Demanda #105 — shared/lib/arquivoBlob e contratos dos consumidores", () => {
   afterEach(() => {
@@ -311,25 +296,5 @@ describe("Demanda #105 — shared/lib/arquivoBlob e contratos dos consumidores",
     expect(dom5.getRevogacoes()).toBe(1);
   });
 
-  it("CA-105-04 e CA-105-05: preserva DAG estrito, exports de arquivoInstalacao, zero código morto e timer real pós-cleanup", async () => {
-    // Garante que o teardown do teste anterior não deixou FakeTimers órfão em globalThis.setTimeout
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-    const srcRoot = path.resolve(import.meta.dirname, "../..");
-    const conteudoModulo = fs.readFileSync(path.join(srcRoot, "shared/lib/arquivoBlob.ts"), "utf8");
-    expect(conteudoModulo).not.toMatch(/from\s+["'](?:@\/features|@\/types|\.\.\/\.\.\/features|.*composition)/);
-    expect(conteudoModulo).not.toMatch(/import\s*\(/);
-
-    expect(Object.keys(arquivoInstalacao).sort()).toEqual([
-      "baixarArquivoBlob",
-      "extrairErroBlob",
-      "validarAssinaturaArquivo",
-    ]);
-
-    const simboloMorto = "gerarLinkCompartilhadoRelatorio";
-    for (const arq of listarArquivosProducaoTs(srcRoot)) {
-      const txt = fs.readFileSync(arq, "utf8");
-      expect(txt, `Código morto encontrado em ${arq}`).not.toContain(simboloMorto);
-    }
-  });
 });

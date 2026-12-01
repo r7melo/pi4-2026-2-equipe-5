@@ -13,7 +13,7 @@ import {
   listarUsuarios,
 } from "@/features/usuarios/services/gestaoUsuarios";
 import { criarUsuario } from "@/features/usuarios/services/usuarios";
-import { hojeCivilSaoPaulo, somarDiasCivisUTC } from "@/shared/lib/datasCivis";
+import { hojeCivilSaoPaulo, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
 import { capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import type { Usuario } from "@/shared/types/autorizacao";
