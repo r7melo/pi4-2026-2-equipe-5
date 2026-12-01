@@ -69,6 +69,7 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 | 409 | `EMAIL_ALREADY_EXISTS` | E-mail já cadastrado para outro usuário |
 | 409 | `CPF_CNPJ_DUPLICADO` | CPF/CNPJ já cadastrado para outro cliente |
 | 409 | `CLIENTE_COM_OBRAS` | Exclusão de cliente com obras vinculadas, inclusive excluídas logicamente |
+| 409 | `MATERIAL_JA_COMPRADO` | Exclusão ou mudança de quantidade de material que já saiu de `EmSolicitacao` |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Corpo sem `Content-Type: application/json` |
 | 423 | `ACCOUNT_LOCKED` | Conta bloqueada por 15 minutos após 5 falhas consecutivas de login (a mensagem informa o tempo restante) |
 | 500 | `INTERNAL_ERROR` | Erro inesperado no servidor |
@@ -109,10 +110,11 @@ A numeração é a de `07-api.md`. Rotas com sufixo (ex.: `10a`) entraram na rev
 | 17 | PATCH | `/api/obras/{id}/status` | Mover cartão no funil | Administrador, Engenharia | RF-04, RF-10, RF-13 |
 | 18 | GET | `/api/obras/{id}/materiais` | Listar materiais da obra | Administrador, Engenharia, Financeiro; Instalador **E** | RF-06 |
 | 19 | POST | `/api/obras/{id}/materiais` | Incluir material a partir de produto | Administrador, Engenharia | RF-06, RF-25 |
-| 20 | PATCH | `/api/materiais/{id}` | Atualizar status logístico | Administrador, Financeiro | RF-06 |
+| 20 | PATCH | `/api/materiais/{id}` | Atualizar status logístico ou quantidade | Administrador, Engenharia, Financeiro | RF-06 |
 | 20a | GET | `/api/produtos` | Listar produtos ativos | Administrador, Engenharia, Financeiro | RF-25 |
 | 20b | POST | `/api/produtos` | Cadastrar produto | Administrador, Financeiro | RF-25 |
 | 20c | PUT | `/api/produtos/{id}` | Alterar ou desativar produto | Administrador, Financeiro | RF-25 |
+| 20d | DELETE | `/api/materiais/{id}` | Excluir material antes da compra | Administrador, Engenharia | RF-06 |
 | 21 | GET | `/api/obras/{id}/historico` | Linha do tempo da obra | Administrador, Engenharia, Financeiro | RF-11 |
 | 22 | GET | `/api/obras/{id}/comentarios` | Listar comentários | Autenticado (Instalador **E**) | RF-11 |
 | 23 | POST | `/api/obras/{id}/comentarios` | Criar comentário | Administrador, Engenharia; Financeiro só `Timeline` | RF-04, RF-11 |
@@ -497,14 +499,24 @@ Para Engenharia e Instalador, os mesmos itens **sem** `custoUnitario`.
 - **Erros:** `400 VALIDATION_ERROR` (quantidade ≤ 0), `400 PRODUTO_INATIVO`, `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 20. `PATCH /api/materiais/{id}`
-- **Descrição:** Atualiza o status logístico na ordem `EmSolicitacao → Comprado → EmTransito → Disponivel → Utilizado` e, ao usar, a quantidade utilizada (balanço do custo total). Grava `audit_log`. A Engenharia vê o status, mas não altera. (RF-06)
-- **Perfis:** `Administrador`, `Financeiro`
+- **Descrição:** Atualiza o status logístico na ordem `EmSolicitacao → Comprado → EmTransito → Disponivel → Utilizado` e, ao usar, a quantidade utilizada (balanço do custo total). Também corrige a quantidade pedida enquanto o material está em `EmSolicitacao` (antes da compra). Campos omitidos ou iguais ao valor atual não mudam nada, porque o modal do front reenvia o material inteiro; `tipo` e `custoUnitario` são ignorados (vêm do produto, Q13). O produto não pode ser trocado: exclua o material (rota 20d) e inclua de novo. Grava `audit_log`. (RF-06)
+- **Perfis:** `Administrador` (tudo), `Financeiro` (`statusLogistico` e `quantidadeUtilizada`), `Engenharia` (`quantidade`). Alterar campo fora do perfil responde `403 ACCESS_DENIED`.
 - **Entrada:**
 ```json
 { "statusLogistico": "Utilizado", "quantidadeUtilizada": 44 }
 ```
-- **Saída (200):** o material atualizado, no formato de um item da rota 18.
-- **Erros:** `400 INVALID_STATUS_LOGISTICO` (status inexistente ou fora da ordem), `400 VALIDATION_ERROR` (`quantidadeUtilizada` negativa ou maior que `quantidade`), `404 MATERIAL_NOT_FOUND`, `403 ACCESS_DENIED`.
+ou, para corrigir o pedido:
+```json
+{ "quantidade": 48 }
+```
+- **Saída (200):** o material atualizado, no formato de um item da rota 18 (sem `custoUnitario` para Engenharia).
+- **Erros:** `400 INVALID_STATUS_LOGISTICO` (status inexistente ou fora da ordem), `400 VALIDATION_ERROR` (nenhum campo, `quantidade` ≤ 0, `quantidadeUtilizada` negativa ou maior que `quantidade`, ou troca de `produtoId`), `409 MATERIAL_JA_COMPRADO` (quantidade alterada fora de `EmSolicitacao`), `404 MATERIAL_NOT_FOUND`, `403 ACCESS_DENIED`.
+
+#### 20d. `DELETE /api/materiais/{id}`
+- **Descrição:** Exclui o material da obra (exclusão física) enquanto ele está em `EmSolicitacao`. Depois da compra o material entra no custo da obra e não pode mais ser excluído. Grava `audit_log` com o produto, a quantidade e o custo. (RF-06)
+- **Perfis:** `Administrador`, `Engenharia`
+- **Saída:** `204 No Content`.
+- **Erros:** `409 MATERIAL_JA_COMPRADO` (status diferente de `EmSolicitacao`), `404 MATERIAL_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 20a. `GET /api/produtos`
 - **Descrição:** Lista os produtos ativos do catálogo. A Engenharia recebe nome, tipo e unidade, **sem** `precoUnitario`. Com `incluirInativos=true` (só Administrador e Financeiro), lista também os desativados. (RF-25, RN-07)
@@ -987,8 +999,9 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 17 | `PATCH /api/obras/{id}/status` | ✅ (`emailNotificacaoEnviado` sempre `false`: e-mail não implementado) |
 | 18 | `GET /api/obras/{id}/materiais` | ✅ (Sprint 5) por produto; `custoUnitario` só para Administrador e Financeiro |
 | 19 | `POST /api/obras/{id}/materiais` | ✅ (Sprint 5) recebe `produtoId`; preço copiado do catálogo na inclusão |
-| 20 | `PATCH /api/materiais/{id}` | ✅ (Sprint 5) só o próximo status da ordem (Q12) |
+| 20 | `PATCH /api/materiais/{id}` | ✅ (01/12/2026) só o próximo status da ordem (Q12); quantidade pela Engenharia em `EmSolicitacao` |
 | 20a–20c | Produtos | ✅ (Sprint 5) |
+| 20d | `DELETE /api/materiais/{id}` | ✅ (01/12/2026) |
 | 21 | `GET /api/obras/{id}/historico` | ✅ |
 | 22–25 | Comentários | ✅ |
 | 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ✅ (Sprint 5) |

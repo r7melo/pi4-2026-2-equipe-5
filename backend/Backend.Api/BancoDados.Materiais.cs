@@ -94,12 +94,32 @@ public sealed partial class BancoDados
     static RegraVioladaException ProdutoInativo(int produtoId) => new(400, "PRODUTO_INATIVO",
         $"Produto {produtoId} não existe ou está desativado. Escolha um produto ativo do catálogo.");
 
-    // RF-06: o status só avança para o próximo da ordem (Q12 em aberto); toda mudança grava audit_log.
-    public MaterialBanco AtualizarMaterial(int id, string? status, int? quantidadeUtilizada, int usuarioId)
+    // Rota 20 (RF-06). Status e quantidade utilizada são do Administrador e do Financeiro; a quantidade pedida é do
+    // Administrador e da Engenharia, só enquanto o material está em EmSolicitacao. Campo igual ao atual não conta
+    // como alteração, porque o modal do front reenvia o material inteiro. O status só avança para o próximo da
+    // ordem (Q12 em aberto). O produto não muda (o banco recusa a troca). Toda mudança grava audit_log.
+    public MaterialBanco AtualizarMaterial(int id, string? status, int? quantidadeUtilizada, int? quantidade,
+        int? produtoId, string perfil, int usuarioId)
     {
         using var conexao = Abrir();
         using var transacao = conexao.BeginTransaction();
         var atual = BuscarMaterial(conexao, transacao, id, bloquear: true);
+        if (status == atual.StatusLogistico) status = null;
+        if (quantidadeUtilizada == atual.QuantidadeUtilizada) quantidadeUtilizada = null;
+        if (quantidade == atual.Quantidade) quantidade = null;
+
+        if (produtoId is not null && produtoId != atual.ProdutoId)
+            throw new RegraVioladaException(400, "VALIDATION_ERROR",
+                "O produto de um material lançado não pode ser trocado. Exclua o material e inclua o produto certo.");
+        var logistica = status is not null || quantidadeUtilizada is not null;
+        if (logistica && perfil == Perfis.Engenharia)
+            throw new RegraVioladaException(403, "ACCESS_DENIED",
+                "A Engenharia não altera o status logístico nem a quantidade utilizada.");
+        if (quantidade is not null && perfil == Perfis.Financeiro)
+            throw new RegraVioladaException(403, "ACCESS_DENIED", "O Financeiro não altera a quantidade do material.");
+        if (quantidade is not null && atual.StatusLogistico != RegrasBase.StatusLogistico[0])
+            throw new RegraVioladaException(409, "MATERIAL_JA_COMPRADO",
+                $"O material está em {atual.StatusLogistico}; a quantidade só pode mudar em {RegrasBase.StatusLogistico[0]}.");
         if (status is not null)
         {
             var proximo = Array.IndexOf(RegrasBase.StatusLogistico, atual.StatusLogistico) + 1;
@@ -108,15 +128,22 @@ public sealed partial class BancoDados
                     ? $"O material está em {atual.StatusLogistico}; o próximo status permitido é {RegrasBase.StatusLogistico[proximo]}."
                     : $"O material já está em {atual.StatusLogistico}, o último status logístico.");
         }
-        if (quantidadeUtilizada > atual.Quantidade)
+        var quantidadeFinal = quantidade ?? atual.Quantidade;
+        if ((quantidadeUtilizada ?? atual.QuantidadeUtilizada) > quantidadeFinal)
             throw new RegraVioladaException(400, "VALIDATION_ERROR",
-                $"quantidadeUtilizada não pode ser maior que a quantidade do material ({atual.Quantidade}).");
+                $"quantidadeUtilizada não pode ser maior que a quantidade do material ({quantidadeFinal}).");
+        if (status is null && quantidadeUtilizada is null && quantidade is null)
+        {
+            transacao.Commit();
+            return atual;
+        }
 
         using var atualizar = Comando(conexao, transacao, """
             UPDATE material SET status_logistico = COALESCE(CAST(@status AS status_logistico_enum), status_logistico),
-                                quantidade_utilizada = COALESCE(@utilizada, quantidade_utilizada)
+                                quantidade_utilizada = COALESCE(@utilizada, quantidade_utilizada),
+                                quantidade = COALESCE(@quantidade, quantidade)
             WHERE id = @id
-            """, ("status", status), ("utilizada", quantidadeUtilizada), ("id", id));
+            """, ("status", status), ("utilizada", quantidadeUtilizada), ("quantidade", quantidade), ("id", id));
         atualizar.ExecuteNonQuery();
         Auditar(conexao, transacao, usuarioId, "AlteracaoMaterial", "material", id, new
         {
@@ -124,10 +151,30 @@ public sealed partial class BancoDados
             statusAnterior = atual.StatusLogistico, statusNovo = status ?? atual.StatusLogistico,
             quantidadeUtilizadaAnterior = atual.QuantidadeUtilizada,
             quantidadeUtilizadaNova = quantidadeUtilizada ?? atual.QuantidadeUtilizada,
+            quantidadeAnterior = atual.Quantidade, quantidadeNova = quantidadeFinal,
         });
         var material = BuscarMaterial(conexao, transacao, id);
         transacao.Commit();
         return material;
+    }
+
+    // Rota 20d (RF-06): exclusão física, só antes da compra (EmSolicitacao); depois disso o material entra no custo.
+    public void ExcluirMaterial(int id, int usuarioId)
+    {
+        using var conexao = Abrir();
+        using var transacao = conexao.BeginTransaction();
+        var atual = BuscarMaterial(conexao, transacao, id, bloquear: true);
+        if (atual.StatusLogistico != RegrasBase.StatusLogistico[0])
+            throw new RegraVioladaException(409, "MATERIAL_JA_COMPRADO",
+                $"O material está em {atual.StatusLogistico}; só material em {RegrasBase.StatusLogistico[0]} pode ser excluído.");
+        using (var excluir = Comando(conexao, transacao, "DELETE FROM material WHERE id = @id", ("id", id)))
+            excluir.ExecuteNonQuery();
+        Auditar(conexao, transacao, usuarioId, "ExclusaoMaterial", "material", id, new
+        {
+            obraId = atual.ObraId, produtoId = atual.ProdutoId, produtoNome = atual.ProdutoNome,
+            quantidade = atual.Quantidade, custoUnitario = atual.CustoUnitario,
+        });
+        transacao.Commit();
     }
 
     const string SelecionarProduto = "SELECT id, nome, tipo, unidade, preco_unitario, ativo FROM produto";
