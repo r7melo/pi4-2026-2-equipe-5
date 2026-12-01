@@ -143,7 +143,7 @@ public sealed partial class BancoDados(string connectionString)
 
     public ObraCriadaBanco CriarObra(int? clienteId, ClienteNovoBanco? clienteNovo, string? categoria,
         int quantidadePaineis, int? quantidadeInversores, string endereco, string? descricao,
-        DateOnly? inicio, DateOnly? fim, DateOnly dataConfirmacao, int prazo, int usuarioId)
+        DateOnly? inicio, DateOnly? fim, DateOnly? dataConfirmacao, int prazo, int usuarioId)
     {
         using var conexao = Abrir();
         // Cliente, obra, pagamento e histórico precisam ser persistidos como uma única operação.
@@ -185,6 +185,17 @@ public sealed partial class BancoDados(string connectionString)
             leitor.Read();
             obraId = leitor.GetInt32(0);
             status = leitor.GetString(1);
+        }
+        // Contrato: sem data, o Financeiro registra depois (rota 32). Enquanto pagamento.data_confirmacao for NOT NULL
+        // no banco, grava o dia do cadastro (fuso de Brasília); quando a coluna aceitar nulo, passa a gravar nulo sozinho.
+        if (dataConfirmacao is null)
+        {
+            using var nulavel = Comando(conexao, transacao, """
+                SELECT is_nullable = 'YES' FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'pagamento' AND column_name = 'data_confirmacao'
+                """);
+            if (nulavel.ExecuteScalar() is not true)
+                dataConfirmacao = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));
         }
         using var inserirPagamento = Comando(conexao, transacao, """
             INSERT INTO pagamento (data_confirmacao, prazo_contratual_dias, id_obra)

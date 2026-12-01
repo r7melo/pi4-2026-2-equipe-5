@@ -980,7 +980,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
 | 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
-| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, grava o dia do cadastro, porque `pagamento.data_confirmacao` é `NOT NULL` (seção 6) |
+| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, grava nulo quando `pagamento.data_confirmacao` aceitar nulo; enquanto for `NOT NULL`, grava o dia do cadastro (seção 6) |
 | 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
@@ -1030,13 +1030,13 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 
 As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
-- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 grava o dia do cadastro quando `pagamento.dataConfirmacao` não é enviada. Afeta a rota 13.
+- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 grava o dia do cadastro quando `pagamento.dataConfirmacao` não é enviada; o backend confere a coluna a cada cadastro e passa a gravar nulo sozinho assim que ela aceitar. Afeta a rota 13.
 - **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 
 ## 7. Próximos passos
 
-- Repassar à pessoa do banco as divergências da seção 6 e, quando o schema mudar, ajustar a rota 13 (sem gravar a data do cadastro) e as rotas 39 a 41 (manutenção pela equipe temporal).
+- Repassar à pessoa do banco as divergências da seção 6. O backend já se adapta à `pagamento.data_confirmacao` nula sem novo deploy.
 - Retirar `GET /api/equipes` do backend quando o front deixar de chamá-la.
 - Resolver as questões em aberto que afetam a API: Q1 (arredondamento da duração), Q2 (feriados), Q10 (propagação com equipes flexíveis), Q12 (pulo/retorno de status do material) e Q13 (custo do material).
 - Atualizar este documento sempre que um requisito ou caso de uso for adicionado ou alterado.

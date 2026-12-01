@@ -38,9 +38,8 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
         // Contrato: prazoContratualDias solto. pagamento { prazoContratualDias, dataConfirmacao } é o formato que o front usa.
         if ((e.PrazoContratualDias ?? e.Pagamento?.PrazoContratualDias) is not int prazo || prazo <= 0)
             return Validacao("prazoContratualDias é obrigatório e deve ser maior que zero.");
-        // shortcut: pagamento.data_confirmacao é NOT NULL no banco; sem a data, grava o dia do cadastro (o front já faz
-        // isso). Quando a coluna aceitar nulo, gravar nulo e deixar a data para o Financeiro (rota 32).
-        var dataConfirmacao = e.Pagamento?.DataConfirmacao ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));
+        // Sem a data, o BancoDados grava nulo (ou o dia do cadastro, enquanto a coluna for NOT NULL).
+        var dataConfirmacao = e.Pagamento?.DataConfirmacao;
         if (e.DataFimEstimada < e.DataInicioEstimada)
             return Validacao("dataFimEstimada não pode ser anterior a dataInicioEstimada.");
         if (e.Categoria is not null && !Categorias.Contains(e.Categoria))
