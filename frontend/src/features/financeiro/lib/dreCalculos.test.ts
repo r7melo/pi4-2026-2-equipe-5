@@ -99,6 +99,18 @@ describe("Cálculos de DRE e Regras Financeiras (RF-20 / RN-03)", () => {
 });
 
 describe("Unificação de apuração do DRE no painel (apuracaoDre)", () => {
+  it("Explica a espera pela conclusão sem depender de uma recusa HTTP", () => {
+    expect(bannerParcialDre(false, true, false)?.descricao).toContain(
+      "O DRE estará disponível após a conclusão da obra."
+    );
+  });
+
+  it("Preserva o motivo da API na recusa de apuração de uma obra concluída", () => {
+    const motivo = "Informe o valor da obra e os custos para concluir a precificação.";
+    expect(bannerParcialDre(true, false, true, motivo)?.descricao).toBe(motivo);
+    expect(bannerParcialDre(true, true, true, motivo)?.descricao).toBe(motivo);
+  });
+
   it("DTO #34 sem margemPercentual/obraConcluida/precificacaoCompleta assume obra concluída e calcula em cascata", () => {
     const res = apurarDrePainel(
       201,

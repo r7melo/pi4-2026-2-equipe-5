@@ -101,9 +101,9 @@ export function gerarDadosCenario(base: string): Record<string, string> {
     if (!parcial) {
       const statusLogistico = ["EmAndamento", "Concluido", "Assistencia"].includes(status) ? "Utilizado" : status === "MaterialComprado" ? (i % 3 ? "EmTransito" : "Comprado") : "Disponivel";
       const itens = [
-        { descricao: "Módulo fotovoltaico 550 W", quantidade: quantidadePaineis, unidade: "un", custoUnitario: 350 },
-        { descricao: "Inversor fotovoltaico", quantidade: 1 + i % 3, unidade: "un", custoUnitario: 1200 },
-        { descricao: "Cabo solar 6 mm", quantidade: 40 + i * 10, unidade: "m", custoUnitario: 8.5 },
+        { produtoId: 1, produtoNome: "Painel Solar Monocristalino 550W", tipo: "Módulo Fotovoltaico", quantidade: quantidadePaineis, unidade: "un", custoUnitario: 350 },
+        { produtoId: 2, produtoNome: "Inversor Trifásico 15kW 380V", tipo: "Inversor", quantidade: 1 + i % 3, unidade: "un", custoUnitario: 1200 },
+        { produtoId: 5, produtoNome: "Cabo Solar 6mm² Preto 1kV", tipo: "Cabeamento", quantidade: 40 + i * 10, unidade: "m", custoUnitario: 8.5 },
       ];
       itens.forEach(item => materiais.push({ id: 501 + materiais.length, obraId: id, ...item, statusLogistico }));
     }

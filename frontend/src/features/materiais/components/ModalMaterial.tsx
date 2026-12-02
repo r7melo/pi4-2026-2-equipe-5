@@ -9,8 +9,10 @@ import { Package, Loader2, ChevronDown } from "lucide-react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
 import { formatarMoeda } from "@/shared/lib/moeda";
+import { statusHttp } from "@/shared/lib/sessaoOperacao";
 import {
-  STATUS_LOGISTICO_OPCOES,
+  opcoesTransicaoMaterial,
+  podeAlterarQuantidadeMaterial,
   obterMetaStatusLogistico,
   podeAlterarStatusEmEdicaoCadastral,
 } from "@/shared/constants/statusLogistico";
@@ -20,6 +22,7 @@ import {
   useProdutosCatalogoAtivos,
 } from "../hooks/useMateriais";
 import { useSessaoMontadaMaterial } from "../hooks/useSessaoMontadaMaterial";
+import { AvancoMaterialInterrompido } from "../services/materiais";
 import { validarFormularioMaterial, type FalhaValidacaoMaterial } from "../lib/validacaoMaterial";
 
 interface ModalMaterialProps {
@@ -30,7 +33,7 @@ interface ModalMaterialProps {
 }
 
 interface DadosSubmitModalMaterial {
-  produtoId?: number;
+  produtoId: number;
   tipo: string;
   quantidade: number;
   quantidadeUtilizada?: number | null;
@@ -44,6 +47,7 @@ interface FormularioMaterialProps {
   erroCatalogo: boolean;
   podeVerValores: boolean;
   podeAlterarStatus: boolean;
+  podeAlterarQuantidade: boolean;
   isPending: boolean;
   onSalvar: (dados: DadosSubmitModalMaterial) => Promise<void>;
   onCancelar: () => void;
@@ -56,6 +60,7 @@ function FormularioMaterial({
   erroCatalogo,
   podeVerValores,
   podeAlterarStatus,
+  podeAlterarQuantidade,
   isPending,
   onSalvar,
   onCancelar,
@@ -66,7 +71,7 @@ function FormularioMaterial({
     materialParaEditar?.produtoId ? String(materialParaEditar.produtoId) : ""
   );
   const [tipo, setTipo] = useState(
-    materialParaEditar?.produtoNome || materialParaEditar?.tipo || materialParaEditar?.descricao || ""
+    materialParaEditar?.produtoNome ?? ""
   );
   const [quantidade, setQuantidade] = useState(String(materialParaEditar?.quantidade ?? 1));
   const [quantidadeUtilizada, setQuantidadeUtilizada] = useState(
@@ -76,7 +81,7 @@ function FormularioMaterial({
       : ""
   );
   const [statusLogistico, setStatusLogistico] = useState<StatusLogistico>(
-    materialParaEditar?.statusLogistico || "EmSolicitacao"
+    materialParaEditar ? materialParaEditar.statusLogistico : "EmSolicitacao"
   );
   const [falha, setFalha] = useState<FalhaValidacaoMaterial | null>(null);
   const produtoRef = useRef<HTMLInputElement>(null);
@@ -117,10 +122,8 @@ function FormularioMaterial({
 
     const inputQtd = quantidadeRef.current;
     const produtoIdNum = produtoIdSelecionado ? Number(produtoIdSelecionado) : null;
-    const exigirProduto = !isEditing || Boolean(materialParaEditar?.produtoId);
     const validacao = validarFormularioMaterial({
       produtoId: produtoIdNum,
-      exigirProduto,
       tipo: produtoAtivoSelecionado?.nome ?? tipo,
       quantidade,
       ...(isEditing && podeAlterarStatus ? { quantidadeUtilizada } : {}),
@@ -139,7 +142,7 @@ function FormularioMaterial({
     }
 
     await onSalvar({
-      ...(produtoIdNum ? { produtoId: produtoIdNum } : {}),
+      produtoId: validacao.produtoId,
       tipo: validacao.tipo,
       quantidade: validacao.quantidade,
       ...(validacao.quantidadeUtilizada !== undefined
@@ -161,7 +164,7 @@ function FormularioMaterial({
         <div className="flex items-center justify-between p-3 rounded-lg bg-surface-subtle border border-border-subtle text-xs">
           <div className="min-w-0">
             <p className="font-semibold text-foreground truncate">
-              {materialParaEditar.produtoNome || materialParaEditar.tipo || materialParaEditar.descricao || "Insumo"}
+              {materialParaEditar.produtoNome}
             </p>
             {materialParaEditar.unidade && (
               <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -192,8 +195,8 @@ function FormularioMaterial({
           opcoes={opcoesCatalogo}
           valorSelecionado={produtoIdSelecionado}
           textoInicial={tipo}
-          desabilitado={isPending || carregandoCatalogo}
-          permitirTextoLivre={Boolean(isEditing && !materialParaEditar?.produtoId)}
+          desabilitado={isEditing || isPending || carregandoCatalogo}
+          permitirTextoLivre={false}
           placeholder={
             carregandoCatalogo
               ? "Carregando catálogo de produtos..."
@@ -208,26 +211,14 @@ function FormularioMaterial({
             const encontrado = valor
               ? produtosCatalogo.find((p) => p.id === Number(valor))
               : undefined;
-            setTipo(
-              encontrado?.nome ??
-                (isEditing && !materialParaEditar?.produtoId
-                  ? materialParaEditar?.produtoNome ||
-                    materialParaEditar?.tipo ||
-                    materialParaEditar?.descricao ||
-                    ""
-                  : "")
-            );
+            setTipo(encontrado?.nome ?? "");
             setFalha((atual) =>
               atual?.campo === "produtoId" || atual?.campo === "tipo" ? null : atual
             );
           }}
-          onTextoChange={(texto) => {
-            if (isEditing && !materialParaEditar?.produtoId) {
-              setTipo(texto);
-              setFalha((atual) => (atual?.campo === "tipo" ? null : atual));
-            }
-          }}
+
         />
+        {isEditing && <p className="text-xs text-muted-foreground mt-1">O produto deste lançamento não pode ser trocado.</p>}
         {produtoAtivoSelecionado && (
           <p className="text-xs text-muted-foreground mt-1.5">
             Categoria: {produtoAtivoSelecionado.tipo} · Unidade: {produtoAtivoSelecionado.unidade}
@@ -251,12 +242,13 @@ function FormularioMaterial({
             id="material-quantidade"
             ref={quantidadeRef}
             aria-invalid={falha?.campo === "quantidade" || undefined}
-            aria-describedby={falha?.campo === "quantidade" ? erroId : undefined}
+            aria-describedby={falha?.campo === "quantidade" ? erroId : isEditing && !podeAlterarQuantidade ? `${erroId}-quantidade` : undefined}
             type="number"
             required
             min="1"
             step="1"
             disabled={isPending}
+            readOnly={isEditing && !podeAlterarQuantidade}
             value={quantidade}
             onChange={(e) => {
               setQuantidade(e.target.value);
@@ -265,6 +257,9 @@ function FormularioMaterial({
             placeholder="Ex: 10"
             className="w-full h-10 border border-border-strong bg-surface-subtle rounded-lg px-3.5 text-sm text-foreground font-mono text-right focus:bg-surface transition-colors disabled:opacity-60"
           />
+          {isEditing && !podeAlterarQuantidade && (
+            <p id={`${erroId}-quantidade`} className="text-xs text-muted-foreground mt-1">Quantidade bloqueada após a compra.</p>
+          )}
         </div>
 
         {isEditing && podeAlterarStatus ? (
@@ -283,7 +278,7 @@ function FormularioMaterial({
                 onChange={(e) => setStatusLogistico(e.target.value as StatusLogistico)}
                 className="w-full h-10 appearance-none border border-border-strong bg-surface-subtle rounded-lg pl-3.5 pr-8 text-sm text-foreground focus:bg-surface transition-colors cursor-pointer disabled:opacity-60"
               >
-                {STATUS_LOGISTICO_OPCOES.map((opcao) => (
+                {opcoesTransicaoMaterial(materialParaEditar?.statusLogistico).map((opcao) => (
                   <option
                     key={opcao.valor}
                     value={opcao.valor}
@@ -352,7 +347,7 @@ function FormularioMaterial({
         </Button>
         <Button
           type="submit"
-          disabled={isPending || carregandoCatalogo}
+          disabled={isPending || (!isEditing && carregandoCatalogo)}
           className="h-10 px-4 text-xs font-medium cursor-pointer flex items-center gap-1.5"
         >
           {isPending ? (
@@ -386,7 +381,7 @@ export function ModalMaterial({
     data: produtosCatalogo = [],
     isLoading: carregandoCatalogo,
     isError: erroCatalogo,
-  } = useProdutosCatalogoAtivos(isOpen);
+  } = useProdutosCatalogoAtivos(isOpen && !isEditing);
 
   const adicionarMutation = useAdicionarMaterial();
   const atualizarMutation = useAtualizarDadosMaterial();
@@ -402,28 +397,16 @@ export function ModalMaterial({
     if (sessao === undefined) return;
     try {
       if (isEditing && materialParaEditar) {
-        await atualizarMutation.mutateAsync(
-          {
-            id: materialParaEditar.id,
-            obraId,
-            payload: {
-              ...(dados.produtoId
-                ? { produtoId: dados.produtoId, tipo: dados.tipo }
-                : { tipo: dados.tipo }),
-              quantidade: dados.quantidade,
-              ...(podeAlterarStatus
-                ? {
-                    statusLogistico: dados.statusLogistico,
-                    ...(dados.quantidadeUtilizada !== undefined
-                      ? { quantidadeUtilizada: dados.quantidadeUtilizada }
-                      : {}),
-                  }
-                : {}),
-            },
-          },
-          undefined,
-          sessao
-        );
+        const payload = {
+          ...(podeAlterarQuantidadeMaterial(perfil, materialParaEditar) && dados.quantidade !== materialParaEditar.quantidade
+            ? { quantidade: dados.quantidade } : {}),
+          ...(podeAlterarStatus && dados.statusLogistico !== materialParaEditar.statusLogistico
+            ? { statusLogistico: dados.statusLogistico } : {}),
+          ...(podeAlterarStatus && dados.quantidadeUtilizada != null && dados.quantidadeUtilizada !== materialParaEditar.quantidadeUtilizada
+            ? { quantidadeUtilizada: dados.quantidadeUtilizada } : {}),
+        };
+        if (!Object.keys(payload).length) { onClose(); return; }
+        await atualizarMutation.mutateAsync({ id: materialParaEditar.id, obraId, payload }, undefined, sessao);
         if (vigente(sessao)) {
           toast.success("Insumo atualizado com sucesso");
           onClose();
@@ -434,7 +417,6 @@ export function ModalMaterial({
             obraId,
             payload: {
               produtoId: dados.produtoId,
-              tipo: dados.tipo,
               quantidade: dados.quantidade,
             },
           },
@@ -448,6 +430,7 @@ export function ModalMaterial({
       }
     } catch (erro) {
       informarErro(erro, sessao, isEditing ? "Erro ao atualizar insumo" : "Erro ao registrar material");
+      if ((statusHttp(erro) === 409 || erro instanceof AvancoMaterialInterrompido) && vigente(sessao)) onClose();
     } finally {
       liberarOperacao();
     }
@@ -480,6 +463,7 @@ export function ModalMaterial({
           erroCatalogo={erroCatalogo}
           podeVerValores={podeVerValores}
           podeAlterarStatus={podeAlterarStatus}
+          podeAlterarQuantidade={!materialParaEditar || podeAlterarQuantidadeMaterial(perfil, materialParaEditar)}
           isPending={isPending}
           onSalvar={handleSalvar}
           onCancelar={fecharModal}

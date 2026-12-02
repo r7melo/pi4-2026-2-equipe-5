@@ -183,7 +183,7 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
     await expect(iniciarCenario()).rejects.toThrow(/incompatíveis/);
     expect(lerBaseCenario()).toBe(antigo);
     await restaurarCenario(antigo);
-    expect(JSON.parse(lerBaseCenario()!).massa).toBe(2);
+    expect(JSON.parse(lerBaseCenario()!).massa).toBe(3);
     const publicas = consultarLinkCronograma({ dataInicio: "2000-01-01", dataFim: "2099-12-31" }, {});
     expect(publicas.length).toBeGreaterThan(0);
     expect(programacoesPublicasValidas(publicas)).toBe(true);

@@ -156,27 +156,28 @@ export function apurarDrePainel(
 export function bannerParcialDre(
   obraConcluida: boolean,
   precificacaoCompleta: boolean,
-  erroDre400: boolean
+  erroDre400: boolean,
+  motivoRecusa?: string
 ): BannerParcialDre | null {
   if (!obraConcluida) {
     return {
       titulo: "Obra em Execução (Demonstrativo Parcial)",
       descricao:
-        "O Demonstrativo de Resultado do Exercício consolidado oficial é apurado após a conclusão da obra. Os valores abaixo exibem a estimativa parcial pelos custos lançados.",
+        "O DRE estará disponível após a conclusão da obra. Os valores abaixo exibem a estimativa parcial pelos custos lançados.",
     };
   }
   if (!precificacaoCompleta) {
     return {
       titulo: "Precificação Incompleta (Demonstrativo Parcial)",
       descricao:
-        "A obra está concluída, porém faltam o valor contratual ou os custos completos para apuração oficial. Os valores abaixo refletem os lançamentos disponíveis.",
+        motivoRecusa ?? "A obra está concluída, porém faltam o valor contratual ou os custos completos para apuração oficial. Os valores abaixo refletem os lançamentos disponíveis.",
     };
   }
   if (erroDre400) {
     return {
       titulo: "Apuração Oficial Pendente (Demonstrativo Parcial)",
       descricao:
-        "O servidor ainda não consolidou o demonstrativo oficial desta obra. Os valores abaixo exibem a estimativa baseada nos custos registrados.",
+        motivoRecusa ?? "O servidor ainda não consolidou o demonstrativo oficial desta obra. Os valores abaixo exibem a estimativa baseada nos custos registrados.",
     };
   }
   return null;

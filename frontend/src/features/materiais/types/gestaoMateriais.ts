@@ -8,12 +8,12 @@ declare module "react" {
 }
 
 export type AtualizarMaterialPayload = Partial<
-  Pick<Material, "tipo" | "quantidade" | "quantidadeUtilizada" | "statusLogistico">
+  Pick<Material, "quantidade" | "quantidadeUtilizada" | "statusLogistico">
 >;
 
 export type AlterarMaterial = {
   id: number;
-  obraId?: number;
+  obraId: number;
   payload: AtualizarMaterialPayload;
 };
 

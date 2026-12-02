@@ -1,6 +1,7 @@
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "../types/kanban";
+import { STATUS_LOGISTICO_OPCOES, statusLogisticoValido } from "@/shared/constants/statusLogistico";
 
 export function agruparObrasPorStatus(
   obras: ObraKanbanCard[]
@@ -85,7 +86,7 @@ export function filtrarOrdenarObrasKanban(
     if (filtros.materialFiltro && filtros.materialFiltro !== "Todos") {
       const mats = filtros.mapaMateriais.get(Number(obra.id));
       if (!mats) return false;
-      const statusGargalo = calcularStatusGargalo(mats, obra.status);
+      const statusGargalo = calcularStatusGargalo(mats);
       if (!correspondeFiltroMaterial(filtros.materialFiltro, statusGargalo)) return false;
     }
 
@@ -167,26 +168,8 @@ export function isObraConcluidaArquivada(dataFimISO?: string): boolean {
   return Math.floor(diffMs / (1000 * 60 * 60 * 24)) > 30;
 }
 
-export function calcularStatusGargalo(
-  materiaisObra?: Material[],
-  statusObra?: StatusObra
-): StatusLogistico | undefined {
-  if (!materiaisObra || materiaisObra.length === 0) {
-    if (statusObra === "MaterialComprado") return "Comprado";
-    if (statusObra === "NoDeposito") return "Disponivel";
-    return undefined;
-  }
-
-  // Precedência de gargalo estrito:
-  // 1. Qualquer insumo "EmSolicitacao" indica solicitação pendente de compra
-  if (materiaisObra.some((m) => m.statusLogistico === "EmSolicitacao")) return "EmSolicitacao";
-  // 2. Qualquer insumo não definido ou "Comprado" indica compra pendente
-  if (materiaisObra.some((m) => !m.statusLogistico || m.statusLogistico === "Comprado"))
-    return "Comprado";
-  // 3. Qualquer insumo em transporte indica deslocamento logístico
-  if (materiaisObra.some((m) => m.statusLogistico === "EmTransito")) return "EmTransito";
-  // 4. Se todos os insumos forem consumidos na obra
-  if (materiaisObra.every((m) => m.statusLogistico === "Utilizado")) return "Utilizado";
-  // 5. Se todos os materiais estão no depósito (ou mesclados com utilizados)
-  return "Disponivel";
+export function calcularStatusGargalo(materiaisObra?: Material[]): StatusLogistico | undefined {
+  if (!materiaisObra?.length) return undefined;
+  if (materiaisObra.some(material => !statusLogisticoValido(material.statusLogistico))) return undefined;
+  return STATUS_LOGISTICO_OPCOES.find(opcao => materiaisObra.some(material => material.statusLogistico === opcao.valor))?.valor;
 }

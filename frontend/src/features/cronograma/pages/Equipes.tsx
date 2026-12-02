@@ -190,7 +190,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
     </PageHeader>
     {!modo.ativo && temporalIncerta && <div role="alert" className="px-3 py-2 bg-warning-light text-warning text-sm">
       Uma alteração pode ter sido processada. Consulte o cronograma para liberar novas escritas.
-      <button type="button" className="min-h-12 px-3 underline" onClick={() => { const origem = sessao; void confirmarConsultaTemporal(cliente, origem).then(() => setErroRecuperacao('')).catch(f => { if (sessaoOperacionalVigente(origem)) setErroRecuperacao(mensagemEquipe(f)); }); }}>Consultar cronograma novamente</button>
+      <button type="button" className="min-h-12 px-3 underline" onClick={() => { const origem = sessao; void confirmarConsultaTemporal(cliente, origem).then(() => setErroRecuperacao('')).catch(f => { if (sessaoOperacionalVigente(origem)) setErroRecuperacao(mensagemEquipe(f, cliente)); }); }}>Consultar cronograma novamente</button>
       {erroRecuperacao && <p>{erroRecuperacao}</p>}
     </div>}
     {visao === 'gantt' && Boolean(consulta.data?.length) && (

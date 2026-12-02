@@ -37,6 +37,14 @@ const baseObras: ObraKanbanCard[] = [
 ];
 
 describe("kanbanUtils", () => {
+  it("não atribui status logístico nem corresponde ao filtro Comprado quando não há materiais", () => {
+    expect(calcularStatusGargalo([])).toBeUndefined();
+    expect(calcularStatusGargalo()).toBeUndefined();
+    expect(filtrarOrdenarObrasKanban(baseObras, {
+      busca: "", categoriaFiltro: "", materialFiltro: "Comprado",
+      mapaMateriais: new Map([[10, []]]), exibirArquivadas: false, somenteLeitura: false,
+    })).toEqual([]);
+  });
   it("agrupa obras por status respeitando todas as colunas", () => {
     const mapa = agruparObrasPorStatus(baseObras);
     expect(mapa.MaterialComprado.map((o) => o.id)).toEqual([10]);
@@ -47,8 +55,8 @@ describe("kanbanUtils", () => {
 
   it("filtra e ordena obras por busca, categoria, material e oculta concluídas >30d quando não buscadas", () => {
     const mats = new Map<number, Material[]>([
-      [10, [{ id: 1, obraId: 10, tipo: "Inversor", quantidade: 1, statusLogistico: "EmTransito" }]],
-      [11, [{ id: 2, obraId: 11, tipo: "Painel", quantidade: 12, statusLogistico: "Disponivel" }]],
+      [10, [{ id: 1, obraId: 10, produtoId: 1, produtoNome: "Inversor", tipo: "Inversor", quantidade: 1, statusLogistico: "EmTransito" }]],
+      [11, [{ id: 2, obraId: 11, produtoId: 1, produtoNome: "Painel", tipo: "Painel", quantidade: 12, statusLogistico: "Disponivel" }]],
     ]);
 
     const visiveisPadrao = filtrarOrdenarObrasKanban(baseObras, {
@@ -72,28 +80,36 @@ describe("kanbanUtils", () => {
     expect(apenasTransito.map((o) => o.id)).toEqual([10]);
   });
 
+  it("não presume gargalo quando algum material tem status inválido", () => {
+    for (const status of [undefined, null, "", "EtapaAntiga"]) {
+      const material: Material = { id: 1, produtoId: 1, produtoNome: "Painel", quantidade: 1, statusLogistico: "Comprado" };
+      Reflect.set(material, "statusLogistico", status);
+      expect(calcularStatusGargalo([material])).toBeUndefined();
+    }
+  });
+
   it("aplica visão integral ordenada em modo somente leitura e calcula gargalo corretamente", () => {
     expect(selecionarVisaoIntegral(baseObras).map((o) => o.id)).toEqual([11, 10]);
     expect(
       calcularStatusGargalo([
-        { id: 1, obraId: 1, tipo: "A", quantidade: 1, statusLogistico: "Disponivel" },
-        { id: 2, obraId: 1, tipo: "B", quantidade: 1, statusLogistico: "EmTransito" },
+        { id: 1, obraId: 1, produtoId: 1, produtoNome: "A", tipo: "A", quantidade: 1, statusLogistico: "Disponivel" },
+        { id: 2, obraId: 1, produtoId: 1, produtoNome: "B", tipo: "B", quantidade: 1, statusLogistico: "EmTransito" },
       ])
     ).toBe("EmTransito");
     expect(
       calcularStatusGargalo([
-        { id: 3, obraId: 1, tipo: "C", quantidade: 1, statusLogistico: "EmSolicitacao" },
+        { id: 3, obraId: 1, produtoId: 1, produtoNome: "C", tipo: "C", quantidade: 1, statusLogistico: "EmSolicitacao" },
       ])
     ).toBe("EmSolicitacao");
     expect(
       calcularStatusGargalo([
-        { id: 4, obraId: 1, tipo: "D", quantidade: 1, statusLogistico: "Comprado" },
-        { id: 5, obraId: 1, tipo: "E", quantidade: 1, statusLogistico: "EmSolicitacao" },
+        { id: 4, obraId: 1, produtoId: 1, produtoNome: "D", tipo: "D", quantidade: 1, statusLogistico: "Comprado" },
+        { id: 5, obraId: 1, produtoId: 1, produtoNome: "E", tipo: "E", quantidade: 1, statusLogistico: "EmSolicitacao" },
       ])
     ).toBe("EmSolicitacao");
     expect(
       calcularStatusGargalo([
-        { id: 6, obraId: 1, tipo: "F", quantidade: 1, statusLogistico: "Comprado" },
+        { id: 6, obraId: 1, produtoId: 1, produtoNome: "F", tipo: "F", quantidade: 1, statusLogistico: "Comprado" },
       ])
     ).toBe("Comprado");
   });

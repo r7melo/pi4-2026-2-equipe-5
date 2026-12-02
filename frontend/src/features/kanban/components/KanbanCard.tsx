@@ -77,8 +77,8 @@ export default memo(function KanbanCard({
   };
 
   const statusMaterial = useMemo(() => {
-    return materiaisObra ? calcularStatusGargalo(materiaisObra, card.status) : undefined;
-  }, [materiaisObra, card.status]);
+    return calcularStatusGargalo(materiaisObra);
+  }, [materiaisObra]);
 
   const proximosStatusValidos = useMemo(() => {
     return TRANSICOES_VALIDAS[card.status] || [];

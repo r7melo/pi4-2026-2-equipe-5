@@ -3,13 +3,21 @@ import { gerarDadosCenario } from "./gerarCenario";
 import { cenarioSchema } from "../core/contratosCenario";
 import { validarProgramacoes } from "@/shared/lib/validarProgramacoes";
 import { programacoesPublicasValidas } from "@/features/cronograma/lib/compartilhamento";
+import { buscarProdutoPorIdMock } from "./produtos";
 
 describe("cenário sem equipes fixas", () => {
   it("gera programações válidas com participações temporais e contas sem equipe fixa", () => {
     const dados = gerarDadosCenario("2026-12-01");
-    const cenario = { versao: 1, massa: 2, geracao: crypto.randomUUID(), dataBase: "2026-12-01", revisao: 0, dados };
+    const cenario = { versao: 1, massa: 3, geracao: crypto.randomUUID(), dataBase: "2026-12-01", revisao: 0, dados };
     expect(cenarioSchema.safeParse(cenario).success).toBe(true);
     expect(cenarioSchema.safeParse({ ...cenario, massa: 1 }).success).toBe(false);
+    expect(cenarioSchema.safeParse({ ...cenario, massa: 2 }).success).toBe(false);
+    const materiais = JSON.parse(dados.mock_materiais);
+    for (const material of materiais) {
+      expect(buscarProdutoPorIdMock(material.produtoId)?.nome).toBe(material.produtoNome);
+    }
+    const semCatalogo = materiais.map(({ produtoId: _id, produtoNome: _nome, ...material }: Record<string, unknown>) => material);
+    expect(cenarioSchema.safeParse({ ...cenario, dados: { ...dados, mock_materiais: JSON.stringify(semCatalogo) } }).success).toBe(false);
     const programacoes = validarProgramacoes(JSON.parse(dados.mock_programacoes_v4));
     expect(programacoes.length).toBeGreaterThan(0);
     for (const p of programacoes) {

@@ -2,6 +2,7 @@ import axios, { type AxiosRequestConfig } from "axios";
 import { api, ApiErro } from "@/shared/api/api";
 import type { NomePerfil, Usuario } from "@/shared/types/autorizacao";
 import type { LoginResposta } from "../types/auth";
+import { NOMES_PERFIS } from "@/shared/constants/perfis";
 
 const PERFIS_PADRAO: Record<NomePerfil, { id: number; permissoes: string[] }> = {
   Administrador: { id: 1, permissoes: ["*"] },
@@ -10,14 +11,16 @@ const PERFIS_PADRAO: Record<NomePerfil, { id: number; permissoes: string[] }> = 
   InstaladorCampo: { id: 4, permissoes: ["obras:visualizar", "materiais:confirmar"] },
 };
 
-// O banco/backend chamam o perfil de "EngenhariaObras"; a interface usa "Engenharia".
-function normalizarPerfil(perfil: string): NomePerfil {
-  return (perfil === "EngenhariaObras" ? "Engenharia" : perfil) as NomePerfil;
+function validarPerfil(perfil: unknown): NomePerfil {
+  if (!NOMES_PERFIS.some(nome => nome === perfil)) {
+    throw new ApiErro(502, "PERFIL_INVALIDO", "O servidor retornou um perfil de acesso inválido.");
+  }
+  return perfil as NomePerfil;
 }
 
 export function mapearRespostaParaUsuario(dados: LoginResposta["usuario"]): Usuario {
-  const nomePerfil = normalizarPerfil(dados.perfil);
-  const configPerfil = PERFIS_PADRAO[nomePerfil] || { id: 1, permissoes: [] };
+  const nomePerfil = validarPerfil(dados.perfil);
+  const configPerfil = PERFIS_PADRAO[nomePerfil];
 
   return {
     id: dados.id,
@@ -61,7 +64,8 @@ export async function fazerLogin(email: string, senha: string): Promise<LoginRes
 export async function buscarUsuarioLogado(config?: AxiosRequestConfig): Promise<Usuario | null> {
   const { data } = await api.get<Usuario | null>("/auth/me", config);
   if (data === null) return null;
-  return { ...data, perfil: { ...data.perfil, nomePerfil: normalizarPerfil(data.perfil.nomePerfil) } };
+  validarPerfil(data.perfil.nomePerfil);
+  return data;
 }
 
 export async function fazerLogout(): Promise<void> {

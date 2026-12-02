@@ -17,12 +17,12 @@ import {
 
 
 /** Hook de consulta do DRE da Obra — Rota #34 */
-export function useDreObra(obraId: number | null, statusObra?: string) {
+export function useDreObra(obraId: number | null, statusObra: string) {
   return useQuery({
-    queryKey: statusObra ? ["dre", obraId, statusObra] : ["dre", obraId],
+    queryKey: ["dre", obraId, statusObra],
     queryFn: () => (obraId ? buscarDreObra(obraId) : Promise.reject(new Error("ID de obra inválido"))),
     staleTime: 1000 * 15, // 15 segundos
-    enabled: !!obraId,
+    enabled: !!obraId && statusObra === "Concluido",
     retry: false,
   });
 }
@@ -38,13 +38,13 @@ export function useCustosObra(obraId: number | null) {
 }
 
 /** Hook de consulta do Relatório de Custo e Balanço de Materiais — Rota #33 */
-export function useRelatorioCustoObra(obraId: number | null) {
+export function useRelatorioCustoObra(obraId: number | null, statusObra: string) {
   return useQuery({
-    queryKey: ["relatorio-custo", obraId],
+    queryKey: ["relatorio-custo", obraId, statusObra],
     queryFn: () =>
       obraId ? buscarRelatorioCustoObra(obraId) : Promise.reject(new Error("ID de obra inválido")),
     staleTime: 1000 * 15,
-    enabled: !!obraId,
+    enabled: !!obraId && statusObra === "Concluido",
     retry: false,
   });
 }

@@ -18,7 +18,9 @@ import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import {
-  STATUS_LOGISTICO_OPCOES,
+  opcoesTransicaoMaterial,
+  podeAlterarQuantidadeMaterial,
+  podeExcluirMaterial,
   obterMetaStatusLogistico,
   podeAlterarStatusMaterialObra,
   podeGerenciarCadastroMaterial,
@@ -37,6 +39,7 @@ import {
 import type { StatusLogistico, Material } from "@/shared/types/materiais";
 import { formatarMoeda } from "@/shared/lib/moeda";
 import { cn } from "@/shared/lib/utils";
+import { statusHttp } from "@/shared/lib/sessaoOperacao";
 
 const ICONE_TABELA_POR_STATUS: Record<StatusLogistico, typeof Clock> = {
   EmSolicitacao: Clock,
@@ -121,7 +124,7 @@ export default function MateriaisObra() {
   const possuiCustos = (materiais ?? []).some((m) => typeof m.custoUnitario === "number");
 
   const handleConfirmarExclusao = async () => {
-    if (!materialParaExcluir || !podeAdicionar) return;
+    if (!materialParaExcluir || !podeExcluirMaterial(perfil, materialParaExcluir)) return;
     const sessao = iniciarOperacao(true);
     if (sessao === undefined) return;
     try {
@@ -139,6 +142,7 @@ export default function MateriaisObra() {
       }
     } catch (erro) {
       informarErro(erro, sessao, "Erro ao remover material");
+      if (statusHttp(erro) === 409 && vigente(sessao)) setMaterialParaExcluir(null);
     } finally {
       liberarOperacao();
     }
@@ -229,7 +233,7 @@ export default function MateriaisObra() {
             )}
             title="Alterar status logístico"
           >
-            {STATUS_LOGISTICO_OPCOES.map((opcao) => (
+            {opcoesTransicaoMaterial(mat.statusLogistico).map((opcao) => (
               <option
                 key={opcao.valor}
                 value={opcao.valor}
@@ -260,7 +264,7 @@ export default function MateriaisObra() {
   };
 
   const renderAcoesLinha = (mat: Material) => {
-    if (!podeAdicionar) return null;
+    if (!podeAdicionar || (perfil !== "Administrador" && !podeAlterarQuantidadeMaterial(perfil, mat))) return null;
     return (
       <div className="flex items-center justify-end gap-1">
         <IconActionButton
@@ -270,19 +274,20 @@ export default function MateriaisObra() {
             setIsModalOpen(true);
           }}
           title="Editar este insumo"
-          label={`Editar ${mat.produtoNome || mat.tipo || mat.descricao || "insumo"}`}
+          label={`Editar ${mat.produtoNome}`}
         >
           <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
         </IconActionButton>
         <IconActionButton
           size="sm"
           tone="destructive"
+          disabled={!podeExcluirMaterial(perfil, mat)}
           onClick={(e) => {
             origemExclusaoRef.current = e.currentTarget;
             setMaterialParaExcluir(mat);
           }}
           title="Remover este insumo"
-          label={`Remover ${mat.produtoNome || mat.tipo || mat.descricao || "insumo"}`}
+          label={`Remover ${mat.produtoNome}`}
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
         </IconActionButton>
@@ -378,7 +383,7 @@ export default function MateriaisObra() {
                     </thead>
                     <tbody className="divide-y divide-border-subtle">
                       {materiais.map((mat) => {
-                        const nomeExibicao = mat.produtoNome || mat.tipo || mat.descricao || "Item sem descrição";
+                        const nomeExibicao = mat.produtoNome;
                         return (
                           <tr
                             key={mat.id}
@@ -449,7 +454,7 @@ export default function MateriaisObra() {
                 <>
                   <ul className="divide-y divide-border-subtle text-xs">
                     {materiais.map((mat) => {
-                      const nomeExibicao = mat.produtoNome || mat.tipo || mat.descricao || "Item sem descrição";
+                      const nomeExibicao = mat.produtoNome;
                       return (
                         <li key={mat.id} className="p-3.5 space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
@@ -542,9 +547,10 @@ export default function MateriaisObra() {
         }}
         onConfirm={() => void handleConfirmarExclusao()}
         titulo="Excluir insumo?"
+        confirmarBloqueado={!materialParaExcluir || !podeExcluirMaterial(perfil, materialParaExcluir)}
         descricao={
           materialParaExcluir
-            ? `Tem certeza que deseja remover o item "${materialParaExcluir.tipo || materialParaExcluir.descricao || "Insumo"}" desta obra? Esta ação não pode ser desfeita.`
+            ? `Tem certeza que deseja remover o item "${materialParaExcluir.produtoNome}" desta obra? Esta ação não pode ser desfeita.`
             : undefined
         }
         labelConfirmar="Excluir"

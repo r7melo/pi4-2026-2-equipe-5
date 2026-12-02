@@ -371,7 +371,7 @@ function PainelDRE({ obraId, clienteNome, categoria, cidade, statusObra }: Paine
     error: falhaCustos,
     refetch: refetchCustos,
   } = useCustosObra(obraId);
-  const { data: relatorioCusto } = useRelatorioCustoObra(obraId);
+  const { data: relatorioCusto } = useRelatorioCustoObra(obraId, statusObra);
 
   const statusErroDre = erroDre ? statusHttpErro(falhaDre) : undefined;
   const erroDreNao400 = erroDre && statusErroDre !== 400;
@@ -389,7 +389,7 @@ function PainelDRE({ obraId, clienteNome, categoria, cidade, statusObra }: Paine
         mensagem={extrairMensagemErroApi(falhaPrincipal, MENSAGEM_ERRO_CONSULTA_DRE)}
         onTentarNovamente={() => {
           void refetchCustos();
-          void refetchDre();
+          if (statusObra === "Concluido") void refetchDre();
         }}
       />
     );
@@ -400,7 +400,10 @@ function PainelDRE({ obraId, clienteNome, categoria, cidade, statusObra }: Paine
   const bannerParcial = bannerParcialDre(
     apuracao.obraConcluida,
     apuracao.precificacaoCompleta,
-    erroDre
+    erroDre,
+    statusErroDre === 400
+      ? extrairMensagemErroApi(falhaDre, "Não foi possível apurar o DRE desta obra.")
+      : undefined
   );
 
   return (

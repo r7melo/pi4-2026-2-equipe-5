@@ -1,10 +1,12 @@
 import { useState, type KeyboardEvent, type FocusEvent } from "react";
 import { Clock, ShoppingCart, Truck, CheckCircle, Wrench, Trash2, X } from "lucide-react";
 import type { StatusLogistico } from "@/shared/types/materiais";
-import { STATUS_LOGISTICO_OPCOES } from "@/shared/constants/statusLogistico";
+import type { MetaStatusLogistico } from "@/shared/constants/statusLogistico";
 
 interface BarraLoteMateriaisProps {
   podeAlterarStatus: boolean;
+  etapasPermitidas: ReadonlyArray<MetaStatusLogistico>;
+  podeExcluir: boolean;
   onAplicarStatus: (status: StatusLogistico) => void;
   onSolicitarExclusao: () => void;
   onLimparSelecao: () => void;
@@ -20,6 +22,8 @@ const ICONE_POR_STATUS: Partial<Record<StatusLogistico, typeof ShoppingCart>> = 
 
 export function BarraLoteMateriais({
   podeAlterarStatus,
+  etapasPermitidas,
+  podeExcluir,
   onAplicarStatus,
   onSolicitarExclusao,
   onLimparSelecao,
@@ -27,8 +31,8 @@ export function BarraLoteMateriais({
   const [indiceFoco, setIndiceFoco] = useState(0);
   const suportaFocusgroupNativo =
     typeof HTMLElement !== "undefined" && "focusGroup" in HTMLElement.prototype;
-  const etapasLote = podeAlterarStatus ? STATUS_LOGISTICO_OPCOES : [];
-  const totalBotoes = etapasLote.length + 2;
+  const etapasLote = podeAlterarStatus ? etapasPermitidas : [];
+  const totalBotoes = etapasLote.length + (podeExcluir ? 1 : 0) + 1;
   const indiceAtivo = indiceFoco < totalBotoes ? indiceFoco : 0;
 
   const tabIndexFallback = (idx: number) =>
@@ -70,7 +74,7 @@ export function BarraLoteMateriais({
   };
 
   const indiceExcluir = etapasLote.length;
-  const indiceLimpar = etapasLote.length + 1;
+  const indiceLimpar = etapasLote.length + (podeExcluir ? 1 : 0);
 
   return (
     <div
@@ -81,7 +85,7 @@ export function BarraLoteMateriais({
       onFocusCapture={suportaFocusgroupNativo ? undefined : handleFocusCapture}
       onKeyDown={suportaFocusgroupNativo ? undefined : handleKeyDown}
     >
-      {podeAlterarStatus && (
+      {etapasLote.length > 0 && (
         <>
           <div
             role="group"
@@ -121,7 +125,7 @@ export function BarraLoteMateriais({
         aria-label="Exclusão e limpeza da seleção"
         className="flex items-center gap-1"
       >
-        <button
+        {podeExcluir && <button
           type="button"
           data-toolbar-index={indiceExcluir}
           tabIndex={tabIndexFallback(indiceExcluir)}
@@ -131,7 +135,7 @@ export function BarraLoteMateriais({
           aria-label="Excluir insumos selecionados"
         >
           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        </button>}
 
         <button
           type="button"
