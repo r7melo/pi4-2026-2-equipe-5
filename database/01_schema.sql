@@ -88,13 +88,14 @@ CREATE TABLE obra (
     data_inicio_real DATE,
     data_fim_real DATE,
     id_cliente INT NOT NULL REFERENCES cliente(id) ON DELETE RESTRICT,
+    CONSTRAINT ck_obra_categoria CHECK (categoria IS NULL OR categoria = 'Residencial' OR categoria = 'Comercial'),
     CONSTRAINT ck_obra_datas_estimadas CHECK (data_fim_estimada IS NULL OR data_inicio_estimada IS NULL OR data_fim_estimada >= data_inicio_estimada),
     CONSTRAINT ck_obra_datas_reais CHECK (data_fim_real IS NULL OR data_inicio_real IS NULL OR data_fim_real >= data_inicio_real)
 );
 
 CREATE TABLE pagamento (
     id SERIAL PRIMARY KEY,
-    data_confirmacao DATE NOT NULL,
+    data_confirmacao DATE,
     prazo_contratual_dias INT NOT NULL CHECK (prazo_contratual_dias > 0),
     id_obra INT NOT NULL UNIQUE REFERENCES obra(id) ON DELETE CASCADE
 );
@@ -160,7 +161,7 @@ CREATE TABLE manutencao (
     status status_manutencao_enum NOT NULL DEFAULT 'Pendente',
     data_conclusao TIMESTAMP,
     id_obra INT NOT NULL REFERENCES obra(id) ON DELETE RESTRICT,
-    id_equipe INT NOT NULL REFERENCES equipe(id) ON DELETE RESTRICT,
+    id_equipe INT REFERENCES equipe(id) ON DELETE RESTRICT,
     CONSTRAINT ck_manutencao_conclusao CHECK
         ((status = 'Pendente' AND data_conclusao IS NULL) OR (status = 'Concluida' AND data_conclusao IS NOT NULL))
 );

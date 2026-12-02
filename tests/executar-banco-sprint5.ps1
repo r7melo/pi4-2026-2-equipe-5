@@ -1,4 +1,4 @@
-# PostgreSQL isolado, sem portas e sem acesso ao Compose da equipe.
+﻿# PostgreSQL isolado, sem portas e sem acesso ao Compose da equipe.
 $ErrorActionPreference = 'Stop'
 $repoSprint5 = Split-Path -Parent $PSScriptRoot
 $sufixoSprint5 = [Guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -86,6 +86,7 @@ for base in novo atualizado; do
     migracao_s5 "$base" "$fase_corte"
     migracao_s5 "$base" 20261122_04_equipes_temporais.sql
     migracao_s5 "$base" 20261122_05_redefinicao_senha.sql
+    migracao_s5 "$base" 20261201_01_ajustes_finais_banco.sql
     pg_dump -U postgres --schema-only --no-owner --no-privileges "$base" -f "/tmp/$base.schema.sql"
     sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.schema.sql" > "/tmp/$base.schema"
     psql_s5 -d "$base" -f /source/tests/database/testes_banco_sprint5.sql
@@ -150,7 +151,9 @@ grep -qx '8' /tmp/primeiro.log
 grep -qx 'invalido' /tmp/segundo.log
 echo 'PASSOU: duas conexoes tentaram consumir o mesmo token; apenas a primeira conseguiu.'
 '@
-    Invoke-DockerSprint5 -Argumentos @('exec', $bancoSprint5, 'sh', '-ec', $comandosSprint5.Replace("`r", ''))
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $comandosSprint5.Replace("`r", '') | & docker exec -i $bancoSprint5 sh -e
+    if ($LASTEXITCODE -ne 0) { throw "Docker falhou (codigo $LASTEXITCODE)." }
 }
 finally {
     if ($criadoSprint5) {
