@@ -31,15 +31,23 @@ export type ResultadoValidacaoCliente =
   | { ok: true; dados: CriarClientePayload }
   | { ok: false; falha: FalhaValidacaoCliente };
 
+export const LIMITES_CLIENTE = {
+  nome: 200,
+  cidade: 100,
+  endereco: 255,
+  telefone: 30,
+  email: 200,
+} as const;
+
 export const MENSAGENS_VALIDACAO_CLIENTE = {
   nomeObrigatorio: "Informe o nome completo ou razão social do cliente.",
-  nomeMuitoLongo: "O nome do cliente não pode exceder 200 caracteres.",
+  nomeMuitoLongo: `O nome do cliente não pode exceder ${LIMITES_CLIENTE.nome} caracteres.`,
   cpfCnpjObrigatorio: "Informe o CPF ou CNPJ do cliente.",
   cpfCnpjInvalido: "CPF ou CNPJ inválido. Verifique os dígitos informados.",
-  cidadeMuitoLonga: "A cidade não pode exceder 100 caracteres.",
-  enderecoMuitoLongo: "O endereço não pode exceder 255 caracteres.",
-  telefoneMuitoLongo: "O telefone não pode exceder 30 caracteres.",
-  emailMuitoLongo: "O e-mail não pode exceder 200 caracteres.",
+  cidadeMuitoLonga: `A cidade não pode exceder ${LIMITES_CLIENTE.cidade} caracteres.`,
+  enderecoMuitoLongo: `O endereço não pode exceder ${LIMITES_CLIENTE.endereco} caracteres.`,
+  telefoneMuitoLongo: `O telefone não pode exceder ${LIMITES_CLIENTE.telefone} caracteres.`,
+  emailMuitoLongo: `O e-mail não pode exceder ${LIMITES_CLIENTE.email} caracteres.`,
   emailInvalido: "Informe um endereço de e-mail válido.",
 } as const;
 
@@ -55,7 +63,7 @@ export function validarFormularioCliente(
       falha: { campo: "nome", mensagem: MENSAGENS_VALIDACAO_CLIENTE.nomeObrigatorio },
     };
   }
-  if (nome.length > 200) {
+  if (nome.length > LIMITES_CLIENTE.nome) {
     return {
       ok: false,
       falha: { campo: "nome", mensagem: MENSAGENS_VALIDACAO_CLIENTE.nomeMuitoLongo },
@@ -77,7 +85,7 @@ export function validarFormularioCliente(
   }
 
   const cidade = entrada.cidade?.trim() || null;
-  if (cidade && cidade.length > 100) {
+  if (cidade && cidade.length > LIMITES_CLIENTE.cidade) {
     return {
       ok: false,
       falha: { campo: "cidade", mensagem: MENSAGENS_VALIDACAO_CLIENTE.cidadeMuitoLonga },
@@ -85,7 +93,7 @@ export function validarFormularioCliente(
   }
 
   const endereco = entrada.endereco?.trim() || null;
-  if (endereco && endereco.length > 255) {
+  if (endereco && endereco.length > LIMITES_CLIENTE.endereco) {
     return {
       ok: false,
       falha: { campo: "endereco", mensagem: MENSAGENS_VALIDACAO_CLIENTE.enderecoMuitoLongo },
@@ -93,7 +101,7 @@ export function validarFormularioCliente(
   }
 
   const telefone = entrada.telefone?.trim() || null;
-  if (telefone && telefone.length > 30) {
+  if (telefone && telefone.length > LIMITES_CLIENTE.telefone) {
     return {
       ok: false,
       falha: { campo: "telefone", mensagem: MENSAGENS_VALIDACAO_CLIENTE.telefoneMuitoLongo },
@@ -102,7 +110,7 @@ export function validarFormularioCliente(
 
   const email = entrada.email?.trim() || null;
   if (email) {
-    if (email.length > 200) {
+    if (email.length > LIMITES_CLIENTE.email) {
       return {
         ok: false,
         falha: { campo: "email", mensagem: MENSAGENS_VALIDACAO_CLIENTE.emailMuitoLongo },
