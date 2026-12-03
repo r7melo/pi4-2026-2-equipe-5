@@ -1,10 +1,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, type FormEvent } from "react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
-import { STATUS_LOGISTICO_OPCOES, obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
-import { formatarMoeda } from "@/shared/lib/moeda";
+import { opcoesTransicaoMaterial, obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
+import { opcoesCatalogoMaterial } from "../lib/editorMaterial";
+import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import type {
   CampoValidacaoMaterial,
   FalhaValidacaoMaterial,
@@ -16,13 +18,15 @@ const LISTA_PRODUTOS_VAZIA: Produto[] = [];
 interface FormularioMaterialCompactoProps {
   itemEmEdicao: Material | null;
   podeAlterarStatus: boolean;
+  podeAlterarQuantidade: boolean;
   podeVerValores?: boolean;
   produtosCatalogo?: Produto[];
   carregandoCatalogo?: boolean;
+  erroCatalogo: boolean;
+  onRecarregarCatalogo: () => void;
   formProdutoId?: number | null;
-  onFormProdutoIdChange?: (produtoId: number | null, produto?: Produto) => void;
+  onFormProdutoIdChange: (produtoId: number | null, produto?: Produto) => void;
   formTipo: string;
-  onFormTipoChange: (valor: string) => void;
   formQuantidade: string;
   onFormQuantidadeChange: (valor: string) => void;
   formStatus: StatusLogistico;
@@ -37,13 +41,15 @@ interface FormularioMaterialCompactoProps {
 export function FormularioMaterialCompacto({
   itemEmEdicao,
   podeAlterarStatus,
+  podeAlterarQuantidade,
   podeVerValores = false,
   produtosCatalogo = LISTA_PRODUTOS_VAZIA,
   carregandoCatalogo = false,
+  erroCatalogo,
+  onRecarregarCatalogo,
   formProdutoId = null,
   onFormProdutoIdChange,
   formTipo,
-  onFormTipoChange,
   formQuantidade,
   onFormQuantidadeChange,
   formStatus,
@@ -55,10 +61,8 @@ export function FormularioMaterialCompacto({
   onCancelar,
 }: FormularioMaterialCompactoProps) {
   const produtoRef = useRef<HTMLInputElement>(null);
-  const tipoRef = useRef<HTMLInputElement>(null);
   const quantidadeRef = useRef<HTMLInputElement>(null);
   const erroId = useId();
-  const usarSelecaoCatalogo = Boolean(onFormProdutoIdChange);
 
   const produtoSelecionado = useMemo(
     () => (formProdutoId ? produtosCatalogo.find((p) => p.id === formProdutoId) ?? null : null),
@@ -66,24 +70,13 @@ export function FormularioMaterialCompacto({
   );
 
   const opcoesCatalogo: OpcaoCombobox[] = useMemo(
-    () =>
-      produtosCatalogo.map((prod) => ({
-        valor: String(prod.id),
-        rotulo: prod.nome,
-        subtitulo: `${prod.tipo ? `${prod.tipo} · ` : ""}Unidade: ${prod.unidade}${
-          podeVerValores && typeof prod.precoUnitario === "number"
-            ? ` · ${formatarMoeda(prod.precoUnitario)}`
-            : ""
-        }`,
-        textoBusca: [prod.nome, prod.tipo, prod.unidade].filter(Boolean).join(" "),
-      })),
-    [podeVerValores, produtosCatalogo]
+    () => opcoesCatalogoMaterial(produtosCatalogo, podeVerValores), [produtosCatalogo, podeVerValores]
   );
 
   useLayoutEffect(() => {
     if (!falha) return;
     if (falha.campo === "produtoId") produtoRef.current?.focus();
-    else if (falha.campo === "tipo") (tipoRef.current ?? produtoRef.current)?.focus();
+    else if (falha.campo === "tipo") produtoRef.current?.focus();
     else quantidadeRef.current?.focus();
   }, [falha]);
 
@@ -120,6 +113,9 @@ export function FormularioMaterialCompacto({
         </button>
       </div>
 
+      {!itemEmEdicao && erroCatalogo && (
+        <FeedbackErro mensagem="Não foi possível carregar o catálogo de produtos." onTentarNovamente={onRecarregarCatalogo} />
+      )}
       {falha && (
         <AlertBanner
           id={erroId}
@@ -130,62 +126,33 @@ export function FormularioMaterialCompacto({
         </AlertBanner>
       )}
 
+      {itemEmEdicao && <p className="text-xs text-muted-foreground">O produto não pode ser trocado.{!podeAlterarQuantidade ? " Quantidade bloqueada após a compra." : ""}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {usarSelecaoCatalogo ? (
-          <div className="sm:col-span-2 flex flex-col gap-1">
-            <label htmlFor="formProdutoSelect" className="text-[11px] font-semibold text-muted-foreground">
-              Produto do catálogo *
-            </label>
-            <ComboboxPesquisavel
-              id="formProdutoSelect"
-              inputRef={produtoRef}
-              compacto
-              listboxAriaLabel="Produtos do catálogo"
-              ariaInvalid={falha?.campo === "produtoId" || falha?.campo === "tipo" || undefined}
-              ariaDescribedBy={falha?.campo === "produtoId" || falha?.campo === "tipo" ? erroId : undefined}
-              opcoes={opcoesCatalogo}
-              valorSelecionado={formProdutoId ? String(formProdutoId) : ""}
-              textoInicial={formTipo}
-              desabilitado={carregandoCatalogo || salvando}
-              permitirTextoLivre={Boolean(itemEmEdicao && !itemEmEdicao.produtoId)}
-              placeholder={carregandoCatalogo ? "Carregando catálogo..." : "Digite nome ou tipo (ex: inversor, cabo, 550W)..."}
-              onSelecionar={(valor) => {
-                const idNum = valor ? Number(valor) : null;
-                const prod = idNum ? produtosCatalogo.find((p) => p.id === idNum) : undefined;
-                onFormProdutoIdChange?.(idNum, prod);
-                onLimparFalhaCampo("produtoId");
-              }}
-              onTextoChange={(texto) => {
-                if (itemEmEdicao && !itemEmEdicao.produtoId) {
-                  onFormTipoChange(texto);
-                  onLimparFalhaCampo("tipo");
-                }
-              }}
-            />
-          </div>
-        ) : (
-          <div className="sm:col-span-2 flex flex-col gap-1">
-            <label htmlFor="formTipoInput" className="text-[11px] font-semibold text-muted-foreground">
-              Nome / Tipo do Insumo *
-            </label>
-            <input
-              id="formTipoInput"
-              ref={tipoRef}
-              type="text"
-              required
-              disabled={Boolean(itemEmEdicao?.produtoId)}
-              aria-invalid={falha?.campo === "tipo" || undefined}
-              aria-describedby={falha?.campo === "tipo" ? erroId : undefined}
-              value={formTipo}
-              onChange={(e) => {
-                onFormTipoChange(e.target.value);
-                onLimparFalhaCampo("tipo");
-              }}
-              placeholder="Ex: Módulos Fotovoltaicos 550W"
-              className="controle-compacto w-full h-8 text-xs px-2.5 rounded-md border border-border-strong bg-surface text-foreground disabled:opacity-60"
-            />
-          </div>
-        )}
+        <div className="sm:col-span-2 flex flex-col gap-1">
+          <label htmlFor="formProdutoSelect" className="text-[11px] font-semibold text-muted-foreground">
+            Produto do catálogo *
+          </label>
+          <ComboboxPesquisavel
+            id="formProdutoSelect"
+            inputRef={produtoRef}
+            compacto
+            listboxAriaLabel="Produtos do catálogo"
+            ariaInvalid={falha?.campo === "produtoId" || falha?.campo === "tipo" || undefined}
+            ariaDescribedBy={falha?.campo === "produtoId" || falha?.campo === "tipo" ? erroId : undefined}
+            opcoes={opcoesCatalogo}
+            valorSelecionado={formProdutoId ? String(formProdutoId) : ""}
+            textoInicial={formTipo}
+            desabilitado={Boolean(itemEmEdicao) || carregandoCatalogo || salvando}
+            permitirTextoLivre={false}
+            placeholder={carregandoCatalogo ? "Carregando catálogo..." : "Digite nome ou tipo (ex: inversor, cabo, 550W)..."}
+            onSelecionar={(valor) => {
+              const idNum = valor ? Number(valor) : null;
+              const prod = idNum ? produtosCatalogo.find((p) => p.id === idNum) : undefined;
+              onFormProdutoIdChange(idNum, prod);
+              onLimparFalhaCampo("produtoId");
+            }}
+          />
+        </div>
 
         <div className="flex flex-col gap-1">
           <label htmlFor="formQtdInput" className="text-[11px] font-semibold text-muted-foreground">
@@ -194,6 +161,7 @@ export function FormularioMaterialCompacto({
           <input
             id="formQtdInput"
             ref={quantidadeRef}
+            readOnly={Boolean(itemEmEdicao) && !podeAlterarQuantidade}
             type="number"
             min="1"
             step="1"
@@ -214,18 +182,14 @@ export function FormularioMaterialCompacto({
             <label htmlFor="formStatusSelect" className="text-[11px] font-semibold text-muted-foreground">
               Status Logístico
             </label>
-            <select
+            <SelectCampo
               id="formStatusSelect"
-              value={formStatus}
-              onChange={(e) => onFormStatusChange(e.target.value as StatusLogistico)}
-              className="controle-compacto w-full h-8 text-xs px-2 rounded-md border border-border-strong bg-surface text-foreground"
-            >
-              {STATUS_LOGISTICO_OPCOES.map((opcao) => (
-                <option key={opcao.valor} value={opcao.valor}>
-                  {opcao.rotulo}
-                </option>
-              ))}
-            </select>
+              valor={formStatus}
+              onChange={onFormStatusChange}
+              opcoes={opcoesTransicaoMaterial(itemEmEdicao.statusLogistico)}
+              tamanho="sm"
+              className="controle-compacto h-8 rounded-md border-border-strong bg-surface px-2 text-foreground"
+            />
           </div>
         )}
       </div>
@@ -236,7 +200,7 @@ export function FormularioMaterialCompacto({
         </span>
         <button
           type="submit"
-          disabled={salvando || (usarSelecaoCatalogo && carregandoCatalogo)}
+          disabled={salvando || (!itemEmEdicao && carregandoCatalogo)}
           className="controle-compacto h-8 text-xs font-semibold px-3.5 rounded-md bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50 transition-colors cursor-pointer shrink-0"
         >
           {salvando ? "Salvando..." : itemEmEdicao ? "Salvar alterações" : "Cadastrar insumo"}

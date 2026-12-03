@@ -8,6 +8,5 @@ export interface LoginResposta {
     nome: string;
     email: string;
     perfil: NomePerfil;
-    equipeId: number | null;
   };
 }

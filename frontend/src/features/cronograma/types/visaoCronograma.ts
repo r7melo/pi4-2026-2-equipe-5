@@ -1,7 +1,6 @@
 import type { SetStateAction } from "react";
 import type { GanttFiltrosAvancados, CategoriaObraGantt } from "@/features/cronograma/types/gantt";
 import type { Programacao } from "@/shared/types/programacoes";
-import type { Equipe } from "@/features/cronograma/types/equipes";
 
 export type { CategoriaObraGantt };
 
@@ -39,7 +38,6 @@ export type MapaHomologacoesGantt = Record<number, HomologacaoGanttResumo | unde
  */
 export interface TransformarTarefasGanttParams {
   programacoesVisiveis: Programacao[] | null | undefined;
-  equipes: Equipe[] | null | undefined;
   obras: ObraGanttResumo[] | null | undefined;
   homologacoesMap?: MapaHomologacoesGantt | null;
 }
@@ -50,7 +48,6 @@ export interface TransformarTarefasGanttParams {
 export interface UseGanttFiltrosParams {
   programacoes?: Programacao[];
   obras?: ObraGanttResumo[];
-  equipes?: Equipe[];
   podeUsarInterface?: () => boolean;
 }
 

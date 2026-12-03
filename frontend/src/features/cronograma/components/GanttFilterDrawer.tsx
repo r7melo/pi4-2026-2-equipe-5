@@ -6,10 +6,12 @@ import { Button } from "@/shared/components/ui/Button";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
-import type { Equipe } from "../types/equipes";
+import { SelectCampo, type OpcaoSelect } from "@/shared/components/ui/SelectCampo";
+import type { Usuario } from "@/shared/types/autorizacao";
 import type { GanttFiltrosAvancados } from "../types/gantt";
 import type { CategoriaObraGantt } from "@/features/cronograma/types/visaoCronograma";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
+import { COLUNAS_KANBAN, type StatusObra } from "@/shared/constants/kanbanStatus";
 
 interface GanttFilterDrawerProps {
   aberto: boolean;
@@ -17,8 +19,25 @@ interface GanttFilterDrawerProps {
   filtrosAtuais: GanttFiltrosAvancados;
   onAplicarFiltros: (novos: GanttFiltrosAvancados) => void;
   onSalvarVisaoFavorita?: (filtros: GanttFiltrosAvancados) => void;
-  equipesDisponiveis: Equipe[];
+  instaladoresDisponiveis: Pick<Usuario, "id" | "nome">[];
 }
+
+const OPCOES_CATEGORIA: ReadonlyArray<OpcaoSelect<"" | CategoriaObraGantt>> = [
+  { valor: "", rotulo: "Todas" },
+  ...CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat })),
+];
+
+const OPCOES_ETAPA: ReadonlyArray<OpcaoSelect<"" | StatusObra>> = [
+  { valor: "", rotulo: "Todas" },
+  ...COLUNAS_KANBAN.map((col) => ({ valor: col.id, rotulo: col.label })),
+];
+
+const OPCOES_PRIORIDADE: ReadonlyArray<OpcaoSelect> = [
+  { valor: "", rotulo: "Todas" },
+  { valor: "1", rotulo: "Alta (1)" },
+  { valor: "2", rotulo: "Média (2)" },
+  { valor: "3", rotulo: "Baixa (3)" },
+];
 
 export function GanttFilterDrawer({
   aberto,
@@ -26,7 +45,7 @@ export function GanttFilterDrawer({
   filtrosAtuais,
   onAplicarFiltros,
   onSalvarVisaoFavorita,
-  equipesDisponiveis,
+  instaladoresDisponiveis,
 }: GanttFilterDrawerProps) {
   const baseId = useId();
   const [prevAberto, setPrevAberto] = useState(aberto);
@@ -62,8 +81,10 @@ export function GanttFilterDrawer({
     onFechar();
   };
 
-  const selectClass =
-    "w-full h-8 px-2 bg-surface-subtle border border-border-subtle rounded-md focus:bg-surface text-xs text-foreground cursor-pointer";
+  const opcoesInstalador: OpcaoSelect[] = [
+    { valor: "", rotulo: "Todos" },
+    ...instaladoresDisponiveis.map((eq) => ({ valor: String(eq.id), rotulo: eq.nome })),
+  ];
 
   return (
     <Drawer
@@ -107,92 +128,48 @@ export function GanttFilterDrawer({
               <label htmlFor={`${baseId}-categoria`} className="block text-[11px] font-medium text-muted-foreground mb-1">
                 Categoria
               </label>
-              <select
+              <SelectCampo
                 id={`${baseId}-categoria`}
-                value={form.categoria || ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    categoria: (e.target.value as CategoriaObraGantt) || undefined,
-                  })
-                }
-                className={selectClass}
-              >
-                <option value="">Todas</option>
-                <option value="Residencial">Residencial</option>
-                <option value="Comercial">Comercial</option>
-              </select>
+                valor={form.categoria || ""}
+                onChange={(val) => setForm({ ...form, categoria: val || undefined })}
+                opcoes={OPCOES_CATEGORIA}
+              />
             </div>
 
             <div>
               <label htmlFor="campo-ganttfilterdrawer-2" className="block text-[11px] font-medium text-muted-foreground mb-1">
                 Etapa da obra
               </label>
-              <select
+              <SelectCampo
                 id="campo-ganttfilterdrawer-2"
-                value={form.statusObra || ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    statusObra: (e.target.value as StatusObra) || undefined,
-                  })
-                }
-                className={selectClass}
-              >
-                <option value="">Todas</option>
-                <option value="MaterialComprado">Material Comprado</option>
-                <option value="NoDeposito">No Depósito</option>
-                <option value="Separado">Separado</option>
-                <option value="EmAndamento">Em Andamento</option>
-                <option value="Concluido">Concluído</option>
-                <option value="Assistencia">Assistência</option>
-              </select>
+                valor={form.statusObra || ""}
+                onChange={(val) => setForm({ ...form, statusObra: val || undefined })}
+                opcoes={OPCOES_ETAPA}
+              />
             </div>
 
             <div>
               <label htmlFor="campo-ganttfilterdrawer-3" className="block text-[11px] font-medium text-muted-foreground mb-1">
                 Prioridade
               </label>
-              <select
+              <SelectCampo
                 id="campo-ganttfilterdrawer-3"
-                value={form.prioridade !== undefined ? form.prioridade : ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    prioridade: e.target.value !== "" ? Number(e.target.value) : undefined,
-                  })
-                }
-                className={selectClass}
-              >
-                <option value="">Todas</option>
-                <option value="1">Alta (1)</option>
-                <option value="2">Média (2)</option>
-                <option value="3">Baixa (3)</option>
-              </select>
+                valor={form.prioridade !== undefined ? String(form.prioridade) : ""}
+                onChange={(val) => setForm({ ...form, prioridade: val ? Number(val) : undefined })}
+                opcoes={OPCOES_PRIORIDADE}
+              />
             </div>
 
             <div>
               <label htmlFor="campo-ganttfilterdrawer-1" className="block text-[11px] font-medium text-muted-foreground mb-1">
                 Instalador
               </label>
-              <select
+              <SelectCampo
                 id="campo-ganttfilterdrawer-1"
-                value={form.instaladorId || ""}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    instaladorId: e.target.value ? Number(e.target.value) : undefined,
-                  })
-                }
-                className={selectClass}
-              >
-                <option value="">Todos</option>
-                {equipesDisponiveis.map((eq) => (
-                  <option key={eq.id} value={eq.id}>
-                    {eq.nome}
-                  </option>
-                ))}
-              </select>
+                valor={form.instaladorId ? String(form.instaladorId) : ""}
+                onChange={(val) => setForm({ ...form, instaladorId: val ? Number(val) : undefined })}
+                opcoes={opcoesInstalador}
+              />
             </div>
 
             <div className="col-span-2">

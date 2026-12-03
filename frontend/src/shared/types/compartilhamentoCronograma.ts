@@ -26,9 +26,7 @@ export interface EquipeCompartilhada {
 export interface ProgramacaoCompartilhada extends PeriodoCompartilhado {
   id: number;
   obraId: number;
-  /** Formato anterior (equipe fixa), ainda usado pelo mock. */
-  equipeId?: number;
-  equipe?: EquipeCompartilhada;
+  equipe: EquipeCompartilhada;
   prioridade: number;
   duracaoEstimadaDias?: number;
 }

@@ -59,32 +59,16 @@ describe("Validação e Criação de Obras (Frente Obras - 02 Railton)", () => {
   });
 });
 
-describe("novaObraSchema e validação padronizada de e-mail", () => {
+describe("novaObraSchema com cliente existente e contrato atual", () => {
   const baseExistente = {
-    tipoCliente: "existente" as const,
     clienteId: "1",
     quantidadePaineis: "16",
     quantidadeInversores: "2",
     dataInicioEstimada: "2026-11-10",
     dataFimEstimada: "2026-11-25",
     categoria: "Residencial" as const,
-    pagamento: { prazoContratualDias: "30" },
-  };
-
-  const baseNovo = {
-    tipoCliente: "novo" as const,
-    clienteNome: "Solar Norte Ltda",
-    cpfCnpj: "52998224725",
-    cidade: "Campinas",
-    endereco: "Av. Brasil, 1000",
-    telefone: "(19) 99999-8888",
-    email: "contato@solarnorte.com.br",
-    categoria: "Comercial" as const,
-    quantidadePaineis: 24,
-    quantidadeInversores: 1,
-    dataInicioEstimada: "2026-11-10",
-    dataFimEstimada: "2026-11-25",
-    pagamento: { prazoContratualDias: 45 },
+    prazoContratualDias: "30",
+    endereco: "Rua 1, 100",
   };
 
   it("mantém referência única com a feature e valida cliente existente com coerção numérica", () => {
@@ -94,31 +78,18 @@ describe("novaObraSchema e validação padronizada de e-mail", () => {
     expect(valido.clienteId).toBe(1);
     expect(valido.quantidadePaineis).toBe(16);
     expect(valido.quantidadeInversores).toBe(2);
-    expect(valido.pagamento.prazoContratualDias).toBe(30);
+    expect(valido.prazoContratualDias).toBe(30);
 
     const semCliente = novaObraSchema.safeParse({ ...baseExistente, clienteId: undefined });
     expect(semCliente.success).toBe(false);
+    expect(novaObraSchema.safeParse({ ...baseExistente, prazoContratualDias: 1.5 }).success).toBe(false);
+    expect(novaObraSchema.parse({ ...baseExistente, descricao: "  Acesso pelo portão  " }).descricao).toBe("Acesso pelo portão");
   });
 
-  it("valida CPF/CNPJ e aplica EMAIL_USUARIO rejeitando sintaxes inválidas e aceitando válido ou vazio", () => {
-    expect(novaObraSchema.safeParse(baseNovo).success).toBe(true);
-    expect(novaObraSchema.safeParse({ ...baseNovo, cpfCnpj: "11222333000181" }).success).toBe(true);
-    expect(novaObraSchema.safeParse({ ...baseNovo, cpfCnpj: "11111111111" }).success).toBe(false);
-    expect(novaObraSchema.safeParse({ ...baseNovo, cpfCnpj: "52998224720" }).success).toBe(false);
-
-    for (const emailValido of ["contato@cliente.com.br", "user+tag@sub.dominio.com", "", "   ", undefined]) {
-      expect(novaObraSchema.safeParse({ ...baseNovo, email: emailValido }).success, String(emailValido)).toBe(true);
-    }
-
-    for (const emailInvalido of ["a@b..c", "contato@-dominio.com", "sem-tld@localhost", "usuario@dominio..com.br"]) {
-      const resultado = novaObraSchema.safeParse({ ...baseNovo, email: emailInvalido });
-      expect(resultado.success, emailInvalido).toBe(false);
-      if (!resultado.success) {
-        expect(resultado.error.issues.some((i) => i.path.includes("email") && i.message === "E-mail com formato inválido")).toBe(true);
-      }
-    }
-
-    const datasInvertidas = novaObraSchema.safeParse({ ...baseNovo, dataFimEstimada: "2026-11-01" });
+  it("rejeita cliente novo e prazo aninhado, e mantém validação de datas", () => {
+    expect(novaObraSchema.safeParse({ ...baseExistente, clienteId: undefined, cliente: { nome: "Novo cliente" } }).success).toBe(false);
+    expect(novaObraSchema.safeParse({ ...baseExistente, prazoContratualDias: undefined, pagamento: { prazoContratualDias: 30 } }).success).toBe(false);
+    const datasInvertidas = novaObraSchema.safeParse({ ...baseExistente, dataFimEstimada: "2026-11-01" });
     expect(datasInvertidas.success).toBe(false);
     if (!datasInvertidas.success) {
       expect(datasInvertidas.error.issues.some((i) => i.message === "Data Final menor que Data Inicial")).toBe(true);
@@ -232,15 +203,13 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     await expect(
       criarObra({
         clienteId: 1,
-        clienteNome: "Mercado Horizonte",
         endereco: "Rua 1, 100",
-        cidade: "Campinas",
         categoria: "Residencial",
         quantidadePaineis: 12,
         quantidadeInversores: 1,
         dataInicioEstimada: "2026-12-01",
         dataFimEstimada: "2026-12-10",
-        pagamento: { prazoContratualDias: 30 },
+        prazoContratualDias: 30,
       }),
     ).rejects.toMatchObject({ response: { status: 401 } });
   });
@@ -259,7 +228,7 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     expect(mock?.history.put).toHaveLength(0);
   });
 
-  it("cria obra com cliente existente e cliente novo em 201 repassando sessao403 e persistindo no cenário", async () => {
+  it("cria obra apenas com cliente existente em 201 repassando sessao403 e persistindo no cenário", async () => {
     autenticarSessao();
     const sessao = capturarSessaoOperacional();
 
@@ -267,15 +236,13 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
       criarObra(
         {
           clienteId: 1,
-          clienteNome: "Mercado Horizonte",
           endereco: "Rua do Cenário 1, 100",
-          cidade: "Campinas",
           categoria: "Comercial",
           quantidadePaineis: 18,
           quantidadeInversores: 2,
           dataInicioEstimada: "2026-12-01",
           dataFimEstimada: "2026-12-12",
-          pagamento: { prazoContratualDias: 30, dataConfirmacao: "2026-12-01" },
+          prazoContratualDias: 30,
         },
         sessao - 1,
       ),
@@ -284,15 +251,13 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     const criadaExistente = await criarObra(
       {
         clienteId: 1,
-        clienteNome: "Mercado Horizonte",
         endereco: "Rua do Cenário 1, 100",
-        cidade: "Campinas",
         categoria: "Comercial",
         quantidadePaineis: 18,
         quantidadeInversores: 2,
         dataInicioEstimada: "2026-12-01",
         dataFimEstimada: "2026-12-12",
-        pagamento: { prazoContratualDias: 30, dataConfirmacao: "2026-12-01" },
+        prazoContratualDias: 30,
       },
       sessao,
     );
@@ -300,9 +265,13 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     expect(criadaExistente.id).toBeGreaterThan(300);
     expect(criadaExistente.clienteId).toBe(1);
     expect(criadaExistente.status).toBe("MaterialComprado");
-    expect(criadaExistente.quantidadePaineis).toBe(18);
+    expect(detalheCenario(criadaExistente.id)?.quantidadePaineis).toBe(18);
     expect(criadaExistente.dataFimEstimada).toBe("2026-12-12");
     expect(detalheCenario(criadaExistente.id)?.quantidadeInversores).toBe(2);
+    expect(detalheCenario(criadaExistente.id)?.pagamento).not.toHaveProperty("dataConfirmacao");
+    expect(JSON.parse(mock!.history.post[0].data)).toMatchObject({ clienteId: 1, prazoContratualDias: 30 });
+    expect(JSON.parse(mock!.history.post[0].data)).not.toHaveProperty("pagamento");
+    expect(JSON.parse(mock!.history.post[0].data)).not.toHaveProperty("cliente");
     expect(mock?.history.post[0]).toMatchObject({
       url: "/obras",
       sessao403: sessao,
@@ -310,35 +279,16 @@ describe("criarObra e atualizarObra integrados ao handler real registrarObras", 
     });
 
     const totalClientesAntes = clientesCenario().length;
-    const criadaNovo = await criarObra(
-      {
-        cliente: {
-          nome: "Cliente Novo Teste",
-          cpfCnpj: "52998224725",
-          cidade: "Jundiaí",
-          endereco: "Av. Jundiaí, 500",
-          email: "novo@cliente.com.br",
-        },
-        endereco: "Av. Jundiaí, 500",
-        categoria: "Residencial",
-        quantidadePaineis: 10,
-        quantidadeInversores: 1,
-        dataInicioEstimada: "2026-12-05",
-        dataFimEstimada: "2026-12-15",
-        descricao: "  Observação inicial da obra  ",
-        pagamento: { prazoContratualDias: 25, dataConfirmacao: "2026-12-05" },
-      },
-      sessao,
-    );
-
-    expect(clientesCenario().length).toBe(totalClientesAntes + 1);
-    expect(criadaNovo.clienteNome).toBe("Cliente Novo Teste");
-    const detalheCriado = await buscarObra(criadaNovo.id);
-    const listagemCriada = await listarObras({ clienteNome: "Cliente Novo Teste" });
-    expect(detalheCriado.descricao).toBe("Observação inicial da obra");
-    expect(listagemCriada.itens.find((o) => o.id === criadaNovo.id)?.observacoes).toBe("Observação inicial da obra");
-    expect(detalheCenario(criadaNovo.id)?.cliente.nome).toBe("Cliente Novo Teste");
-    expect(detalheCenario(criadaNovo.id)?.descricao).toBe("Observação inicial da obra");
+    const totalObrasAntes = (await listarObras()).total;
+    await Promise.all([
+      { cliente: { nome: "Cliente Novo Teste", cpfCnpj: "52998224725" }, pagamento: { prazoContratualDias: 25 } },
+      { clienteId: 1, pagamento: { prazoContratualDias: 25 } },
+    ].map(async legado => {
+      await expect(api.post("/obras", { ...legado, categoria: "Residencial", quantidadePaineis: 10, quantidadeInversores: 1, endereco: "Rua A, 100", dataInicioEstimada: "2026-12-05", dataFimEstimada: "2026-12-15" })).rejects.toMatchObject({ response: { status: 400 } });
+    }));
+    expect(clientesCenario()).toHaveLength(totalClientesAntes);
+    expect((await listarObras()).total).toBe(totalObrasAntes);
+    expect((await buscarObra(criadaExistente.id)).cliente.id).toBe(1);
   });
 
   it("atualiza obra existente com PUT /obras/301 (200) e retorna 404 para obra inexistente", async () => {

@@ -43,7 +43,6 @@ export function calcularDRE(
 
   return {
     obraId,
-    receitaBruta: valorObra,
     valorObra,
     custoMateriais,
     custoMaoObra,

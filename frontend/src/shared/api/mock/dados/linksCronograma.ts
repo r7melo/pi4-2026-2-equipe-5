@@ -74,7 +74,8 @@ export function consultarLinkCronograma(registro: PeriodoCompartilhado, filtros:
     while (!diaUtilCivil(dataInicio)) dataInicio = somarDiasCivisUTC(dataInicio, 1);
     while (!diaUtilCivil(dataFim)) dataFim = somarDiasCivisUTC(dataFim, -1);
     return [{
-      id: p.id, obraId: p.obraId, equipeId: p.equipeId ?? p.id,
+      id: p.id, obraId: p.obraId,
+      equipe: { pessoasPrevistas: p.equipe.pessoasPrevistas, pessoasAlocadas: p.equipe.pessoasAlocadas, pessoasFaltantes: p.equipe.pessoasFaltantes, pessoaDia: p.equipe.pessoaDia },
       dataInicio, dataFim, prioridade: p.prioridade, duracaoEstimadaDias,
     }];
   });

@@ -12,7 +12,6 @@ export interface GanttFiltrosAvancados {
   termoBusca?: string;
   instaladorId?: number;
   categoria?: CategoriaObraGantt;
-  equipeId?: number;
   statusObra?: StatusObra;
   prioridade?: number;
   responsavel?: string;
@@ -59,7 +58,7 @@ export interface GanttTask {
   end_date: string | Date;
   dataFimInclusiva?: string;
   duration?: number;
-  equipeId?: number;
+  obraId?: number;
   nomeEquipe?: string;
   nomeCliente?: string;
   paineis?: number;

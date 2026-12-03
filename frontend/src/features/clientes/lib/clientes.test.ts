@@ -112,7 +112,6 @@ describe("API Mock de Clientes (Rotas #10, #10a, #10b e #11)", () => {
       expect(lista.status).toBe(200);
       expect(lista.data.itens.length).toBeGreaterThanOrEqual(3);
 
-      // Tentativa com CPF/CNPJ duplicado do seed (12345678000195)
       const duplicado = await cliente.post(
         "/clientes",
         { nome: "Outro Alfa", cpfCnpj: "12.345.678/0001-95" },
@@ -121,7 +120,6 @@ describe("API Mock de Clientes (Rotas #10, #10a, #10b e #11)", () => {
       expect(duplicado.status).toBe(409);
       expect(duplicado.data.error.code).toBe("CPF_CNPJ_DUPLICADO");
 
-      // Cadastro válido com novo CPF válido (39053344705)
       const criado = await cliente.post(
         "/clientes",
         {
@@ -134,7 +132,6 @@ describe("API Mock de Clientes (Rotas #10, #10a, #10b e #11)", () => {
       expect(criado.status).toBe(201);
       expect(criado.data.quantidadeObras).toBe(0);
 
-      // Edição válida
       const editado = await cliente.put(
         `/clientes/${criado.data.id}`,
         { nome: "Construtora Horizonte Solar", cidade: "Sobral" },

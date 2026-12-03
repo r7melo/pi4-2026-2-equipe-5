@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao";
 import { capturarSessaoOperacional, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
+import { statusHttp } from "@/shared/lib/sessaoOperacao";
 import {
   listarMateriais,
   listarProdutosCatalogoAtivos,
@@ -66,6 +67,7 @@ export function useAdicionarMaterial() {
       return data;
     },
     onSuccess: invalidar,
+    onError: (erro) => { if (statusHttp(erro) === 409) void invalidar(); },
   });
 }
 
@@ -75,14 +77,15 @@ export function useAtualizarStatusMaterial() {
   return useMutation({
     mutationKey: ["materiais"],
     mutationFn: async (
-      { id, statusLogistico, quantidadeUtilizada }: AlterarStatusMaterial,
+      { id, obraId, statusLogistico, quantidadeUtilizada }: AlterarStatusMaterial,
       sessao
     ) => {
-      const data = await atualizarStatusMaterial(id, statusLogistico, sessao, quantidadeUtilizada);
+      const data = await atualizarStatusMaterial(id, statusLogistico, obraId, sessao, quantidadeUtilizada);
       exigirSessaoOperacional(sessao);
       return data;
     },
     onSuccess: invalidar,
+    onError: () => { void invalidar(); },
   });
 }
 
@@ -91,12 +94,13 @@ export function useAtualizarDadosMaterial() {
 
   return useMutation({
     mutationKey: ["materiais"],
-    mutationFn: async ({ id, payload }: AlterarMaterial, sessao) => {
-      const data = await atualizarDadosMaterial(id, payload, sessao);
+    mutationFn: async ({ id, obraId, payload }: AlterarMaterial, sessao) => {
+      const data = await atualizarDadosMaterial(id, payload, obraId, sessao);
       exigirSessaoOperacional(sessao);
       return data;
     },
     onSuccess: invalidar,
+    onError: () => { void invalidar(); },
   });
 }
 
@@ -110,6 +114,7 @@ export function useExcluirMaterial() {
       exigirSessaoOperacional(sessao);
     },
     onSuccess: invalidar,
+    onError: (erro) => { if (statusHttp(erro) === 409) void invalidar(); },
   });
 }
 
@@ -123,12 +128,13 @@ export function useLoteMateriais() {
         lote.ids.map((id) =>
           lote.acao === "excluir"
             ? excluirMaterial(id, sessao)
-            : atualizarStatusMaterial(id, lote.statusLogistico, sessao)
+            : atualizarStatusMaterial(id, lote.statusLogistico, lote.obraId, sessao)
         )
       );
       exigirSessaoOperacional(sessao);
       return resultados;
     },
     onSuccess: invalidar,
+    onError: (erro) => { if (statusHttp(erro) === 409) void invalidar(); },
   });
 }

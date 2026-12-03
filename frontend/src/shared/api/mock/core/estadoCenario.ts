@@ -61,7 +61,7 @@ export function dataLocalCenario(): string {
 }
 function novoCenario(): Cenario {
   const dataBase = dataLocalCenario();
-  return { versao: 1, massa: 1, geracao: crypto.randomUUID(), dataBase, revisao: 0, dados: gerarDadosCenario(dataBase) };
+  return { versao: 1, massa: 3, geracao: crypto.randomUUID(), dataBase, revisao: 0, dados: gerarDadosCenario(dataBase) };
 }
 export async function iniciarCenario(): Promise<void> {
   await coordenar(() => {

@@ -36,7 +36,7 @@ export default function ModalConfirmarConclusao({
           titulo={<span className="text-xs">Finalização da Obra: {obra.clienteNome}</span>}
           className="rounded-xl"
         >
-          Ao confirmar a conclusão, o status será marcado como <strong>Concluído</strong> e a notificação automática de encerramento da obra será enviada por e-mail aos envolvidos.
+          Ao confirmar, a obra será marcada como <strong>Concluída</strong>. O sistema tentará notificar o cliente por e-mail, se houver um endereço cadastrado. A conclusão será mantida mesmo se o envio falhar.
         </AlertBanner>
 
         <AlertBanner

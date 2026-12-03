@@ -61,9 +61,7 @@ export default function CronogramaPublico() {
   const dadosFormatados: GanttTask[] = useMemo(() => {
     if (!programacoes || erroProg) return [];
     return programacoes.map((p) => {
-      const nomeEquipe = p.equipe
-        ? `${p.equipe.pessoasAlocadas}/${p.equipe.pessoasPrevistas} pessoas`
-        : `Equipe ${p.equipeId}`;
+      const nomeEquipe = `${p.equipe.pessoasAlocadas}/${p.equipe.pessoasPrevistas} pessoas`;
       const tituloObra = `Obra ${p.obraId}`;
       const fimNormalizado = p.dataFim;
       const duracaoCalculada = diasUteisCivis(p.dataInicio, fimNormalizado);
@@ -76,7 +74,7 @@ export default function CronogramaPublico() {
         dataFimInclusiva: fimNormalizado,
         duration: duracaoCalculada,
         // Sem equipe fixa no modelo novo: a cor da barra segue a obra.
-        equipeId: p.equipeId ?? p.obraId,
+        obraId: p.obraId,
         nomeEquipe,
         nomeCliente: tituloObra,
         duracaoDias: duracaoCalculada,

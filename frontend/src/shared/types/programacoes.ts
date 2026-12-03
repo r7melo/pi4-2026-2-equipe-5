@@ -5,9 +5,7 @@ import type { EquipeTemporal } from "./equipeTemporal";
 export interface Programacao {
   id: number;
   obraId: number;
-  /** Identificador legado interno; o contrato temporal usa equipe. */
-  equipeId?: number;
-  equipe?: EquipeTemporal;
+  equipe: EquipeTemporal;
   dataInicio: string; // ISO (yyyy-MM-dd)
   dataFim: string;    // ISO inclusiva (yyyy-MM-dd) — último dia útil trabalhado
   prioridade: number;
@@ -37,9 +35,6 @@ export interface ReordenarProgramacaoPayload {
 /** Payload para alocar equipe a uma obra — Contrato canônico Rota #29 (POST /api/programacoes) */
 export interface CriarProgramacaoPayload {
   obraId: number;
-  /** Identificador legado interno; o contrato temporal usa equipe. */
-  equipeId?: number;
-  equipe?: EquipeTemporal;
   dataInicio: string; // ISO (yyyy-MM-dd)
   pessoasPrevistas?: number;
   integrantesIds?: number[];

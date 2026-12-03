@@ -13,7 +13,7 @@ import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import KanbanBoard from "@/features/kanban/components/KanbanBoard";
-import KanbanQuickFilters from "@/features/kanban/components/KanbanQuickFilters";
+import KanbanFilterDrawer from "@/features/kanban/components/KanbanFilterDrawer";
 import { useKanbanFilterStore } from "@/features/kanban/stores/useKanbanFilterStore";
 import type { Material } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "@/features/kanban/types/kanban";
@@ -73,9 +73,20 @@ export default function Kanban({
   const setBusca = useKanbanFilterStore((s) => s.setBusca);
   const categoriaFiltro = useKanbanFilterStore((s) => s.categoriaFiltro);
   const setCategoriaFiltro = useKanbanFilterStore((s) => s.setCategoriaFiltro);
+  const statusFiltro = useKanbanFilterStore((s) => s.statusFiltro);
+  const setStatusFiltro = useKanbanFilterStore((s) => s.setStatusFiltro);
   const materialFiltro = useKanbanFilterStore((s) => s.materialFiltro);
   const setMaterialFiltro = useKanbanFilterStore((s) => s.setMaterialFiltro);
+  const alocacaoFiltro = useKanbanFilterStore((s) => s.alocacaoFiltro);
+  const setAlocacaoFiltro = useKanbanFilterStore((s) => s.setAlocacaoFiltro);
+  const apenasAtrasadas = useKanbanFilterStore((s) => s.apenasAtrasadas);
+  const setApenasAtrasadas = useKanbanFilterStore((s) => s.setApenasAtrasadas);
   const exibirArquivadas = useKanbanFilterStore((s) => s.exibirArquivadas);
+  const setExibirArquivadas = useKanbanFilterStore((s) => s.setExibirArquivadas);
+  const dataFimDe = useKanbanFilterStore((s) => s.dataFimDe);
+  const setDataFimDe = useKanbanFilterStore((s) => s.setDataFimDe);
+  const dataFimAte = useKanbanFilterStore((s) => s.dataFimAte);
+  const setDataFimAte = useKanbanFilterStore((s) => s.setDataFimAte);
   const limparFiltrosStore = useKanbanFilterStore((s) => s.limparFiltros);
 
   const buscaInputRef = useRef<HTMLInputElement>(null);
@@ -116,8 +127,17 @@ export default function Kanban({
   }, [modoAtivo]);
 
   const obras = obrasExternas || [];
-  const temFiltroAtivo = Boolean(categoriaFiltro || materialFiltro);
-  const temLimpezaDisponivel = temFiltroAtivo || Boolean(busca.trim()) || exibirArquivadas;
+  const temFiltroAtivo = Boolean(
+    categoriaFiltro ||
+      statusFiltro ||
+      materialFiltro ||
+      alocacaoFiltro !== "todas" ||
+      apenasAtrasadas ||
+      exibirArquivadas ||
+      dataFimDe ||
+      dataFimAte
+  );
+  const temLimpezaDisponivel = temFiltroAtivo || Boolean(busca.trim());
 
   const limparFiltros = () => {
     limparFiltrosStore();
@@ -215,11 +235,23 @@ export default function Kanban({
           {/* Manter o acionador montado permite restaurar o foco ao sair do modo. */}
           {podeVerModo(perfil) && elegivelParaModo && <BotaoModoDisplay compacto />}
           {!modoAtivo && isDesktop && (
-            <KanbanQuickFilters
+            <KanbanFilterDrawer
               categoriaFiltro={categoriaFiltro}
               setCategoriaFiltro={setCategoriaFiltro}
+              statusFiltro={statusFiltro}
+              setStatusFiltro={setStatusFiltro}
               materialFiltro={materialFiltro}
               setMaterialFiltro={setMaterialFiltro}
+              alocacaoFiltro={alocacaoFiltro}
+              setAlocacaoFiltro={setAlocacaoFiltro}
+              apenasAtrasadas={apenasAtrasadas}
+              setApenasAtrasadas={setApenasAtrasadas}
+              exibirArquivadas={exibirArquivadas}
+              setExibirArquivadas={setExibirArquivadas}
+              dataFimDe={dataFimDe}
+              setDataFimDe={setDataFimDe}
+              dataFimAte={dataFimAte}
+              setDataFimAte={setDataFimAte}
               onLimparFiltros={limparFiltros}
               temFiltroAtivo={temFiltroAtivo}
               temLimpezaDisponivel={temLimpezaDisponivel}
@@ -246,11 +278,23 @@ export default function Kanban({
       {!isDesktop && !modoAtivo && (
         <div className="shrink-0 border-b border-border-subtle bg-surface px-3 py-2 flex items-center gap-2">
           {renderCampoBusca(false)}
-          <KanbanQuickFilters
+          <KanbanFilterDrawer
             categoriaFiltro={categoriaFiltro}
             setCategoriaFiltro={setCategoriaFiltro}
+            statusFiltro={statusFiltro}
+            setStatusFiltro={setStatusFiltro}
             materialFiltro={materialFiltro}
             setMaterialFiltro={setMaterialFiltro}
+            alocacaoFiltro={alocacaoFiltro}
+            setAlocacaoFiltro={setAlocacaoFiltro}
+            apenasAtrasadas={apenasAtrasadas}
+            setApenasAtrasadas={setApenasAtrasadas}
+            exibirArquivadas={exibirArquivadas}
+            setExibirArquivadas={setExibirArquivadas}
+            dataFimDe={dataFimDe}
+            setDataFimDe={setDataFimDe}
+            dataFimAte={dataFimAte}
+            setDataFimAte={setDataFimAte}
             onLimparFiltros={limparFiltros}
             temFiltroAtivo={temFiltroAtivo}
             temLimpezaDisponivel={temLimpezaDisponivel}

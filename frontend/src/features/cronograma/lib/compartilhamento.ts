@@ -30,7 +30,7 @@ export function mensagemFalhaGeracao(erro: unknown): string {
   return "Não foi possível confirmar a geração. Uma nova tentativa pode criar outro link.";
 }
 
-const CAMPOS_PUBLICOS = new Set(["id", "obraId", "equipeId", "equipe", "dataInicio", "dataFim", "prioridade", "duracaoEstimadaDias"]);
+const CAMPOS_PUBLICOS = new Set(["id", "obraId", "equipe", "dataInicio", "dataFim", "prioridade", "duracaoEstimadaDias"]);
 const CAMPOS_EQUIPE = ["pessoasPrevistas", "pessoasAlocadas", "pessoasFaltantes", "pessoaDia"];
 const idValido = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
 // Rota 43: equipe temporal só com contagens; qualquer outro campo (ex.: integrantes) é recusado.
@@ -45,7 +45,7 @@ function programacaoPublicaValida(valor: unknown): valor is ProgramacaoCompartil
   const p = valor as Record<string, unknown>;
   return Object.keys(p).every(campo => CAMPOS_PUBLICOS.has(campo)) &&
     [p.id, p.obraId].every(idValido) &&
-    (p.equipe !== undefined ? equipePublicaValida(p.equipe) && p.equipeId === undefined : idValido(p.equipeId)) &&
+    equipePublicaValida(p.equipe) &&
     typeof p.prioridade === "number" && Number.isFinite(p.prioridade) &&
     periodoCivilValido(p.dataInicio, p.dataFim) &&
     (p.duracaoEstimadaDias === undefined || (typeof p.duracaoEstimadaDias === "number" && Number.isFinite(p.duracaoEstimadaDias) && p.duracaoEstimadaDias > 0));

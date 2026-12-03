@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useDialogNativo } from "@/shared/hooks/useDialogNativo";
 import { DialogPortalContext } from "@/shared/contexts/DialogPortalContext";
+import { TooltipTexto } from "./TooltipTexto";
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -42,6 +43,7 @@ export function Drawer({ isOpen, onClose, titulo, subtitulo, icone, acoesHeader,
     onPointerUp={e => { if (iniciouFora.current && e.target === e.currentTarget && fora(e) && !bloquearEscape && !focoSuspenso) onClose(); }}
     onClick={e => e.stopPropagation()}
     className={cn("mwg-dialog fixed inset-y-0 left-auto right-0 m-0 ml-auto w-full h-dvh max-h-dvh p-0 bg-surface text-foreground border-0 border-l border-border-subtle shadow-2xl", TAMANHOS[tamanho], className)}>
+    <DialogPortalContext.Provider value={ref}>
     <div className="h-full min-h-0 flex flex-col">
       {(headerCustomizado || titulo || icone) && <div className={cn("flex justify-between px-5 py-3.5 border-b border-border-subtle bg-surface shrink-0 gap-3", headerCustomizado ? "items-start" : "items-center")}>
         <div className="min-w-0 flex-1">{headerCustomizado || <div className="flex items-center gap-2.5">{icone}<div className="min-w-0">
@@ -49,16 +51,17 @@ export function Drawer({ isOpen, onClose, titulo, subtitulo, icone, acoesHeader,
           {subtitulo && <p className="text-xs text-muted-foreground truncate">{subtitulo}</p>}
         </div></div>}</div>
         <div className="flex items-center gap-2 shrink-0">{acoesHeader}
-          <button type="button" onClick={onClose} disabled={bloquearEscape} aria-label={labelFechar}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-subtle text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer transition-colors">
-            <X aria-hidden="true" className="w-4 h-4" />
-          </button>
+          <TooltipTexto texto={labelFechar}>
+            <button type="button" onClick={onClose} disabled={bloquearEscape} aria-label={labelFechar}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-subtle text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer transition-colors">
+              <X aria-hidden="true" className="w-4 h-4" />
+            </button>
+          </TooltipTexto>
         </div>
       </div>}
-      <DialogPortalContext.Provider value={ref}>
-        {children}
-      </DialogPortalContext.Provider>
+      {children}
     </div>
+    </DialogPortalContext.Provider>
   </dialog>, document.body);
 }
 

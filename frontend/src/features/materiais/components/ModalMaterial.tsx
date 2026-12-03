@@ -1,26 +1,25 @@
-import { useState, useRef, useId, useLayoutEffect, useMemo, type FormEvent } from "react";
-import { toast } from "sonner";
+import { useRef, useId, useLayoutEffect, useMemo, type FormEvent } from "react";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { Modal } from "@/shared/components/ui/Modal";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Button } from "@/shared/components/ui/Button";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
-import { Package, Loader2, ChevronDown } from "lucide-react";
-import type { Material, StatusLogistico } from "@/shared/types/materiais";
-import type { Produto } from "@/shared/types/produtos";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { formatarMoeda } from "@/shared/lib/moeda";
+import { Package, Loader2 } from "lucide-react";
+import type { Material } from "@/shared/types/materiais";
+import type { Produto } from "@/shared/types/produtos";
 import {
-  STATUS_LOGISTICO_OPCOES,
+  opcoesTransicaoMaterial,
+  podeAlterarQuantidadeMaterial,
   obterMetaStatusLogistico,
   podeAlterarStatusEmEdicaoCadastral,
 } from "@/shared/constants/statusLogistico";
-import {
-  useAdicionarMaterial,
-  useAtualizarDadosMaterial,
-  useProdutosCatalogoAtivos,
-} from "../hooks/useMateriais";
-import { useSessaoMontadaMaterial } from "../hooks/useSessaoMontadaMaterial";
-import { validarFormularioMaterial, type FalhaValidacaoMaterial } from "../lib/validacaoMaterial";
+import { useProdutosCatalogoAtivos } from "../hooks/useMateriais";
+import { useEditorMaterial } from "../hooks/useEditorMaterial";
+import { useSalvarMaterial } from "../hooks/useSalvarMaterial";
+import { opcoesCatalogoMaterial, type DadosEditorMaterial } from "../lib/editorMaterial";
 
 interface ModalMaterialProps {
   isOpen: boolean;
@@ -29,23 +28,17 @@ interface ModalMaterialProps {
   materialParaEditar?: Material | null;
 }
 
-interface DadosSubmitModalMaterial {
-  produtoId?: number;
-  tipo: string;
-  quantidade: number;
-  quantidadeUtilizada?: number | null;
-  statusLogistico: StatusLogistico;
-}
-
 interface FormularioMaterialProps {
   materialParaEditar?: Material | null;
   produtosCatalogo: Produto[];
   carregandoCatalogo: boolean;
   erroCatalogo: boolean;
+  onRecarregarCatalogo: () => void;
   podeVerValores: boolean;
   podeAlterarStatus: boolean;
+  podeAlterarQuantidade: boolean;
   isPending: boolean;
-  onSalvar: (dados: DadosSubmitModalMaterial) => Promise<void>;
+  onSalvar: (dados: DadosEditorMaterial) => Promise<void>;
   onCancelar: () => void;
 }
 
@@ -54,31 +47,22 @@ function FormularioMaterial({
   produtosCatalogo,
   carregandoCatalogo,
   erroCatalogo,
+  onRecarregarCatalogo,
   podeVerValores,
   podeAlterarStatus,
+  podeAlterarQuantidade,
   isPending,
   onSalvar,
   onCancelar,
 }: FormularioMaterialProps) {
   const isEditing = Boolean(materialParaEditar);
 
-  const [produtoIdSelecionado, setProdutoIdSelecionado] = useState<string>(
-    materialParaEditar?.produtoId ? String(materialParaEditar.produtoId) : ""
-  );
-  const [tipo, setTipo] = useState(
-    materialParaEditar?.produtoNome || materialParaEditar?.tipo || materialParaEditar?.descricao || ""
-  );
-  const [quantidade, setQuantidade] = useState(String(materialParaEditar?.quantidade ?? 1));
-  const [quantidadeUtilizada, setQuantidadeUtilizada] = useState(
-    materialParaEditar?.quantidadeUtilizada !== undefined &&
-      materialParaEditar?.quantidadeUtilizada !== null
-      ? String(materialParaEditar.quantidadeUtilizada)
-      : ""
-  );
-  const [statusLogistico, setStatusLogistico] = useState<StatusLogistico>(
-    materialParaEditar?.statusLogistico || "EmSolicitacao"
-  );
-  const [falha, setFalha] = useState<FalhaValidacaoMaterial | null>(null);
+  const editor = useEditorMaterial(materialParaEditar);
+  const { formProdutoId, setFormProdutoId, formTipo: tipo, setFormTipo: setTipo,
+    formQuantidade: quantidade, setFormQuantidade: setQuantidade, quantidadeUtilizada, setQuantidadeUtilizada,
+    formStatus: statusLogistico, setFormStatus: setStatusLogistico, falha, setFalha } = editor;
+  const produtoIdSelecionado = formProdutoId == null ? "" : String(formProdutoId);
+  const produtoAtivoSelecionado = produtosCatalogo.find(p => p.id === formProdutoId);
   const produtoRef = useRef<HTMLInputElement>(null);
   const quantidadeRef = useRef<HTMLInputElement>(null);
   const quantidadeUtilizadaRef = useRef<HTMLInputElement>(null);
@@ -91,66 +75,26 @@ function FormularioMaterial({
     else quantidadeRef.current?.focus();
   }, [falha]);
 
-  const produtoAtivoSelecionado = produtosCatalogo.find(
-    (p) => p.id === Number(produtoIdSelecionado)
-  );
-
   const opcoesCatalogo: OpcaoCombobox[] = useMemo(
-    () =>
-      produtosCatalogo.map((prod) => ({
-        valor: String(prod.id),
-        rotulo: prod.nome,
-        subtitulo: `${prod.tipo ? `${prod.tipo} · ` : ""}Unidade: ${prod.unidade}${
-          podeVerValores && typeof prod.precoUnitario === "number"
-            ? ` · ${formatarMoeda(prod.precoUnitario)}`
-            : ""
-        }`,
-        textoBusca: [prod.nome, prod.tipo, prod.unidade].filter(Boolean).join(" "),
-      })),
-    [podeVerValores, produtosCatalogo]
+    () => opcoesCatalogoMaterial(produtosCatalogo, podeVerValores), [produtosCatalogo, podeVerValores]
   );
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isPending) return;
-    setFalha(null);
-
     const inputQtd = quantidadeRef.current;
-    const produtoIdNum = produtoIdSelecionado ? Number(produtoIdSelecionado) : null;
-    const exigirProduto = !isEditing || Boolean(materialParaEditar?.produtoId);
-    const validacao = validarFormularioMaterial({
-      produtoId: produtoIdNum,
-      exigirProduto,
-      tipo: produtoAtivoSelecionado?.nome ?? tipo,
-      quantidade,
-      ...(isEditing && podeAlterarStatus ? { quantidadeUtilizada } : {}),
-      validadeQuantidade: inputQtd
-        ? {
-            valid: inputQtd.validity.valid,
-            badInput: inputQtd.validity.badInput,
-            validationMessage: inputQtd.validationMessage,
-          }
-        : undefined,
-    });
-
-    if (!validacao.ok) {
-      setFalha({ ...validacao.falha });
-      return;
-    }
-
-    await onSalvar({
-      ...(produtoIdNum ? { produtoId: produtoIdNum } : {}),
-      tipo: validacao.tipo,
-      quantidade: validacao.quantidade,
-      ...(validacao.quantidadeUtilizada !== undefined
-        ? { quantidadeUtilizada: validacao.quantidadeUtilizada }
-        : {}),
-      statusLogistico,
-    });
+    const dados = editor.validar(produtosCatalogo, inputQtd ? {
+      valid: inputQtd.validity.valid, badInput: inputQtd.validity.badInput,
+      validationMessage: inputQtd.validationMessage,
+    } : undefined, isEditing && podeAlterarStatus);
+    if (dados) await onSalvar(dados);
   };
 
   return (
     <form noValidate onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-5">
+      {!isEditing && erroCatalogo && (
+        <FeedbackErro mensagem="Não foi possível carregar o catálogo de produtos." onTentarNovamente={onRecarregarCatalogo} />
+      )}
       {falha && (
         <AlertBanner id={erroId} variante="destructive" className="py-2.5 font-medium">
           {falha.mensagem}
@@ -161,7 +105,7 @@ function FormularioMaterial({
         <div className="flex items-center justify-between p-3 rounded-lg bg-surface-subtle border border-border-subtle text-xs">
           <div className="min-w-0">
             <p className="font-semibold text-foreground truncate">
-              {materialParaEditar.produtoNome || materialParaEditar.tipo || materialParaEditar.descricao || "Insumo"}
+              {materialParaEditar.produtoNome}
             </p>
             {materialParaEditar.unidade && (
               <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -192,8 +136,8 @@ function FormularioMaterial({
           opcoes={opcoesCatalogo}
           valorSelecionado={produtoIdSelecionado}
           textoInicial={tipo}
-          desabilitado={isPending || carregandoCatalogo}
-          permitirTextoLivre={Boolean(isEditing && !materialParaEditar?.produtoId)}
+          desabilitado={isEditing || isPending || carregandoCatalogo}
+          permitirTextoLivre={false}
           placeholder={
             carregandoCatalogo
               ? "Carregando catálogo de produtos..."
@@ -204,30 +148,18 @@ function FormularioMaterial({
                   : "Digite nome ou tipo para pesquisar..."
           }
           onSelecionar={(valor) => {
-            setProdutoIdSelecionado(valor);
+            setFormProdutoId(valor ? Number(valor) : null);
             const encontrado = valor
               ? produtosCatalogo.find((p) => p.id === Number(valor))
               : undefined;
-            setTipo(
-              encontrado?.nome ??
-                (isEditing && !materialParaEditar?.produtoId
-                  ? materialParaEditar?.produtoNome ||
-                    materialParaEditar?.tipo ||
-                    materialParaEditar?.descricao ||
-                    ""
-                  : "")
-            );
+            setTipo(encontrado?.nome ?? "");
             setFalha((atual) =>
               atual?.campo === "produtoId" || atual?.campo === "tipo" ? null : atual
             );
           }}
-          onTextoChange={(texto) => {
-            if (isEditing && !materialParaEditar?.produtoId) {
-              setTipo(texto);
-              setFalha((atual) => (atual?.campo === "tipo" ? null : atual));
-            }
-          }}
+
         />
+        {isEditing && <p className="text-xs text-muted-foreground mt-1">O produto deste lançamento não pode ser trocado.</p>}
         {produtoAtivoSelecionado && (
           <p className="text-xs text-muted-foreground mt-1.5">
             Categoria: {produtoAtivoSelecionado.tipo} · Unidade: {produtoAtivoSelecionado.unidade}
@@ -251,12 +183,13 @@ function FormularioMaterial({
             id="material-quantidade"
             ref={quantidadeRef}
             aria-invalid={falha?.campo === "quantidade" || undefined}
-            aria-describedby={falha?.campo === "quantidade" ? erroId : undefined}
+            aria-describedby={falha?.campo === "quantidade" ? erroId : isEditing && !podeAlterarQuantidade ? `${erroId}-quantidade` : undefined}
             type="number"
             required
             min="1"
             step="1"
             disabled={isPending}
+            readOnly={isEditing && !podeAlterarQuantidade}
             value={quantidade}
             onChange={(e) => {
               setQuantidade(e.target.value);
@@ -265,6 +198,9 @@ function FormularioMaterial({
             placeholder="Ex: 10"
             className="w-full h-10 border border-border-strong bg-surface-subtle rounded-lg px-3.5 text-sm text-foreground font-mono text-right focus:bg-surface transition-colors disabled:opacity-60"
           />
+          {isEditing && !podeAlterarQuantidade && (
+            <p id={`${erroId}-quantidade`} className="text-xs text-muted-foreground mt-1">Quantidade bloqueada após a compra.</p>
+          )}
         </div>
 
         {isEditing && podeAlterarStatus ? (
@@ -275,29 +211,18 @@ function FormularioMaterial({
             >
               Status Logístico
             </label>
-            <div className="relative">
-              <select
-                id="material-status"
-                disabled={isPending}
-                value={statusLogistico}
-                onChange={(e) => setStatusLogistico(e.target.value as StatusLogistico)}
-                className="w-full h-10 appearance-none border border-border-strong bg-surface-subtle rounded-lg pl-3.5 pr-8 text-sm text-foreground focus:bg-surface transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {STATUS_LOGISTICO_OPCOES.map((opcao) => (
-                  <option
-                    key={opcao.valor}
-                    value={opcao.valor}
-                    className="bg-surface text-foreground"
-                  >
-                    {opcao.rotuloTitulo}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none"
-              />
-            </div>
+            <SelectCampo
+              id="material-status"
+              disabled={isPending}
+              valor={statusLogistico}
+              onChange={setStatusLogistico}
+              opcoes={opcoesTransicaoMaterial(materialParaEditar?.statusLogistico).map((opcao) => ({
+                valor: opcao.valor,
+                rotulo: opcao.rotuloTitulo,
+              }))}
+              tamanho="md"
+              className="h-10 rounded-lg border-border-strong px-3.5 text-foreground"
+            />
           </div>
         ) : (
           <div className="flex flex-col justify-end pb-2">
@@ -352,7 +277,7 @@ function FormularioMaterial({
         </Button>
         <Button
           type="submit"
-          disabled={isPending || carregandoCatalogo}
+          disabled={isPending || (!isEditing && carregandoCatalogo)}
           className="h-10 px-4 text-xs font-medium cursor-pointer flex items-center gap-1.5"
         >
           {isPending ? (
@@ -386,71 +311,14 @@ export function ModalMaterial({
     data: produtosCatalogo = [],
     isLoading: carregandoCatalogo,
     isError: erroCatalogo,
-  } = useProdutosCatalogoAtivos(isOpen);
+    refetch: recarregarCatalogo,
+  } = useProdutosCatalogoAtivos(isOpen && !isEditing);
 
-  const adicionarMutation = useAdicionarMaterial();
-  const atualizarMutation = useAtualizarDadosMaterial();
-  const isPending = adicionarMutation.isPending || atualizarMutation.isPending;
-  const { vigente, iniciarOperacao, liberarOperacao, informarErro } = useSessaoMontadaMaterial();
-
-  const fecharModal = () => {
-    if (!isPending) onClose();
-  };
-
-  const handleSalvar = async (dados: DadosSubmitModalMaterial) => {
-    const sessao = iniciarOperacao(true);
-    if (sessao === undefined) return;
-    try {
-      if (isEditing && materialParaEditar) {
-        await atualizarMutation.mutateAsync(
-          {
-            id: materialParaEditar.id,
-            obraId,
-            payload: {
-              ...(dados.produtoId
-                ? { produtoId: dados.produtoId, tipo: dados.tipo }
-                : { tipo: dados.tipo }),
-              quantidade: dados.quantidade,
-              ...(podeAlterarStatus
-                ? {
-                    statusLogistico: dados.statusLogistico,
-                    ...(dados.quantidadeUtilizada !== undefined
-                      ? { quantidadeUtilizada: dados.quantidadeUtilizada }
-                      : {}),
-                  }
-                : {}),
-            },
-          },
-          undefined,
-          sessao
-        );
-        if (vigente(sessao)) {
-          toast.success("Insumo atualizado com sucesso");
-          onClose();
-        }
-      } else {
-        await adicionarMutation.mutateAsync(
-          {
-            obraId,
-            payload: {
-              produtoId: dados.produtoId,
-              tipo: dados.tipo,
-              quantidade: dados.quantidade,
-            },
-          },
-          undefined,
-          sessao
-        );
-        if (vigente(sessao)) {
-          toast.success("Material registrado com sucesso");
-          onClose();
-        }
-      }
-    } catch (erro) {
-      informarErro(erro, sessao, isEditing ? "Erro ao atualizar insumo" : "Erro ao registrar material");
-    } finally {
-      liberarOperacao();
-    }
+  const { salvar, criando, editando } = useSalvarMaterial(obraId);
+  const isPending = criando || editando;
+  const fecharModal = () => { if (!isPending) onClose(); };
+  const handleSalvar = async (dados: DadosEditorMaterial) => {
+    if (await salvar(dados, materialParaEditar, podeAlterarStatus)) onClose();
   };
 
   return (
@@ -478,8 +346,10 @@ export function ModalMaterial({
           produtosCatalogo={produtosCatalogo}
           carregandoCatalogo={carregandoCatalogo}
           erroCatalogo={erroCatalogo}
+          onRecarregarCatalogo={() => void recarregarCatalogo()}
           podeVerValores={podeVerValores}
           podeAlterarStatus={podeAlterarStatus}
+          podeAlterarQuantidade={!materialParaEditar || podeAlterarQuantidadeMaterial(perfil, materialParaEditar)}
           isPending={isPending}
           onSalvar={handleSalvar}
           onCancelar={fecharModal}

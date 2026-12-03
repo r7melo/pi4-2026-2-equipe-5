@@ -53,12 +53,10 @@ export function projetarReordenacao(
   }
 
   for (const p of programacoes) {
-    if (alvo.equipe || p.equipeId === alvo.equipeId) {
-      if (!periodoCivilValido(p.dataInicio, p.dataFim) || diasUteisCivis(p.dataInicio, p.dataFim) < 1) {
-        throw new RangeError(
-          `Programação ${p.id} possui período inválido ou sem dias úteis: ${p.dataInicio} a ${p.dataFim}`,
-        );
-      }
+    if (!periodoCivilValido(p.dataInicio, p.dataFim) || diasUteisCivis(p.dataInicio, p.dataFim) < 1) {
+      throw new RangeError(
+        `Programação ${p.id} possui período inválido ou sem dias úteis: ${p.dataInicio} a ${p.dataFim}`,
+      );
     }
   }
 
@@ -89,12 +87,10 @@ export function projetarReordenacao(
     ...alvo,
     dataInicio: novaDataInicio,
     dataFim: novoFimAlvo,
-    ...(alvo.equipe ? { equipe: deslocarEquipe(alvo, novaDataInicio, novoFimAlvo, delta) } : {}),
+    equipe: deslocarEquipe(alvo, novaDataInicio, novoFimAlvo, delta),
   };
 
-  const seguintes = (alvo.equipe ? cadeiaTemporal(programacoes, alvo.id).slice(1) : programacoes
-    .filter((p) => p.equipeId === alvo.equipeId && p.id !== alvo.id && p.dataInicio >= alvo.dataInicio))
-    .slice()
+  const seguintes = cadeiaTemporal(programacoes, alvo.id).slice(1)
     .sort(
       (a, b) =>
         a.dataInicio.localeCompare(b.dataInicio) ||
@@ -109,7 +105,7 @@ export function projetarReordenacao(
     return Object.assign({}, p, {
       dataInicio: novoInicio,
       dataFim: novoFim,
-      ...(p.equipe ? { equipe: deslocarEquipe(p, novoInicio, novoFim, delta) } : {}),
+      equipe: deslocarEquipe(p, novoInicio, novoFim, delta),
     });
   });
 
@@ -122,18 +118,16 @@ export function projetarReordenacao(
   }));
 
   const idsMovidas = new Set<number>(alteradas.map((p) => p.id));
-  const fixasMesmaEquipe = programacoes.filter(
-    (p) => !idsMovidas.has(p.id) && (alvo.equipe || p.equipeId === alvo.equipeId),
+  const naoMovidas = programacoes.filter(
+    (p) => !idsMovidas.has(p.id),
   );
 
   let conflito = false;
   for (const movida of alteradas) {
     // Normalizar parciais em fins de semana pode aproximar duas movidas entre si.
-    for (const fixa of [...fixasMesmaEquipe, ...alteradas]) {
+    for (const fixa of [...naoMovidas, ...alteradas]) {
       if (movida.id === fixa.id) continue;
-      const sobrepoe = movida.equipe && fixa.equipe
-        ? movida.equipe.integrantes.some(a => fixa.equipe!.integrantes.some(b => a.usuarioId === b.usuarioId && a.dataEntrada <= b.dataSaida && a.dataSaida >= b.dataEntrada))
-        : movida.dataInicio <= fixa.dataFim && movida.dataFim >= fixa.dataInicio;
+      const sobrepoe = movida.equipe.integrantes.some(a => fixa.equipe.integrantes.some(b => a.usuarioId === b.usuarioId && a.dataEntrada <= b.dataSaida && a.dataSaida >= b.dataEntrada));
       if (sobrepoe) {
         conflito = true;
         break;
@@ -155,7 +149,7 @@ export function projetarReordenacao(
 function deslocarEquipe(p: Programacao, inicio: string, fim: string, delta: number) {
   const limitar = (data: string) => data < inicio ? inicio : data > fim ? fim : data;
   const equipe = {
-    ...p.equipe!, integrantes: p.equipe!.integrantes.map(i => {
+    ...p.equipe, integrantes: p.equipe.integrantes.map(i => {
       const integral = i.dataEntrada === p.dataInicio && i.dataSaida === p.dataFim;
       const dataEntrada = integral ? inicio : limitar(deslocarDiasUteisCivil(i.dataEntrada, delta));
       const dataSaida = integral ? fim : limitar(deslocarDiasUteisCivil(i.dataSaida, delta));

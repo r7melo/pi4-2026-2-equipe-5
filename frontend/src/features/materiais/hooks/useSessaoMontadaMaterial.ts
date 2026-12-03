@@ -1,5 +1,9 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { toast } from "sonner";
+import axios from "axios";
+import { ApiErro } from "@/shared/api/api";
+import { MENSAGEM_MATERIAL_JA_COMPRADO } from "@/shared/constants/statusLogistico";
+import { AvancoMaterialInterrompido } from "../services/materiais";
 import {
   capturarSessaoOperacional,
   deveExibirErroLocal,
@@ -43,7 +47,11 @@ export function useSessaoMontadaMaterial() {
   const informarErro = useCallback(
     (erro: unknown, sessao: number, mensagemPadrao: string) => {
       if (!vigente(sessao) || !deveExibirErroLocal(erro)) return;
-      toast.error(statusHttp(erro) === 403 ? MENSAGEM_ERRO_403_MATERIAL : mensagemPadrao);
+      if (erro instanceof AvancoMaterialInterrompido) { toast.warning(erro.message); return; }
+      const codigo = erro instanceof ApiErro ? erro.codigo : axios.isAxiosError<{ error?: { code?: string } }>(erro) ? erro.response?.data?.error?.code : undefined;
+      toast.error(codigo === "MATERIAL_JA_COMPRADO"
+        ? MENSAGEM_MATERIAL_JA_COMPRADO
+        : statusHttp(erro) === 403 ? MENSAGEM_ERRO_403_MATERIAL : mensagemPadrao);
     },
     [vigente]
   );

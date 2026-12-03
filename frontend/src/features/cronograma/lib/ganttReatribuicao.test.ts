@@ -64,8 +64,7 @@ function criarProgramacaoFixture(id: number, equipeId: number, prioridade = 2): 
   return {
     id,
     obraId: 302,
-    equipeId,
-    equipe: { pessoasPrevistas: 1, pessoasAlocadas: 0, pessoasFaltantes: 1, pessoaDia: 0, integrantes: [] },
+    equipe: { pessoasPrevistas: 1, pessoasAlocadas: 1, pessoasFaltantes: 0, pessoaDia: 4, integrantes: [{ usuarioId: equipeId, nome: "Instalador", dataEntrada: "2026-10-06", dataSaida: "2026-10-09" }] },
     dataInicio: "2026-10-06",
     dataFim: "2026-10-09",
     prioridade,
@@ -145,7 +144,7 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
 
     const payload: CriarProgramacaoPayload = {
       obraId: 302,
-      equipeId: 2,
+      pessoasPrevistas: 1, integrantesIds: [2],
       dataInicio: "2026-10-06",
       dataFim: "2026-10-09",
       prioridade: 2,
@@ -189,14 +188,14 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
         id: 602,
         payloadNova: {
           obraId: 302,
-          equipeId: 2,
+          pessoasPrevistas: 1, integrantesIds: [2],
           dataInicio: "2026-10-06",
           dataFim: "2026-10-09",
           prioridade: 2,
         },
         payloadOriginal: {
           obraId: 302,
-          equipeId: 1,
+          pessoasPrevistas: 1, integrantesIds: [1],
           dataInicio: "2026-10-06",
           dataFim: "2026-10-09",
           prioridade: 2,
@@ -237,14 +236,14 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
 
     const payloadNova: CriarProgramacaoPayload = {
       obraId: 302,
-      equipeId: 3,
+      pessoasPrevistas: 1, integrantesIds: [3],
       dataInicio: "2026-10-06",
       dataFim: "2026-10-09",
       prioridade: 5,
     };
     const payloadOriginal: CriarProgramacaoPayload = {
       obraId: 302,
-      equipeId: 1,
+      pessoasPrevistas: 1, integrantesIds: [1],
       dataInicio: "2026-10-06",
       dataFim: "2026-10-09",
       prioridade: 5,
@@ -286,8 +285,8 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
         sessao: sessao1,
         variaveis: {
           id: 602,
-          payloadNova: { obraId: 302, equipeId: 2, dataInicio: "2026-10-06" },
-          payloadOriginal: { obraId: 302, equipeId: 1, dataInicio: "2026-10-06" },
+          payloadNova: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [2], dataInicio: "2026-10-06" },
+          payloadOriginal: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [1], dataInicio: "2026-10-06" },
         },
         servicos: {
           deletarProgramacao: vi.fn().mockResolvedValue(undefined),
@@ -306,8 +305,8 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
         sessao: sessao1,
         variaveis: {
           id: 602,
-          payloadNova: { obraId: 302, equipeId: 2, dataInicio: "2026-10-06" },
-          payloadOriginal: { obraId: 302, equipeId: 1, dataInicio: "2026-10-06" },
+          payloadNova: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [2], dataInicio: "2026-10-06" },
+          payloadOriginal: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [1], dataInicio: "2026-10-06" },
         },
         servicos: {
           deletarProgramacao: vi.fn().mockImplementation(async () => {
@@ -332,8 +331,8 @@ describe("Gantt — Null-safety, imutabilidade, transação e SignalR", () => {
         sessao: sessao2,
         variaveis: {
           id: 602,
-          payloadNova: { obraId: 302, equipeId: 2, dataInicio: "2026-10-06" },
-          payloadOriginal: { obraId: 302, equipeId: 1, dataInicio: "2026-10-06" },
+          payloadNova: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [2], dataInicio: "2026-10-06" },
+          payloadOriginal: { obraId: 302, pessoasPrevistas: 1, integrantesIds: [1], dataInicio: "2026-10-06" },
         },
         servicos: {
           deletarProgramacao: vi.fn().mockResolvedValue(undefined),

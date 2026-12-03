@@ -13,7 +13,6 @@ export interface ValidadeInputMaterial {
 
 export interface EntradaValidacaoMaterial {
   produtoId?: number | null;
-  exigirProduto?: boolean;
   tipo: string;
   quantidade: string;
   quantidadeUtilizada?: string;
@@ -23,7 +22,7 @@ export interface EntradaValidacaoMaterial {
 export type ResultadoValidacaoMaterial =
   | {
       ok: true;
-      produtoId?: number;
+      produtoId: number;
       tipo: string;
       quantidade: number;
       quantidadeUtilizada?: number | null;
@@ -44,13 +43,12 @@ export const MENSAGENS_VALIDACAO_MATERIAL = {
 /** Validação pura para cadastro e edição de materiais compatível com INT do schema. */
 export function validarFormularioMaterial({
   produtoId,
-  exigirProduto,
   tipo,
   quantidade,
   quantidadeUtilizada,
   validadeQuantidade,
 }: EntradaValidacaoMaterial): ResultadoValidacaoMaterial {
-  if (exigirProduto && (!produtoId || !Number.isSafeInteger(produtoId) || produtoId <= 0)) {
+  if (!produtoId || !Number.isSafeInteger(produtoId) || produtoId <= 0) {
     return {
       ok: false,
       falha: { campo: "produtoId", mensagem: MENSAGENS_VALIDACAO_MATERIAL.produtoObrigatorio },
@@ -58,7 +56,7 @@ export function validarFormularioMaterial({
   }
 
   const tipoTrim = tipo.trim();
-  if (!exigirProduto && !tipoTrim) {
+  if (!tipoTrim) {
     return {
       ok: false,
       falha: { campo: "tipo", mensagem: MENSAGENS_VALIDACAO_MATERIAL.tipoObrigatorio },
@@ -149,7 +147,7 @@ export function validarFormularioMaterial({
 
   return {
     ok: true,
-    ...(produtoId && produtoId > 0 ? { produtoId } : {}),
+    produtoId,
     tipo: tipoTrim,
     quantidade: qtdNum,
     ...(qtdUtilizadaNum !== undefined ? { quantidadeUtilizada: qtdUtilizadaNum } : {}),

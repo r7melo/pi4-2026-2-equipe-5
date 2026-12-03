@@ -6,7 +6,6 @@ import type {
 } from "@/shared/types/instalador";
 
 export interface ManutencaoMockRegistro extends ManutencaoInstalador {
-  equipeId: number;
   servicoExecutado?: string | null;
 }
 
@@ -20,7 +19,6 @@ const MANUTENCOES_INICIAIS: ManutencaoMockRegistro[] = [
   {
     id: 41,
     obraId: 307,
-    equipeId: 1,
     clienteNome: "Padaria Bom Grão",
     endereco: "Rua XV de Novembro, 120 - Centro, Crateús/CE",
     descricao: "Inversor apresentando desligamento automático no fim da tarde.",
@@ -30,7 +28,6 @@ const MANUTENCOES_INICIAIS: ManutencaoMockRegistro[] = [
   {
     id: 42,
     obraId: 301,
-    equipeId: 1,
     clienteNome: "Mercado Sol Nascente",
     endereco: "Av. Sargento Hermínio, 840 - Crateús/CE",
     descricao: "Verificação de string box CC e reaperto de conectores.",
@@ -40,7 +37,6 @@ const MANUTENCOES_INICIAIS: ManutencaoMockRegistro[] = [
   {
     id: 43,
     obraId: 303,
-    equipeId: 1,
     clienteNome: "Fazenda Santa Luzia",
     endereco: "Rodovia CE-187, Km 12 - Zona Rural",
     descricao: "Substituição preventiva de disjuntor CC 1000V.",
@@ -51,7 +47,6 @@ const MANUTENCOES_INICIAIS: ManutencaoMockRegistro[] = [
   {
     id: 44,
     obraId: 309,
-    equipeId: 2,
     clienteNome: "Clínica Vida Plena",
     endereco: "Rua Coronel Zezé, 45 - Centro",
     descricao: "Revisão de aterramento da estrutura metálica.",

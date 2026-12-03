@@ -12,14 +12,13 @@ import { statusHttp } from "@/shared/lib/sessaoOperacao";
 import { Kanban, Equipes } from "@/composition/RotasOperacionais";
 import CadastrarObra from "@/features/obras/pages/CadastrarObra";
 import AndamentoHomologacao from "@/features/homologacao/pages/AndamentoHomologacao";
-import LinkInstaladores from "@/features/materiais/pages/LinkInstaladores";
+import LinkInstaladores from "@/features/instalador/pages/LinkInstaladores";
 import DetalheObra from "@/features/obras/pages/DetalheObra";
 import MateriaisObra from "@/features/materiais/pages/MateriaisObra";
-import Relatorios from "@/features/financeiro/pages/Relatorios";
+import { Relatorios } from "@/composition/RotasRelatorios";
 import Financeiro from "@/features/financeiro/pages/Financeiro";
 import Produtos from "@/features/produtos/pages/Produtos";
 import Clientes from "@/features/clientes/pages/Clientes";
-import RelatorioPublico from "@/features/financeiro/pages/RelatorioPublico";
 import CronogramaPublico from "@/features/cronograma/pages/CronogramaPublico";
 import { Usuarios, CadastroUsuario } from "@/composition/RotasUsuarios";
 import { useEffect } from "react";
@@ -33,6 +32,7 @@ import { useThemeStore, aplicarTemaNoDOM } from "@/shared/stores/useThemeStore";
 import SessionLifecycleSentinel from "@/features/auth/components/SessionLifecycleSentinel";
 import { ApiModeSwitcher } from "@/shared/components/dev/ApiModeSwitcher";
 import { RastreadorHistoricoNavegacao } from "@/shared/hooks/useVoltarSeguro";
+import { TooltipProvider } from "@/shared/components/shadcn/tooltip";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +61,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <TooltipProvider delay={250}>
       <PortalAvisos><Toaster richColors position="top-right" theme={tema} toastOptions={{ className: "avisos-acesso" }} /></PortalAvisos>
       <ReloadPrompt />
       <BrowserRouter>
@@ -75,14 +76,13 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/cronograma/compartilhado/:token" element={<CronogramaPublico />} />
-          <Route path="/relatorio-publico/:token" element={<RelatorioPublico />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/sem-permissao" element={<SemPermissao />} />
           </Route>
 
           {/* Rota Mobile Standalone (layout próprio, sem Sidebar) */}
-          <Route element={<ProtectedRoute allowedRoles={["Administrador", "InstaladorCampo"]} />}>
+          <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
             <Route path="/linkparainstaladores" element={<LinkInstaladores />} />
           </Route>
 
@@ -137,6 +137,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
       </BrowserRouter>
       {/* Popup de seleção de API após BrowserRouter para preservar skip-link como 1º foco em dev */}
       <ApiModeSwitcher />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

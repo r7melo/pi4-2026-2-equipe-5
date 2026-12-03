@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import axios from "axios";
 import {
   useQuery,
   useQueryClient,
@@ -14,6 +13,7 @@ import {
   exigirSessaoOperacional,
 } from "@/shared/lib/sessaoOperacao";
 import { toast } from "sonner";
+import { mensagemCronograma } from "../lib/mensagemConflito";
 import {
   reordenarProgramacao,
   criarProgramacao,
@@ -46,16 +46,6 @@ interface SnapshotParticipante {
   versaoConfirmadaCapturada: number;
   dataInicioOtimista: string;
   dataFimOtimista: string;
-}
-
-function extrairMensagemErro(erro: unknown, padrao: string): string {
-  if (axios.isAxiosError(erro)) {
-    const dados = erro.response?.data as
-      | { message?: string; error?: { message?: string } }
-      | undefined;
-    return dados?.message || dados?.error?.message || padrao;
-  }
-  return padrao;
 }
 
 export function useProgramacoes() {
@@ -232,8 +222,9 @@ export function useReordenarProgramacao() {
 
           if (deveExibirErroLocal(erroPut) && coordenador.vigente(origem)) {
             toast.error(
-              extrairMensagemErro(
+              mensagemCronograma(
                 erroPut,
+                queryClient,
                 "Erro ao reordenar alocação. Posição revertida."
               )
             );
@@ -372,9 +363,7 @@ export function useCriarProgramacao() {
     },
     onError: (err: unknown) => {
       if (!deveExibirErroLocal(err)) return;
-      const mensagem =
-        (err as { response?: { data?: { error?: { message?: string } } } })
-          ?.response?.data?.error?.message || "Erro ao alocar equipe.";
+      const mensagem = mensagemCronograma(err, queryClient, "Erro ao alocar equipe.");
       toast.error(mensagem);
     },
   });
@@ -394,9 +383,7 @@ export function useDeletarProgramacao() {
     },
     onError: (err: unknown) => {
       if (!deveExibirErroLocal(err)) return;
-      const mensagem =
-        (err as { response?: { data?: { error?: { message?: string } } } })
-          ?.response?.data?.error?.message || "Erro ao remover alocação.";
+      const mensagem = mensagemCronograma(err, queryClient, "Erro ao remover alocação.");
       toast.error(mensagem);
     },
   });

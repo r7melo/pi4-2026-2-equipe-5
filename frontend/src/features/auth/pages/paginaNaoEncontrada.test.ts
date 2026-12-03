@@ -35,7 +35,6 @@ function definirSessaoTeste(nomePerfil: NomePerfil | null) {
       nome: "Usuário Teste",
       email: "teste@zl.com.br",
       perfil: { id: 1, nomePerfil, permissoes: [] },
-      equipeId: null,
     },
   });
 }
@@ -143,7 +142,7 @@ describe("Demanda #114 — RF-24 (PaginaNaoEncontrada, MetadadosRota e Estados d
     expect(resolverTituloRota("/obras/301")).toBe("Detalhes da obra");
     expect(resolverTituloRota("/obras/301/materiais")).toBe("Materiais da obra");
     expect(resolverTituloRota("/cronograma/compartilhado/tok123")).toBe("Cronograma compartilhado");
-    expect(resolverTituloRota("/relatorio-publico/tok123")).toBe("Relatório compartilhado");
+    expect(resolverTituloRota("/relatorio-publico/tok123")).toBe("Página não encontrada");
 
     expect(resolverTituloRota("/rota-inexistente")).toBe("Página não encontrada");
     expect(resolverTituloRota("/obras/")).toBe("Página não encontrada");

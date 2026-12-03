@@ -11,7 +11,7 @@ export function protegerRevogacaoSenhaMock(): void {
     const path = new URL(config.url || "", config.baseURL + "/").pathname.replace(/^\/api(?=\/)/, "").replace(/\/+$/, "");
     const method = (config.method || "get").toLowerCase();
     const publico = (method === "post" && ["/auth/login", "/auth/esqueci-senha", "/auth/redefinir-senha"].includes(path)) ||
-      (method === "get" && (/^\/cronograma\/compartilhado\//.test(path) || /^\/(relatorio-publico|mobile)(\/|$)/.test(path)));
+      (method === "get" && (/^\/cronograma\/compartilhado\//.test(path) || /^\/mobile(\/|$)/.test(path)));
     let status = 0;
     if (!publico) {
       try { if (acessoRevogadoSenhaMock(config.headers.Authorization) || (identidadeTokenSenhaMock(config.headers.Authorization) && !resolverUsuarioAutenticadoMock(config.headers.Authorization))) status = 401; }

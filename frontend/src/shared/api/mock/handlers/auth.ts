@@ -92,7 +92,6 @@ export function registrarAuth(mock: MockAdapter): void {
           nome: usuarioMock.nome,
           email: usuarioMock.email,
           perfil: usuarioMock.perfil.nomePerfil,
-          equipeId: usuarioMock.equipeId,
         },
       };
   

@@ -1,4 +1,4 @@
-import { useState, useId, useRef, useCallback, useLayoutEffect } from "react";
+import { useState, useLayoutEffect } from "react";
 import { ExternalLink, Package, Trash2, FileText, History, MessageSquare, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -8,7 +8,10 @@ import { isoParaDataBR } from "@/shared/lib/datas/br";
 import { Button } from "@/shared/components/ui/Button";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Drawer } from "@/shared/components/ui/Drawer";
-import { COLUNAS_KANBAN, TRANSICOES_VALIDAS, type StatusObra } from "@/shared/constants/kanbanStatus";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/shadcn/tabs";
+import { COLUNAS_KANBAN, TRANSICOES_VALIDAS } from "@/shared/constants/kanbanStatus";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { getCategoriaBadgeStyle } from "./kanbanUtils";
 import ModalExcluirObra from "./ModalExcluirObra";
@@ -59,8 +62,6 @@ export default function KanbanTaskDrawer({
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
   const canEdit = perfil === "Administrador" || perfil === "Engenharia";
   const canDelete = canEdit && Boolean(onExcluirObra);
-  const tabsListRef = useRef<HTMLDivElement>(null);
-  const baseId = useId();
 
   useLayoutEffect(() => {
     if (!isOpen || typeof document === "undefined") return;
@@ -86,24 +87,6 @@ export default function KanbanTaskDrawer({
       controller.abort();
     };
   }, [isOpen]);
-
-  const handleKeyDownTabs = useCallback((e: React.KeyboardEvent) => {
-    const abas = ABAS_DRAWER.map((a) => a.id);
-    const indexAtual = abas.indexOf(abaAtiva);
-    let proximoIndex = -1;
-    if (e.key === "ArrowRight") proximoIndex = (indexAtual + 1) % abas.length;
-    else if (e.key === "ArrowLeft") proximoIndex = (indexAtual - 1 + abas.length) % abas.length;
-    else if (e.key === "Home") proximoIndex = 0;
-    else if (e.key === "End") proximoIndex = abas.length - 1;
-
-    if (proximoIndex >= 0) {
-      e.preventDefault();
-      const proximaAba = abas[proximoIndex];
-      setAbaAtiva(proximaAba);
-      const botao = document.getElementById(`tab-${baseId}-${proximaAba}`) as HTMLButtonElement | null;
-      botao?.focus();
-    }
-  }, [abaAtiva, baseId]);
 
   const handleConfirmarExclusao = async () => {
     if (!card || !onExcluirObra) return;
@@ -171,44 +154,39 @@ export default function KanbanTaskDrawer({
               {subtituloResumo}
             </p>
 
-            <select
-              aria-label="Etapa da obra"
-              value={statusAtual}
+            <SelectCampo
+              ariaLabel="Etapa da obra"
+              valor={statusAtual}
               disabled={!canEdit || !onMoverCard || destinosValidos.length === 0}
-              onChange={(e) => {
-                const novoStatus = e.target.value as StatusObra;
+              onChange={(novoStatus) => {
                 if (novoStatus !== statusAtual && onMoverCard) {
                   onMoverCard(card, novoStatus);
                 }
               }}
-              className="controle-compacto h-7 pl-2.5 pr-6 rounded-full text-xs font-semibold border border-border-strong bg-surface text-foreground cursor-pointer disabled:cursor-default disabled:opacity-75 shrink-0"
-            >
-              {opcoesEtapa.map((st) => {
-                const rotulo = COLUNAS_KANBAN.find((c) => c.id === st)?.label ?? st;
-                return (
-                  <option key={st} value={st}>
-                    {rotulo}
-                  </option>
-                );
-              })}
-            </select>
+              opcoes={opcoesEtapa.map((st) => ({
+                valor: st,
+                rotulo: COLUNAS_KANBAN.find((c) => c.id === st)?.label ?? st,
+              }))}
+              align="end"
+              className="h-7 w-auto rounded-full font-semibold border-border-strong bg-surface shrink-0"
+            />
           </div>
 
-          <div
-            ref={tabsListRef} role="tablist" aria-label="Abas da obra" onKeyDown={handleKeyDownTabs}
-            className="px-4 sm:px-5 border-b border-border-subtle flex items-center gap-3 overflow-x-auto text-xs font-medium shrink-0 bg-surface-subtle"
+          <Tabs
+            value={abaAtiva}
+            onValueChange={(valor) => setAbaAtiva(valor as AbaDrawerKanban)}
+            className="flex-1 min-h-0"
           >
-            {ABAS_DRAWER.map((aba) => {
-              const isAtiva = abaAtiva === aba.id;
-              return (
-                <button
-                  key={aba.id} id={`tab-${baseId}-${aba.id}`} role="tab" type="button"
-                  aria-selected={isAtiva} aria-controls={`tabpanel-${baseId}-${aba.id}`}
-                  tabIndex={isAtiva ? 0 : -1} onClick={() => setAbaAtiva(aba.id)}
-                  className={cn(
-                    "controle-compacto py-2 px-0.5 border-b-2 whitespace-nowrap transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0",
-                    isAtiva ? "border-info text-info font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
+            <TabsList
+              variant="line"
+              aria-label="Abas da obra"
+              className="px-4 sm:px-5 overflow-x-auto text-xs font-medium shrink-0 bg-surface-subtle"
+            >
+              {ABAS_DRAWER.map((aba) => (
+                <TabsTrigger
+                  key={aba.id}
+                  value={aba.id}
+                  className="controle-compacto py-2 px-0.5 shrink-0"
                 >
                   {aba.id === "dados" && <FileText className="w-3.5 h-3.5" aria-hidden="true" />}
                   {aba.id === "materiais" && <Package className="w-3.5 h-3.5" aria-hidden="true" />}
@@ -224,16 +202,12 @@ export default function KanbanTaskDrawer({
                   {aba.id === "comentarios" && comentarios.length > 0 && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-foreground-secondary font-bold tabular-nums">{comentarios.length}</span>
                   )}
-                </button>
-              );
-            })}
-          </div>
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 custom-scrollbar">
-            <div
-              id={`tabpanel-${baseId}-${abaAtiva}`} role="tabpanel"
-              aria-labelledby={`tab-${baseId}-${abaAtiva}`} tabIndex={0} className="outline-hidden"
-            >
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 custom-scrollbar">
+              <TabsContent value={abaAtiva}>
               {abaAtiva === "dados" && (
                 <>
                   {erroDetalhe && (
@@ -264,19 +238,25 @@ export default function KanbanTaskDrawer({
                   erroComentarios={erroComentarios} onRecarregarComentarios={onRecarregarComentarios}
                 />
               )}
+              </TabsContent>
             </div>
-          </div>
+          </Tabs>
 
           <div className="px-5 py-3 border-t border-border-subtle bg-surface-subtle flex items-center justify-between gap-2 shrink-0">
             {canDelete ? (
-              <Button
-                variant="outline" size="sm" onClick={() => setModalExcluirAberto(true)} disabled={temAlocacaoAtiva}
-                className="h-7 px-2.5 controle-compacto border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center gap-1.5"
-                title={temAlocacaoAtiva ? "Obra com alocação ativa na equipe não pode ser excluída" : "Excluir obra"}
+              <TooltipTexto
+                texto={temAlocacaoAtiva ? "Obra com alocação ativa na equipe não pode ser excluída" : "Excluir obra"}
               >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Excluir Obra</span>
-              </Button>
+                <span className="inline-flex">
+                  <Button
+                    variant="outline" size="sm" onClick={() => setModalExcluirAberto(true)} disabled={temAlocacaoAtiva}
+                    className="h-7 px-2.5 controle-compacto border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Excluir Obra</span>
+                  </Button>
+                </span>
+              </TooltipTexto>
             ) : <div />}
 
             <Button variant="outline" size="sm" onClick={() => void navigate(`/obras/${card.id}`)} className="h-7 px-3 controle-compacto border-border-strong bg-surface hover:bg-muted text-foreground flex items-center gap-1.5">

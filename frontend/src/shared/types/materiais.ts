@@ -4,25 +4,18 @@ export type StatusLogistico = "EmSolicitacao" | "Comprado" | "EmTransito" | "Dis
 export interface Material {
   id: number;
   obraId?: number;
-  produtoId?: number | null;
-  produtoNome?: string | null;
+  produtoId: number;
+  produtoNome: string;
   tipo?: string;
   quantidade: number;
   quantidadeUtilizada?: number | null;
   custoUnitario?: number | null;
-  statusLogistico?: StatusLogistico | null;
+  statusLogistico: StatusLogistico;
   descricao?: string;
   unidade?: string;
 }
 
 export interface CriarMaterialPayload {
-  produtoId?: number;
-  tipo?: string;
+  produtoId: number;
   quantidade: number;
-  custoUnitario?: number;
-  statusLogistico?: StatusLogistico | null;
-}
-
-export interface AtualizarMaterialPayload extends Partial<CriarMaterialPayload> {
-  quantidadeUtilizada?: number | null;
 }

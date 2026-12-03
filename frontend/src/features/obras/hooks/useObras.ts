@@ -3,10 +3,9 @@ import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao
 import { contextoDemonstracao, contextoDemonstracaoVigente } from "@/shared/lib/contextoDemonstracao";
 import { erroDaSessaoAnterior, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
 
-import { listarObras, obterHomologacaoObra, excluirObra, criarObra } from "../services/obras";
-import type { ObraCadastrada } from "../types/clientes";
+import { listarObras, obterHomologacaoObra, criarObra } from "../services/obras";
 import type { ListaObras, DadosHomologacao } from "../types/obras";
-import type { CriarObraPayload } from "../types/obrasCadastro";
+import type { CriarObraPayload, ObraCriadaResposta } from "../types/obrasCadastro";
 
 export function useObras(params?: {
   status?: string;
@@ -20,7 +19,6 @@ export function useObras(params?: {
     staleTime: 1000 * 30,
   });
 }
-
 
 /** 
  * Hook em lote para prover status de homologação aos micro-ícones do Gantt.
@@ -55,17 +53,6 @@ export function useHomologacoesObras(obraIds: number[]) {
   });
 }
 
-export function useExcluirObra() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number, sessao) => excluirObra(id, sessao),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["obras"] });
-      void queryClient.invalidateQueries({ queryKey: ["programacoes"] });
-    },
-  });
-}
-
 interface ContextoCriacaoObra {
   sessao: number;
   origemDemonstracao: string;
@@ -73,13 +60,13 @@ interface ContextoCriacaoObra {
 
 export function useCriarObra() {
   const queryClient = useQueryClient();
-  return useMutation<ObraCadastrada, CriarObraPayload, ContextoCriacaoObra>({
+  return useMutation<ObraCriadaResposta, CriarObraPayload, ContextoCriacaoObra>({
     onMutate: (_payload, _contexto, sessao) => ({
       sessao,
       origemDemonstracao: contextoDemonstracao(),
     }),
     mutationFn: (payload, sessao) => criarObra(payload, sessao),
-    onSuccess: (novaObra, _payload, contexto) => {
+    onSuccess: (_novaObra, _payload, contexto) => {
       if (
         !contexto ||
         !sessaoOperacionalVigente(contexto.sessao) ||
@@ -87,16 +74,6 @@ export function useCriarObra() {
       ) {
         return;
       }
-      void queryClient.invalidateQueries({ queryKey: ["clientes"] });
-      queryClient.setQueryData<ListaObras>(["obras"], (old) => {
-        if (!old) return old;
-        if (old.itens.some((item) => item.id === novaObra.id)) return old;
-        return {
-          ...old,
-          total: old.total + 1,
-          itens: [novaObra, ...old.itens],
-        };
-      });
       void queryClient.invalidateQueries({ queryKey: ["obras"] });
     },
   });

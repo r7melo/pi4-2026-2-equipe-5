@@ -32,6 +32,7 @@ import {
   selecionarVisaoIntegral,
 } from "./kanbanUtils";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { cn } from "@/shared/lib/utils";
 import { useKanbanFilterStore } from "@/features/kanban/stores/useKanbanFilterStore";
 
@@ -64,7 +65,12 @@ export default function KanbanBoard({
 }: KanbanBoardProps) {
   const busca = useKanbanFilterStore((s) => s.busca);
   const categoriaFiltro = useKanbanFilterStore((s) => s.categoriaFiltro);
+  const statusFiltro = useKanbanFilterStore((s) => s.statusFiltro);
   const materialFiltro = useKanbanFilterStore((s) => s.materialFiltro);
+  const alocacaoFiltro = useKanbanFilterStore((s) => s.alocacaoFiltro);
+  const apenasAtrasadas = useKanbanFilterStore((s) => s.apenasAtrasadas);
+  const dataFimDe = useKanbanFilterStore((s) => s.dataFimDe);
+  const dataFimAte = useKanbanFilterStore((s) => s.dataFimAte);
   const exibirArquivadas = useKanbanFilterStore((s) => s.exibirArquivadas);
   const setExibirArquivadas = useKanbanFilterStore((s) => s.setExibirArquivadas);
 
@@ -117,12 +123,32 @@ export default function KanbanBoard({
       filtrarOrdenarObrasKanban(obras, {
         busca,
         categoriaFiltro,
+        statusFiltro,
         materialFiltro,
+        alocacaoFiltro,
+        alocacoesAtivasSet,
+        apenasAtrasadas,
+        dataFimDe,
+        dataFimAte,
         mapaMateriais,
         exibirArquivadas,
         somenteLeitura,
       }),
-    [obras, busca, categoriaFiltro, materialFiltro, mapaMateriais, exibirArquivadas, somenteLeitura]
+    [
+      obras,
+      busca,
+      categoriaFiltro,
+      statusFiltro,
+      materialFiltro,
+      alocacaoFiltro,
+      alocacoesAtivasSet,
+      apenasAtrasadas,
+      dataFimDe,
+      dataFimAte,
+      mapaMateriais,
+      exibirArquivadas,
+      somenteLeitura,
+    ]
   );
 
   const [itensColunas, setItensColunas] = useState<Record<StatusObra, ObraKanbanCard[]>>(() =>
@@ -431,16 +457,17 @@ export default function KanbanBoard({
                   isVisivelMobile={colunaMobileAtiva === col.id}
                   headerAction={
                     !somenteLeitura && col.id === "Concluido" && totalArquivadasConcluidas > 0 && !busca.trim() ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
-                        }}
-                        className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer"
-                        title="Alternar exibição de obras concluídas há mais de 30 dias"
-                      >
-                        {exibirArquivadas ? "Ocultar arquivadas" : `+${totalArquivadasConcluidas} arquivadas`}
-                      </button>
+                      <TooltipTexto texto="Alternar exibição de obras concluídas há mais de 30 dias">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
+                          }}
+                          className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer"
+                        >
+                          {exibirArquivadas ? "Ocultar arquivadas" : `+${totalArquivadasConcluidas} arquivadas`}
+                        </button>
+                      </TooltipTexto>
                     ) : undefined
                   }
                 />

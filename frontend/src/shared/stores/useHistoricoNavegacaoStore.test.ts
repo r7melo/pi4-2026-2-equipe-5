@@ -16,7 +16,7 @@ describe("useHistoricoNavegacaoStore", () => {
     expect(ehRotaRastreavel("/redefinir-senha")).toBe(false);
     expect(ehRotaRastreavel("/sem-permissao")).toBe(false);
     expect(ehRotaRastreavel("/cronograma/compartilhado/abc")).toBe(false);
-    expect(ehRotaRastreavel("/relatorio-publico/xyz")).toBe(false);
+    expect(ehRotaRastreavel("/relatorio-publico/xyz")).toBe(true);
     expect(ehRotaRastreavel("/kanban")).toBe(true);
     expect(ehRotaRastreavel("/configuracoes/")).toBe(true);
   });

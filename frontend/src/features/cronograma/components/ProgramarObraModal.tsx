@@ -75,7 +75,7 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
           const status = (falha as { response?: { status?: number } }).response?.status;
           operacoes.marcar(sessao, 'nova', confirmouCriacao || (enviou.current && (!status || status >= 500)) ? 'incerta' : 'livre');
           if (!deveExibirErroLocal(falha)) return;
-          setErro(mensagemEquipe(falha));
+          setErro(mensagemEquipe(falha, cliente));
           if (status === 409) void disponibilidade.refetch();
         } finally { if (!enviou.current) operacoes.marcar(sessao, 'nova', 'livre'); trava.current = false; enviou.current = false; if (sessaoOperacionalVigente(sessao)) setExecutando(false); }
       })();
@@ -203,7 +203,7 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
             <button
               type="button"
               className="underline font-medium cursor-pointer"
-              onClick={() => { void confirmarConsultaTemporal(cliente, sessaoAtual).catch(f => setErro(mensagemEquipe(f))); }}
+              onClick={() => { void confirmarConsultaTemporal(cliente, sessaoAtual).catch(f => setErro(mensagemEquipe(f, cliente))); }}
             >
               Consultar cronograma novamente
             </button>

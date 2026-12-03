@@ -8,6 +8,7 @@ import FeedbackLoading from '@/shared/components/feedback/FeedbackLoading';
 import FeedbackErro from '@/shared/components/feedback/FeedbackErro';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { SearchInput } from '@/shared/components/ui/SearchInput';
+import { TooltipTexto } from '@/shared/components/ui/TooltipTexto';
 import { useModoDisplay } from '@/shared/contexts/ModoDisplayContext';
 import { BotaoModoDisplay } from '@/shared/components/display/BotaoModoDisplay';
 import { podeVerModo } from '@/shared/lib/podeVerModo';
@@ -100,7 +101,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const mutacaoEmVoo = reagendamento.bloqueado || mutacoesAtivas > 0 || temporalBloqueado;
   const podeEditar = useCallback(() => canEdit && !reagendamento.bloqueado && podeInteragir(), [canEdit, reagendamento.bloqueado, podeInteragir]);
   const janela = useMemo(() => consulta.data?.length ? calcularJanelaProgramacoes(consulta.data) : undefined, [consulta.data]);
-  const linhas = useMemo(() => transformarTarefasGantt({ programacoesVisiveis: modo.ativo ? consulta.data : filtros.programacoesFiltradas, obras, equipes: undefined, homologacoesMap: mapaHomologacoes }), [consulta.data, filtros.programacoesFiltradas, obras, mapaHomologacoes, modo.ativo]);
+  const linhas = useMemo(() => transformarTarefasGantt({ programacoesVisiveis: modo.ativo ? consulta.data : filtros.programacoesFiltradas, obras, homologacoesMap: mapaHomologacoes }), [consulta.data, filtros.programacoesFiltradas, obras, mapaHomologacoes, modo.ativo]);
   const instaladores = useMemo(() => [...new Map((consulta.data ?? []).flatMap(p => p.equipe?.integrantes ?? []).map(i => [i.usuarioId, { id: i.usuarioId, nome: i.nome }])).values()], [consulta.data]);
   const selecionada = consulta.data?.find(p => p.id === overlays.tarefaSelecionadaId);
   const aptas = (obras ?? []).filter(o => ['Separado', 'EmAndamento', 'Assistencia'].includes(o.status ?? '') && (o.quantidadePaineis ?? 0) > 0);
@@ -166,15 +167,16 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       )}
       {podeVerModo(perfil) && modo.elegivelParaModo && <BotaoModoDisplay compacto />}
       {!modo.ativo && canEdit && Boolean(consulta.data?.length) && (
-        <button
-          type="button"
-          onClick={() => overlays.setModalCompartilharAberto(true)}
-          aria-label="Compartilhar cronograma"
-          title="Compartilhar cronograma"
-          className="controle-compacto w-7 h-7 inline-flex items-center justify-center rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-foreground-muted cursor-pointer shrink-0 transition-colors"
-        >
-          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto="Compartilhar cronograma">
+          <button
+            type="button"
+            onClick={() => overlays.setModalCompartilharAberto(true)}
+            aria-label="Compartilhar cronograma"
+            className="controle-compacto w-7 h-7 inline-flex items-center justify-center rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-foreground-muted cursor-pointer shrink-0 transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       )}
       {!modo.ativo && canEdit && (
         <button
@@ -190,7 +192,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
     </PageHeader>
     {!modo.ativo && temporalIncerta && <div role="alert" className="px-3 py-2 bg-warning-light text-warning text-sm">
       Uma alteração pode ter sido processada. Consulte o cronograma para liberar novas escritas.
-      <button type="button" className="min-h-12 px-3 underline" onClick={() => { const origem = sessao; void confirmarConsultaTemporal(cliente, origem).then(() => setErroRecuperacao('')).catch(f => { if (sessaoOperacionalVigente(origem)) setErroRecuperacao(mensagemEquipe(f)); }); }}>Consultar cronograma novamente</button>
+      <button type="button" className="min-h-12 px-3 underline" onClick={() => { const origem = sessao; void confirmarConsultaTemporal(cliente, origem).then(() => setErroRecuperacao('')).catch(f => { if (sessaoOperacionalVigente(origem)) setErroRecuperacao(mensagemEquipe(f, cliente)); }); }}>Consultar cronograma novamente</button>
       {erroRecuperacao && <p>{erroRecuperacao}</p>}
     </div>}
     {visao === 'gantt' && Boolean(consulta.data?.length) && (
@@ -237,7 +239,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       {selecionada && <ProgramacaoDrawer key={`${sessao}-${selecionada.id}`} programacao={selecionada} programacoes={consulta.data ?? []} obra={obras?.find(o => Number(o.id) === selecionada.obraId)} homologacao={mapaHomologacoes?.[selecionada.obraId]}
         canEdit={canEdit} podeEditar={podeEditar} onClose={() => overlays.setTarefaSelecionadaId(null)} onReagendar={aoReagendar} bloqueado={mutacaoEmVoo} fase={reagendamento.fase} aviso={reagendamento.aviso} renderizarAcoesObra={renderizarAcoesObra} />}
       {canEdit && <GanttCompartilharModal isOpen={overlays.modalCompartilharAberto} podeInteragir={podeEditar} onClose={() => overlays.setModalCompartilharAberto(false)} />}
-      <GanttFilterDrawer aberto={overlays.drawerFiltrosAberto} onFechar={() => overlays.setDrawerFiltrosAberto(false)} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} equipesDisponiveis={instaladores} onSalvarVisaoFavorita={salvarFiltros} />
+      <GanttFilterDrawer aberto={overlays.drawerFiltrosAberto} onFechar={() => overlays.setDrawerFiltrosAberto(false)} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} instaladoresDisponiveis={instaladores} onSalvarVisaoFavorita={salvarFiltros} />
     </>}
   </div>;
 }

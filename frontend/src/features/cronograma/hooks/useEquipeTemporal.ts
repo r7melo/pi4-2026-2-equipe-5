@@ -6,6 +6,7 @@ import { consultarDisponibilidade, consultarOcupacao, alterarEquipeTemporal } fr
 import type { AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
 import { useOperacoesTemporais } from '../stores/useOperacoesTemporais';
 import { opcoesConsultaReconciliacaoProgramacoes } from './estadoReagendamento';
+import { mensagemCronograma } from '../lib/mensagemConflito';
 
 export function useSessaoCronograma() {
   return useSyncExternalStore(assinarSessaoOperacional, capturarSessaoOperacional, capturarSessaoOperacional);
@@ -26,9 +27,8 @@ export function useOcupacao(inicio: string, fim: string, habilitada: boolean) {
     staleTime: 0, retry: false,
   });
 }
-export function mensagemEquipe(erro: unknown): string {
-  const dados = erro as { response?: { data?: { error?: { message?: string } } }; message?: string };
-  return dados.response?.data?.error?.message || dados.message || 'Não foi possível confirmar a alteração. Consulte os dados antes de tentar novamente.';
+export function mensagemEquipe(erro: unknown, cliente: QueryClient): string {
+  return mensagemCronograma(erro, cliente, 'Não foi possível confirmar a alteração. Consulte os dados antes de tentar novamente.');
 }
 /** Libera escrita só depois de um GET novo, validado e pertencente à mesma sessão. */
 export async function confirmarConsultaTemporal(cliente: QueryClient, sessao: number) {

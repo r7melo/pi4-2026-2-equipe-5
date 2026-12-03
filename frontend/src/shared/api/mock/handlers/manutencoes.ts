@@ -1,7 +1,7 @@
 import type MockAdapter from "axios-mock-adapter";
 import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import { extrairDados } from "../core/http";
-import { obterEquipesArmazenadas } from "../dados/equipes";
+import { obterProgramacoesArmazenadas } from "../dados/programacoes";
 import {
   buscarManutencaoPorIdMock,
   concluirManutencaoArmazenada,
@@ -17,17 +17,10 @@ function erroJson(
   return [status, { error: { code, message } }];
 }
 
-function resolverEquipeIdInstalador(usuario: { id?: number; equipeId?: number | null }): number {
-  try {
-    const equipes = obterEquipesArmazenadas();
-    const encontrada = equipes.find(
-      (e) => e.id === usuario.equipeId || e.membros?.some((m) => m.id === usuario.id)
-    );
-    if (encontrada) return Number(encontrada.id);
-  } catch {
-    // Fallback para testes unitários isolados sem cenário de gestão
-  }
-  return Number(usuario.equipeId ?? 0);
+function obrasDoInstalador(usuarioId: number): Set<number> {
+  return new Set(obterProgramacoesArmazenadas()
+    .filter(p => p.equipe.integrantes.some(i => i.usuarioId === usuarioId))
+    .map(p => p.obraId));
 }
 
 const mockRegistrado = new WeakSet<MockAdapter>();
@@ -54,13 +47,12 @@ export function registrarManutencoes(mock: MockAdapter): void {
       return erroJson(400, "INVALID_PARAMETER", "status deve ser Pendente ou Concluida.");
     }
 
-    const equipeId = resolverEquipeIdInstalador(usuario);
-    if (!equipeId) return [200, []];
+    const obras = obrasDoInstalador(usuario.id);
 
     const itens = obterManutencoesArmazenadas()
-      .filter((m) => m.equipeId === equipeId)
+      .filter((m) => obras.has(m.obraId))
       .filter((m) => (!statusTexto ? true : m.status === statusTexto))
-      .map(({ equipeId: _eq, servicoExecutado: _srv, ...publico }) => publico);
+      .map(({ servicoExecutado: _srv, ...publico }) => publico);
 
     return [200, itens];
   });
@@ -80,8 +72,7 @@ export function registrarManutencoes(mock: MockAdapter): void {
       return erroJson(404, "MANUTENCAO_NOT_FOUND", "Manutenção não encontrada.");
     }
 
-    const equipeId = resolverEquipeIdInstalador(usuario);
-    if (manutencao.equipeId !== equipeId) {
+    if (!obrasDoInstalador(usuario.id).has(manutencao.obraId)) {
       return erroJson(403, "ACCESS_DENIED", "Manutenção não pertence à equipe do instalador.");
     }
 
@@ -117,8 +108,7 @@ export function registrarManutencoes(mock: MockAdapter): void {
       return erroJson(404, "MANUTENCAO_NOT_FOUND", "Manutenção não encontrada.");
     }
 
-    const equipeId = resolverEquipeIdInstalador(usuario);
-    if (manutencao.equipeId !== equipeId) {
+    if (!obrasDoInstalador(usuario.id).has(manutencao.obraId)) {
       return erroJson(403, "ACCESS_DENIED", "Manutenção não pertence à equipe do instalador.");
     }
 

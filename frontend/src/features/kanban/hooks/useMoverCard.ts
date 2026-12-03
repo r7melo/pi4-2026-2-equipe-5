@@ -75,7 +75,7 @@ export function useMoverCard() {
       void queryClient.invalidateQueries({ queryKey: ["obra"] });
       void queryClient.invalidateQueries({ queryKey: ["programacoes"] });
       if (data?.emailNotificacaoEnviado) {
-        toast.info("Obra marcada como concluída! Notificação enviada por e-mail.");
+        toast.info("Obra concluída. Envio de e-mail solicitado.");
       }
     },
   });

@@ -4,7 +4,7 @@ import { useContextoUsuario } from "../hooks/useContextoUsuario";
 import { erroDaSessaoAnterior } from "@/shared/lib/sessaoOperacao";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import type { FormularioCadastroProps } from "../types/gestaoUsuarios";
 import { BotaoVisibilidadeSenha } from "@/shared/components/ui/BotaoVisibilidadeSenha";
 import { Input } from "@/shared/components/ui/Input";
 import { Button } from "@/shared/components/ui/Button";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { cadastroUsuarioSchema } from "../types/usuarios";
 import type { CadastroUsuarioEntrada, CadastroUsuarioDados } from "../types/usuarios";
 import { useCriarUsuario } from "../hooks/useUsuarios";
@@ -20,7 +21,10 @@ import { useCriarUsuario } from "../hooks/useUsuarios";
 const VALORES_INICIAIS: CadastroUsuarioEntrada = {
   nome: "", email: "", senha: "", perfil: "",
 };
-const CLASSE_SELECT = "w-full h-11 min-w-0 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 text-sm text-foreground-secondary focus:bg-surface focus:border-border-strong disabled:opacity-50";
+const OPCOES_PERFIL = [
+  { valor: "", rotulo: "Selecionar perfil" },
+  ...NOMES_PERFIS.map((nomePerfil) => ({ valor: nomePerfil, rotulo: ROTULOS_PERFIS[nomePerfil] })),
+];
 const CLASSE_LABEL = "block text-sm font-medium text-foreground-secondary";
 
 export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onSemPermissao, emModal = false, onCancelar }: FormularioCadastroProps) {
@@ -35,7 +39,7 @@ export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onS
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
-  const { register, handleSubmit, reset, setError, setFocus,
+  const { register, control, handleSubmit, reset, setError, setFocus,
     formState: { errors, isSubmitting } } = form;
   const cadastro = useCriarUsuario();
   function negarAcesso() { reset(VALORES_INICIAIS); setMostrarSenha(false); setSemPermissao(true); onSemPermissao?.(); }
@@ -149,18 +153,23 @@ export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onS
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
           <div className="space-y-1.5">
             <label htmlFor="usuario-perfil" className={CLASSE_LABEL}>Perfil de acesso</label>
-            <select
-              id="usuario-perfil"
-              required
-              autoComplete="off"
-              className={CLASSE_SELECT}
-              {...register("perfil")}
-              aria-invalid={!!errors.perfil}
-              aria-describedby={errors.perfil ? "usuario-perfil-erro" : undefined}
-            >
-              <option value="">Selecionar perfil</option>
-              {NOMES_PERFIS.map(nomePerfil => <option key={nomePerfil} value={nomePerfil}>{ROTULOS_PERFIS[nomePerfil]}</option>)}
-            </select>
+            <Controller
+              name="perfil"
+              control={control}
+              render={({ field }) => (
+                <SelectCampo
+                  id="usuario-perfil"
+                  valor={field.value}
+                  onChange={field.onChange}
+                  opcoes={OPCOES_PERFIL}
+                  tamanho="md"
+                  invalido={!!errors.perfil}
+                  ariaDescribedBy={errors.perfil ? "usuario-perfil-erro" : undefined}
+                  className="h-11 rounded-lg px-3.5"
+                  ref={field.ref}
+                />
+              )}
+            />
             {errors.perfil && (
               <p id="usuario-perfil-erro" className="text-xs text-destructive">
                 {errors.perfil.message}

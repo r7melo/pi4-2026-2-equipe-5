@@ -27,7 +27,7 @@ describe('Equipes temporais — contrato e cobertura', () => {
   it('mantém 2/2 com parcial, separa mínimo 1 e soma esforço útil', () => {
     const p=programacao(1,[1,2]); p.equipe!.integrantes[1].dataEntrada='2026-11-24';
     expect(resumirEquipe(p.equipe!,p.dataInicio,p.dataFim)).toEqual({vinculadas:2,minima:1,faltantes:1,esforcoUtil:5});
-    const [task]=transformarTarefasGantt({programacoesVisiveis:[p],obras:[],equipes:[]});
+    const [task]=transformarTarefasGantt({programacoesVisiveis:[p],obras:[]});
     expect(task.equipeRotulo).toBe('2/2'); expect(task.pessoasFaltantes).toBe(1); expect(task.type).toBe('task');
   });
   it('esforço fim de semana é zero e saída é inclusiva', () => {
@@ -40,7 +40,7 @@ describe('Equipes temporais — contrato e cobertura', () => {
   it('equipe vazia fica incompleta e não cria grupo fixo', () => {
     const p=programacao(1,[]);
     expect(resumirEquipe(p.equipe!,p.dataInicio,p.dataFim)).toEqual({vinculadas:0,minima:0,faltantes:2,esforcoUtil:0});
-    expect(transformarTarefasGantt({programacoesVisiveis:[p],obras:[],equipes:undefined})).toHaveLength(1);
+    expect(transformarTarefasGantt({programacoesVisiveis:[p],obras:[]})).toHaveLength(1);
   });
   it('lista exatamente os dias úteis descobertos em diasComFaltaCobertura', () => {
     const p = programacao(1, [1, 2], '2026-11-23', '2026-11-27');

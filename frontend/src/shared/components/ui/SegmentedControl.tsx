@@ -1,3 +1,7 @@
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/shared/components/shadcn/toggle-group";
 import { cn } from "@/shared/lib/utils";
 
 export interface OpcaoSegmentedControl<T extends string> {
@@ -28,14 +32,17 @@ export function SegmentedControl<T extends string>({
   const isXs = tamanho === "xs";
 
   return (
-    <div
-      role="group"
+    <ToggleGroup<T>
+      value={[valor]}
+      onValueChange={(valores) => {
+        const proximo = valores[0];
+        if (proximo !== undefined) onChange(proximo);
+      }}
       aria-label={ariaLabel}
       className={cn(
-        "items-center p-0.5 rounded-md bg-muted border border-border-subtle",
         larguraTotal ? "grid w-full" : "inline-flex gap-0.5 shrink-0",
         isXs && !larguraTotal && "h-7",
-        className
+        className,
       )}
       style={
         larguraTotal
@@ -43,26 +50,15 @@ export function SegmentedControl<T extends string>({
           : undefined
       }
     >
-      {opcoes.map((op) => {
-        const ativo = valor === op.valor;
-        return (
-          <button
-            key={op.valor}
-            type="button"
-            aria-pressed={ativo}
-            onClick={() => onChange(op.valor)}
-            className={cn(
-              "controle-compacto rounded text-[11px] transition-colors cursor-pointer whitespace-nowrap",
-              isXs ? "h-full px-1.5 sm:px-2" : "py-1 px-2",
-              ativo
-                ? "bg-surface text-foreground shadow-2xs font-semibold"
-                : "text-muted-foreground font-medium hover:text-foreground"
-            )}
-          >
-            {op.rotulo}
-          </button>
-        );
-      })}
-    </div>
+      {opcoes.map((op) => (
+        <ToggleGroupItem
+          key={op.valor}
+          value={op.valor}
+          className={cn(isXs ? "h-full px-1.5 sm:px-2" : "py-1 px-2")}
+        >
+          {op.rotulo}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }

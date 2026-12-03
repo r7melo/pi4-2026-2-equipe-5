@@ -20,7 +20,7 @@ export function recalcularEquipe(e: EquipeTemporal): EquipeTemporal {
 export function disponibilidadeTemporal(inicio: string, fim: string) {
   const progs = obterProgramacoesArmazenadas();
   return instaladoresEfetivos().map(i => {
-    const ocupacoes = progs.flatMap(p => p.equipe!.integrantes.filter(m => m.usuarioId === i.id && m.dataEntrada <= fim && m.dataSaida >= inicio)
+    const ocupacoes = progs.flatMap(p => p.equipe.integrantes.filter(m => m.usuarioId === i.id && m.dataEntrada <= fim && m.dataSaida >= inicio)
       .map(m => ({ obraId: p.obraId, dataInicio: m.dataEntrada, dataFim: m.dataSaida })));
     return { usuarioId: i.id, nome: i.nome, ocupado: ocupacoes.length > 0, ocupacoes };
   });
@@ -28,7 +28,7 @@ export function disponibilidadeTemporal(inicio: string, fim: string) {
 function garantirLivre(usuarioId: number, inicio: string, fim: string, idIgnorado?: number) {
   for (const p of obterProgramacoesArmazenadas()) {
     if (p.id === idIgnorado) continue;
-    if (p.equipe!.integrantes.some(i => i.usuarioId === usuarioId && i.dataEntrada <= fim && i.dataSaida >= inicio)) {
+    if (p.equipe.integrantes.some(i => i.usuarioId === usuarioId && i.dataEntrada <= fim && i.dataSaida >= inicio)) {
       const nome = instaladoresEfetivos().find(i => i.id === usuarioId)?.nome || 'Instalador';
       throw new FalhaEquipeTemporal(409, 'SCHEDULE_CONFLICT', `${nome} já está na obra ${p.obraId}, de ${p.dataInicio} a ${p.dataFim}.`);
     }
@@ -56,7 +56,7 @@ export function criarProgramacaoTemporal(payload: CriarProgramacaoPayload) {
 export function alterarEquipeMock(id: number, alteracao: AlteracaoEquipeTemporal) {
   const progs=obterProgramacoesArmazenadas(), p=progs.find(item=>item.id===id);
   if (!p) throw new FalhaEquipeTemporal(404,'PROGRAMACAO_NOT_FOUND','Programação não encontrada.');
-  const e=p.equipe!;
+  const e=p.equipe;
   if (alteracao.tipo==='previstas') {
     if (!Number.isInteger(alteracao.pessoasPrevistas) || alteracao.pessoasPrevistas<1) falhar('Pessoas previstas deve ser um inteiro positivo.');
     e.pessoasPrevistas=alteracao.pessoasPrevistas;
@@ -90,8 +90,8 @@ export function ocupacaoTemporal(inicio: string, fim: string): OcupacaoGantt {
     if(diaUtilCivil(dia)) {
       const alocados=new Set<number>(); let faltantes=0;
       for(const p of progs.filter(item=>item.dataInicio<=dia&&item.dataFim>=dia)) {
-        const membros=p.equipe!.integrantes.filter(i=>dias.has(i.usuarioId)&&i.dataEntrada<=dia&&i.dataSaida>=dia);
-        faltantes+=Math.max(0,p.equipe!.pessoasPrevistas-membros.length);
+        const membros=p.equipe.integrantes.filter(i=>dias.has(i.usuarioId)&&i.dataEntrada<=dia&&i.dataSaida>=dia);
+        faltantes+=Math.max(0,p.equipe.pessoasPrevistas-membros.length);
         membros.forEach(i=>{if(dias.has(i.usuarioId)) alocados.add(i.usuarioId);});
       }
       alocados.forEach(id=>dias.set(id,dias.get(id)!+1));

@@ -10,7 +10,6 @@ const edicao = z.object({
   nome: z.string(),
   email: z.string().max(200).optional(),
   perfil: z.string(),
-  equipeId: z.number().int().positive().nullable().optional(),
   revisao: revisao.optional(),
 }).strict();
 const status = z.object({ ativo: z.boolean(), revisao: revisao.optional() }).strict();

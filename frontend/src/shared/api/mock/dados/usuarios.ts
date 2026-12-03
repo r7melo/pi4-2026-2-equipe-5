@@ -1,7 +1,6 @@
 import type { Usuario } from "@/shared/types/autorizacao";
 import { z } from "zod";
-import { lerGestao, gravarGestao, equipeGestaoSchema } from "./estadoGestao";
-import { obterEquipesArmazenadas } from "./equipes";
+import { lerGestao, gravarGestao } from "./estadoGestao";
 
 export type MockUsuario = Usuario & { ativo?: boolean };
 
@@ -16,7 +15,6 @@ export const MOCK_USUARIOS: Record<string, MockUsuario> = {
       nomePerfil: "Administrador",
       permissoes: ["*"],
     },
-    equipeId: null,
   },
   "engenharia@zlengenharia.com": {
     id: 2,
@@ -27,7 +25,6 @@ export const MOCK_USUARIOS: Record<string, MockUsuario> = {
       nomePerfil: "Engenharia",
       permissoes: ["obras:criar", "obras:mover", "programacoes:editar"],
     },
-    equipeId: null,
   },
   "financeiro@zl.com.br": {
     id: 3,
@@ -38,7 +35,6 @@ export const MOCK_USUARIOS: Record<string, MockUsuario> = {
       nomePerfil: "Financeiro",
       permissoes: ["financeiro:visualizar", "relatorios:visualizar"],
     },
-    equipeId: null,
   },
   "instalador@zl.com.br": {
     id: 4,
@@ -49,7 +45,6 @@ export const MOCK_USUARIOS: Record<string, MockUsuario> = {
       nomePerfil: "InstaladorCampo",
       permissoes: ["obras:visualizar", "materiais:confirmar"],
     },
-    equipeId: 3,
   },
 };
 
@@ -76,10 +71,7 @@ const cadastroUsuarioMockSchema = z.object({
     return tamanho >= 6 && tamanho <= 72;
   }),
   perfil: perfilUsuarioMockSchema,
-  equipeId: idUsuarioMockSchema.nullable().default(null),
-}).transform((dados) => ({
-  ...dados, equipeId: dados.perfil === "InstaladorCampo" ? dados.equipeId : null,
-}));
+});
 
 const usuarioPersistidoMockSchema = z.object({
   id: idUsuarioMockSchema,
@@ -87,14 +79,9 @@ const usuarioPersistidoMockSchema = z.object({
   email: z.string().max(200).regex(EMAIL_USUARIO)
     .refine((email) => email === email.trim().toLowerCase()),
   perfil: perfilUsuarioMockSchema,
-  equipeId: idUsuarioMockSchema.nullable(),
   ativo: z.literal(true),
   senhaHash: z.string().regex(/^[a-f0-9]{64}$/),
-}).strict().superRefine((usuario, ctx) => {
-  if (usuario.perfil !== "InstaladorCampo" && usuario.equipeId !== null) {
-    ctx.addIssue({ code: "custom", path: ["equipeId"], message: "Vínculo de equipe inválido." });
-  }
-});
+}).strict();
 
 export type UsuarioPersistidoMock = z.infer<typeof usuarioPersistidoMockSchema>;
 
@@ -124,17 +111,8 @@ export function obterUsuariosCriados(): UsuarioPersistidoMock[] {
 export function salvarUsuariosCriados(usuarios: UsuarioPersistidoMock[]): void {
   try {
     const validados = validarUsuariosPersistidosMock(usuarios);
-    const anteriores = obterUsuariosCriados();
     const estado = lerGestao();
     estado.novos = validados;
-    const equipes = structuredClone(obterEquipesArmazenadas());
-    for (const u of estado.novos.filter(candidato => !anteriores.some(a => a.id === candidato.id))) {
-      if (u.perfil !== "InstaladorCampo" || u.equipeId === null) continue;
-      const equipe = equipes.find(e => e.id === u.equipeId);
-      if (!equipe) throw new Error("Equipe indisponível.");
-      equipe.membros = [...(equipe.membros ?? []).filter(m => m.id !== u.id), { id: u.id, nome: u.nome }];
-    }
-    estado.equipes = equipes.map(e => equipeGestaoSchema.parse(e));
     gravarGestao(estado);
   } catch {
     throw new Error("Não foi possível salvar os usuários simulados.");
@@ -156,7 +134,6 @@ export function usuarioPersistidoParaMock(usuario: UsuarioPersistidoMock): MockU
   return {
     id: usuario.id, nome: usuario.nome, email: usuario.email,
     perfil: { ...perfil, permissoes: [...perfil.permissoes] },
-    equipeId: usuario.equipeId,
   };
 }
 
@@ -173,7 +150,6 @@ export function listarContasBaseMock(): MockUsuario[] {
     resultado.push(Object.assign({}, base, {
       nome: alterado.nome,
       email: alterado.email,
-      equipeId: alterado.equipeId,
       ativo: alterado.ativo,
       perfil: Object.assign({}, PERFIS_USUARIOS_MOCK[alterado.perfil]),
     }));
@@ -184,9 +160,4 @@ export function listarContasBaseMock(): MockUsuario[] {
 export function buscarUsuarioPorEmailMock(email: string): MockUsuario | undefined {
   const alvo = email.trim().toLowerCase();
   return listarContasBaseMock().find((usuario) => usuario.email.toLowerCase() === alvo);
-}
-
-export function equipeExisteParaUsuarioMock(equipeId: number | null): boolean {
-  if (equipeId === null) return true;
-  return obterEquipesArmazenadas().some((equipe) => equipe.id === equipeId);
 }

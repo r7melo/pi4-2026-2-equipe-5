@@ -57,7 +57,7 @@ describe("GanttFiltroPeriodo (DateRangePickerBR)", () => {
     ]) {
       const html = renderizar(props);
       expect(html).toContain('aria-label="Limpar filtro de período"');
-      expect(html).toContain('title="Limpar filtro de período"');
+      expect(html).toContain('data-slot="tooltip-trigger"');
     }
   });
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import KanbanQuickFilters from "../components/KanbanQuickFilters";
+import KanbanFilterDrawer from "../components/KanbanFilterDrawer";
 
 function criarSessionStorageStub() {
   const dados = new Map<string, string>();
@@ -23,7 +23,7 @@ function criarSessionStorageStub() {
   } satisfies Storage;
 }
 
-describe("useKanbanFilterStore e KanbanQuickFilters (RN-110-01 / RN-110-02)", () => {
+describe("useKanbanFilterStore e KanbanFilterDrawer (RN-110-01 / RN-110-02)", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.stubGlobal("sessionStorage", criarSessionStorageStub());
@@ -84,7 +84,7 @@ describe("useKanbanFilterStore e KanbanQuickFilters (RN-110-01 / RN-110-02)", ()
 
   it("marca ícone Filter com aria-hidden e não renderiza badge 0 quando apenas temLimpezaDisponivel é verdadeiro", () => {
     const html = renderToStaticMarkup(
-      createElement(KanbanQuickFilters, {
+      createElement(KanbanFilterDrawer, {
         categoriaFiltro: "",
         setCategoriaFiltro: () => {},
         materialFiltro: "",

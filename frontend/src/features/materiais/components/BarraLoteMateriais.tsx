@@ -1,10 +1,20 @@
 import { useState, type KeyboardEvent, type FocusEvent } from "react";
 import { Clock, ShoppingCart, Truck, CheckCircle, Wrench, Trash2, X } from "lucide-react";
 import type { StatusLogistico } from "@/shared/types/materiais";
-import { STATUS_LOGISTICO_OPCOES } from "@/shared/constants/statusLogistico";
+import type { MetaStatusLogistico } from "@/shared/constants/statusLogistico";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
+
+// Aumentação local para o atributo HTML padrão focusgroup (toolbar A11y).
+declare module "react" {
+  interface HTMLAttributes<T> {
+    focusgroup?: string;
+  }
+}
 
 interface BarraLoteMateriaisProps {
   podeAlterarStatus: boolean;
+  etapasPermitidas: ReadonlyArray<MetaStatusLogistico>;
+  podeExcluir: boolean;
   onAplicarStatus: (status: StatusLogistico) => void;
   onSolicitarExclusao: () => void;
   onLimparSelecao: () => void;
@@ -20,6 +30,8 @@ const ICONE_POR_STATUS: Partial<Record<StatusLogistico, typeof ShoppingCart>> = 
 
 export function BarraLoteMateriais({
   podeAlterarStatus,
+  etapasPermitidas,
+  podeExcluir,
   onAplicarStatus,
   onSolicitarExclusao,
   onLimparSelecao,
@@ -27,8 +39,8 @@ export function BarraLoteMateriais({
   const [indiceFoco, setIndiceFoco] = useState(0);
   const suportaFocusgroupNativo =
     typeof HTMLElement !== "undefined" && "focusGroup" in HTMLElement.prototype;
-  const etapasLote = podeAlterarStatus ? STATUS_LOGISTICO_OPCOES : [];
-  const totalBotoes = etapasLote.length + 2;
+  const etapasLote = podeAlterarStatus ? etapasPermitidas : [];
+  const totalBotoes = etapasLote.length + (podeExcluir ? 1 : 0) + 1;
   const indiceAtivo = indiceFoco < totalBotoes ? indiceFoco : 0;
 
   const tabIndexFallback = (idx: number) =>
@@ -70,7 +82,7 @@ export function BarraLoteMateriais({
   };
 
   const indiceExcluir = etapasLote.length;
-  const indiceLimpar = etapasLote.length + 1;
+  const indiceLimpar = etapasLote.length + (podeExcluir ? 1 : 0);
 
   return (
     <div
@@ -81,7 +93,7 @@ export function BarraLoteMateriais({
       onFocusCapture={suportaFocusgroupNativo ? undefined : handleFocusCapture}
       onKeyDown={suportaFocusgroupNativo ? undefined : handleKeyDown}
     >
-      {podeAlterarStatus && (
+      {etapasLote.length > 0 && (
         <>
           <div
             role="group"
@@ -92,18 +104,18 @@ export function BarraLoteMateriais({
               const Icone = ICONE_POR_STATUS[valor] ?? ShoppingCart;
               const tituloAcao = `Definir selecionados como ${rotulo}`;
               return (
-                <button
-                  key={valor}
-                  type="button"
-                  data-toolbar-index={idx}
-                  tabIndex={tabIndexFallback(idx)}
-                  onClick={() => onAplicarStatus(valor)}
-                  className={`controle-compacto w-7 h-7 rounded-full border flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer ${classeBotaoLote}`}
-                  title={tituloAcao}
-                  aria-label={tituloAcao}
-                >
-                  <Icone className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                <TooltipTexto key={valor} texto={tituloAcao}>
+                  <button
+                    type="button"
+                    data-toolbar-index={idx}
+                    tabIndex={tabIndexFallback(idx)}
+                    onClick={() => onAplicarStatus(valor)}
+                    className={`controle-compacto w-7 h-7 rounded-full border flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer ${classeBotaoLote}`}
+                    aria-label={tituloAcao}
+                  >
+                    <Icone className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </TooltipTexto>
               );
             })}
           </div>
@@ -121,29 +133,33 @@ export function BarraLoteMateriais({
         aria-label="Exclusão e limpeza da seleção"
         className="flex items-center gap-1"
       >
-        <button
-          type="button"
-          data-toolbar-index={indiceExcluir}
-          tabIndex={tabIndexFallback(indiceExcluir)}
-          onClick={onSolicitarExclusao}
-          className="controle-compacto w-7 h-7 rounded-full border border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
-          title="Excluir insumos selecionados"
-          aria-label="Excluir insumos selecionados"
-        >
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        {podeExcluir && (
+          <TooltipTexto texto="Excluir insumos selecionados">
+            <button
+              type="button"
+              data-toolbar-index={indiceExcluir}
+              tabIndex={tabIndexFallback(indiceExcluir)}
+              onClick={onSolicitarExclusao}
+              className="controle-compacto w-7 h-7 rounded-full border border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
+              aria-label="Excluir insumos selecionados"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </TooltipTexto>
+        )}
 
-        <button
-          type="button"
-          data-toolbar-index={indiceLimpar}
-          tabIndex={tabIndexFallback(indiceLimpar)}
-          onClick={onLimparSelecao}
-          className="controle-compacto w-7 h-7 rounded-full border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
-          title="Desmarcar seleção"
-          aria-label="Desmarcar seleção"
-        >
-          <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto="Desmarcar seleção">
+          <button
+            type="button"
+            data-toolbar-index={indiceLimpar}
+            tabIndex={tabIndexFallback(indiceLimpar)}
+            onClick={onLimparSelecao}
+            className="controle-compacto w-7 h-7 rounded-full border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
+            aria-label="Desmarcar seleção"
+          >
+            <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       </div>
     </div>
   );

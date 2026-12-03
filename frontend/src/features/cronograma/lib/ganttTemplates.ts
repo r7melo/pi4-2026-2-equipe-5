@@ -70,7 +70,7 @@ export function configurarTemplatesGantt(
       if (task.materialPronto === false) {
         return "gantt-material-pendente";
       }
-      const indice = (Number(task.equipeId) % 8) || 8;
+      const indice = (Number(task.obraId) % 8) || 8;
       return `gantt-color-${indice}`;
     };
 

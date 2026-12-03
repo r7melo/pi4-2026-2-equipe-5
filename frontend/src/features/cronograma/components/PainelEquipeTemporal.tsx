@@ -1,4 +1,5 @@
 import { useCallback, useId, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { IntegranteTemporal, AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
@@ -35,6 +36,7 @@ export function PainelEquipeTemporal({
   variante = 'cronograma',
 }: PainelEquipeTemporalProps) {
   const prefixo = useId();
+  const cliente = useQueryClient();
   const [previstas, setPrevistas] = useState(String(p?.equipe?.pessoasPrevistas ?? 1));
   const [usuarioId, setUsuarioId] = useState('');
   const [entrada, setEntrada] = useState(() => p?.dataInicio ?? '');
@@ -116,7 +118,7 @@ export function PainelEquipeTemporal({
       if (!sessaoOperacionalVigente(sessao) || !verificarPermissao()) return;
       setSucesso('Equipe atualizada.'); setEdicao(null); setUsuarioId(''); setRemocao(null);
     } catch (falha) {
-      if (sessaoOperacionalVigente(sessao) && verificarPermissao()) { setErro(mensagemEquipe(falha)); void consulta.refetch(); }
+      if (sessaoOperacionalVigente(sessao) && verificarPermissao()) { setErro(mensagemEquipe(falha, cliente)); void consulta.refetch(); }
     }
   }
 
@@ -327,7 +329,7 @@ export function PainelEquipeTemporal({
           )}
         </div>
       </form>
-      {mutacao.incerta && <div role="alert" className="text-xs text-warning space-y-1"><p>A alteração pode ter sido processada. Consulte os dados antes de repetir.</p><button type="button" className="underline cursor-pointer" onClick={() => { void mutacao.reconciliar().catch(f => setErro(mensagemEquipe(f))); }}>Consultar equipe novamente</button></div>}
+      {mutacao.incerta && <div role="alert" className="text-xs text-warning space-y-1"><p>A alteração pode ter sido processada. Consulte os dados antes de repetir.</p><button type="button" className="underline cursor-pointer" onClick={() => { void mutacao.reconciliar().catch(f => setErro(mensagemEquipe(f, cliente))); }}>Consultar equipe novamente</button></div>}
     </>}
     {erro && <p role="alert" className="text-xs text-destructive font-medium">{erro}</p>}
     {sucesso && <p role="status" className="text-xs text-success font-medium">{sucesso}</p>}
