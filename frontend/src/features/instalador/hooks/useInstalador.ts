@@ -8,30 +8,27 @@ import {
   listarManutencoesInstalador,
   obterDetalhesInstalacao,
 } from "../services/instalador";
-import type {
-  ConcluirManutencaoPayload,
-  CriarComentarioManutencaoPayload,
-  InstalacaoDetalhe,
-  InstalacaoItemResumo,
-  ManutencaoInstalador,
-  StatusManutencao,
-} from "../types/instalador";
+import type { InstalacaoDetalhe, InstalacaoItemResumo } from "../types/instalador";
+import type { ConcluirManutencaoPayload, CriarComentarioManutencaoPayload, ManutencaoInstalador, StatusManutencao } from "@/shared/types/instalador";
 
 export function useInstalacoesInstalador() {
+  const sessao = capturarSessaoOperacional();
   return useQuery<InstalacaoItemResumo[]>({
-    queryKey: ["instalacoes-instalador"],
-    queryFn: listarInstalacoes,
-    staleTime: 1000 * 30, // 30 segundos
+    queryKey: ["instalacoes-instalador", sessao],
+    queryFn: ({ signal }) => listarInstalacoes(sessao, signal),
+    enabled: sessao > 0,
+    staleTime: 1000 * 30,
   });
 }
 
 export function useDetalhesInstalacao(obraId?: number | null) {
+  const sessao = capturarSessaoOperacional();
   return useQuery<InstalacaoDetalhe>({
-    queryKey: ["instalacao-detalhe", obraId],
-    queryFn: () =>
-      obraId ? obterDetalhesInstalacao(obraId) : Promise.reject(new Error("ID de obra inválido")),
-    enabled: typeof obraId === "number" && obraId > 0,
-    staleTime: 1000 * 60, // 1 minuto
+    queryKey: ["instalacao-detalhe", obraId, sessao],
+    queryFn: ({ signal }) =>
+      obraId ? obterDetalhesInstalacao(obraId, sessao, signal) : Promise.reject(new Error("ID de obra inválido")),
+    enabled: typeof obraId === "number" && obraId > 0 && sessao > 0,
+    staleTime: 1000 * 60,
   });
 }
 

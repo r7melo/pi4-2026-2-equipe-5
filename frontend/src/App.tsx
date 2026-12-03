@@ -12,7 +12,7 @@ import { statusHttp } from "@/shared/lib/sessaoOperacao";
 import { Kanban, Equipes } from "@/composition/RotasOperacionais";
 import CadastrarObra from "@/features/obras/pages/CadastrarObra";
 import AndamentoHomologacao from "@/features/homologacao/pages/AndamentoHomologacao";
-import LinkInstaladores from "@/features/materiais/pages/LinkInstaladores";
+import LinkInstaladores from "@/features/instalador/pages/LinkInstaladores";
 import DetalheObra from "@/features/obras/pages/DetalheObra";
 import MateriaisObra from "@/features/materiais/pages/MateriaisObra";
 import { Relatorios } from "@/composition/RotasRelatorios";
@@ -82,7 +82,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
           </Route>
 
           {/* Rota Mobile Standalone (layout próprio, sem Sidebar) */}
-          <Route element={<ProtectedRoute allowedRoles={["Administrador", "InstaladorCampo"]} />}>
+          <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
             <Route path="/linkparainstaladores" element={<LinkInstaladores />} />
           </Route>
 

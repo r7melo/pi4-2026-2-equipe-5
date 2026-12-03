@@ -1,16 +1,8 @@
 import axios from "axios";
 import { api } from "@/shared/api/api";
 import { capturarSessaoOperacional, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
-import type {
-  ComentarioManutencaoResposta,
-  ConcluirManutencaoPayload,
-  CriarComentarioManutencaoPayload,
-  InstalacaoDetalhe,
-  InstalacaoItemResumo,
-  ManutencaoConcluidaResposta,
-  ManutencaoInstalador,
-  StatusManutencao,
-} from "../types/instalador";
+import type { InstalacaoDetalhe, InstalacaoItemResumo } from "../types/instalador";
+import type { ComentarioManutencaoResposta, ConcluirManutencaoPayload, CriarComentarioManutencaoPayload, ManutencaoConcluidaResposta, ManutencaoInstalador, StatusManutencao } from "@/shared/types/instalador";
 
 async function executarNaSessao<T>(
   sessao: number | undefined,
@@ -41,15 +33,23 @@ export function extrairMensagemErroInstalador(erro: unknown, fallback: string): 
 }
 
 /** GET /api/instalador/instalacoes — Rota #37 do Contrato Oficial */
-export async function listarInstalacoes(): Promise<InstalacaoItemResumo[]> {
-  const { data } = await api.get<InstalacaoItemResumo[]>("/instalador/instalacoes");
-  return data;
+export function listarInstalacoes(sessao?: number, signal?: AbortSignal): Promise<InstalacaoItemResumo[]> {
+  return executarNaSessao(sessao, async (origem) => {
+    const { data } = await api.get<InstalacaoItemResumo[]>("/instalador/instalacoes", {
+      sessao403: origem, politica401: "sessao", suprimirToast403: true, signal,
+    });
+    return data;
+  });
 }
 
 /** GET /api/instalador/instalacoes/{obraId} — Rota #38 do Contrato Oficial */
-export async function obterDetalhesInstalacao(obraId: number): Promise<InstalacaoDetalhe> {
-  const { data } = await api.get<InstalacaoDetalhe>(`/instalador/instalacoes/${obraId}`);
-  return data;
+export function obterDetalhesInstalacao(obraId: number, sessao?: number, signal?: AbortSignal): Promise<InstalacaoDetalhe> {
+  return executarNaSessao(sessao, async (origem) => {
+    const { data } = await api.get<InstalacaoDetalhe>(`/instalador/instalacoes/${obraId}`, {
+      sessao403: origem, politica401: "sessao", suprimirToast403: true, signal,
+    });
+    return data;
+  });
 }
 
 /** GET /api/instalador/manutencoes — Rota #39 do Contrato Oficial */

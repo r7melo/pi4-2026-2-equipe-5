@@ -2,7 +2,8 @@ import { useId, useLayoutEffect, useMemo, useRef, type FormEvent } from "react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
 import { opcoesTransicaoMaterial, obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
-import { formatarMoeda } from "@/shared/lib/moeda";
+import { opcoesCatalogoMaterial } from "../lib/editorMaterial";
+import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
@@ -21,6 +22,8 @@ interface FormularioMaterialCompactoProps {
   podeVerValores?: boolean;
   produtosCatalogo?: Produto[];
   carregandoCatalogo?: boolean;
+  erroCatalogo: boolean;
+  onRecarregarCatalogo: () => void;
   formProdutoId?: number | null;
   onFormProdutoIdChange: (produtoId: number | null, produto?: Produto) => void;
   formTipo: string;
@@ -42,6 +45,8 @@ export function FormularioMaterialCompacto({
   podeVerValores = false,
   produtosCatalogo = LISTA_PRODUTOS_VAZIA,
   carregandoCatalogo = false,
+  erroCatalogo,
+  onRecarregarCatalogo,
   formProdutoId = null,
   onFormProdutoIdChange,
   formTipo,
@@ -65,18 +70,7 @@ export function FormularioMaterialCompacto({
   );
 
   const opcoesCatalogo: OpcaoCombobox[] = useMemo(
-    () =>
-      produtosCatalogo.map((prod) => ({
-        valor: String(prod.id),
-        rotulo: prod.nome,
-        subtitulo: `${prod.tipo ? `${prod.tipo} · ` : ""}Unidade: ${prod.unidade}${
-          podeVerValores && typeof prod.precoUnitario === "number"
-            ? ` · ${formatarMoeda(prod.precoUnitario)}`
-            : ""
-        }`,
-        textoBusca: [prod.nome, prod.tipo, prod.unidade].filter(Boolean).join(" "),
-      })),
-    [podeVerValores, produtosCatalogo]
+    () => opcoesCatalogoMaterial(produtosCatalogo, podeVerValores), [produtosCatalogo, podeVerValores]
   );
 
   useLayoutEffect(() => {
@@ -119,6 +113,9 @@ export function FormularioMaterialCompacto({
         </button>
       </div>
 
+      {!itemEmEdicao && erroCatalogo && (
+        <FeedbackErro mensagem="Não foi possível carregar o catálogo de produtos." onTentarNovamente={onRecarregarCatalogo} />
+      )}
       {falha && (
         <AlertBanner
           id={erroId}

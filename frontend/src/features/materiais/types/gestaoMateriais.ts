@@ -1,12 +1,5 @@
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 
-// Aumentação local para o atributo HTML padrão focusgroup (toolbar A11y).
-declare module "react" {
-  interface HTMLAttributes<T> {
-    focusgroup?: string;
-  }
-}
-
 export type AtualizarMaterialPayload = Partial<
   Pick<Material, "quantidade" | "quantidadeUtilizada" | "statusLogistico">
 >;

@@ -4,6 +4,13 @@ import type { StatusLogistico } from "@/shared/types/materiais";
 import type { MetaStatusLogistico } from "@/shared/constants/statusLogistico";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 
+// Aumentação local para o atributo HTML padrão focusgroup (toolbar A11y).
+declare module "react" {
+  interface HTMLAttributes<T> {
+    focusgroup?: string;
+  }
+}
+
 interface BarraLoteMateriaisProps {
   podeAlterarStatus: boolean;
   etapasPermitidas: ReadonlyArray<MetaStatusLogistico>;

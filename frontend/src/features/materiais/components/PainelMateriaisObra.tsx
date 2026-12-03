@@ -1,7 +1,6 @@
-import { useState, useMemo } from "react";
+import { useId } from "react";
 import { Link } from "react-router";
 import { ExternalLink, Plus, X, Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
@@ -9,29 +8,10 @@ import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
-import { deveExibirErroLocal, statusHttp } from "@/shared/lib/sessaoOperacao";
 import { cn } from "@/shared/lib/utils";
-import type { Material, StatusLogistico } from "@/shared/types/materiais";
-import { opcoesTransicaoMaterial, obterMetaStatusLogistico, podeAlterarQuantidadeMaterial, podeExcluirMaterial, statusPermitidosLote, planejarLoteStatus, MENSAGEM_MATERIAL_JA_COMPRADO } from "@/shared/constants/statusLogistico";
-import {
-  useMateriais,
-  useProdutosCatalogoAtivos,
-  useAdicionarMaterial,
-  useAtualizarDadosMaterial,
-  useAtualizarStatusMaterial,
-  useLoteMateriais,
-} from "../hooks/useMateriais";
-import { useAuthStore } from "@/shared/stores/useAuthStore";
+import { opcoesTransicaoMaterial, obterMetaStatusLogistico, podeAlterarQuantidadeMaterial, podeExcluirMaterial } from "@/shared/constants/statusLogistico";
 import { formatarMoeda } from "@/shared/lib/moeda";
-import { MENSAGEM_ERRO_403_MATERIAL, useSessaoMontadaMaterial } from "../hooks/useSessaoMontadaMaterial";
-import {
-  validarFormularioMaterial,
-  type CampoValidacaoMaterial,
-  type FalhaValidacaoMaterial,
-  type ValidadeInputMaterial,
-} from "../lib/validacaoMaterial";
-import type { LoteMateriais } from "../types/gestaoMateriais";
-import { AvancoMaterialInterrompido } from "../services/materiais";
+import { usePainelMateriais } from "../hooks/usePainelMateriais";
 import { FormularioMaterialCompacto } from "./FormularioMaterialCompacto";
 import { BarraLoteMateriais } from "./BarraLoteMateriais";
 
@@ -46,256 +26,34 @@ export function PainelMateriaisObra({
   somenteLeitura = true,
   podeAlterarStatus = false,
 }: PainelMateriaisObraProps) {
-  const podeEditar = !somenteLeitura;
-  const podeMudarStatus = podeEditar && podeAlterarStatus;
-  const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
-  const podeVerValores = perfil === "Administrador" || perfil === "Financeiro";
+  const selecaoId = useId();
+  const painel = usePainelMateriais(obraId, somenteLeitura, podeAlterarStatus);
+  const { ocupado } = painel;
+  const {
+    isLoading, isError, refetch, listaMateriais,
+  } = painel.consulta;
+  const {
+    podeEditar, podeMudarStatus, perfil, podeVerValores,
+  } = painel.permissoes;
+  const {
+    todosSelecionados, toggleSelecionarTodos, temSelecao, itensSelecionados, limparSelecao,
+    toggleSelecionarItem,
+  } = painel.selecao;
+  const {
+    formularioAberto, abrirFormCriacao, itemEmEdicao, produtosCatalogo, carregandoCatalogo, erroCatalogo,
+    recarregarCatalogo, formProdutoId, setFormProdutoId, setFormTipo, formTipo, formQuantidade,
+    setFormQuantidade, formStatus, setFormStatus, criando, editando, falha, limparFalhaCampo,
+    handleSalvarFormulario, fecharFormulario, abrirFormEdicao,
+  } = painel.formulario;
+  const {
+    lotePendente, solicitarExclusaoIndividual, etapasPermitidas, exclusaoPermitida,
+    handleAplicarStatusEmLote, solicitarExclusaoLote, loteStatus, setLoteStatus, planoStatus, processarLote,
+    dialogoExclusaoAberto, setDialogoExclusaoAberto, idsParaExcluir, preservadosExclusao, executarExclusao,
+  } = painel.lote;
+  const {
+    handleAlterarStatusIndividual, mudandoStatus,
+  } = painel.status;
 
-  const { data: materiais, isLoading, isError, refetch } = useMateriais(obraId);
-  const { mutateAsync: adicionarMaterial, isPending: criando } = useAdicionarMaterial();
-  const { mutateAsync: atualizarDadosMaterial, isPending: editando } = useAtualizarDadosMaterial();
-  const { mutateAsync: atualizarStatus, isPending: mudandoStatus } = useAtualizarStatusMaterial();
-  const { mutateAsync: executarLote, isPending: lotePendente } = useLoteMateriais();
-  const ocupado = criando || editando || mudandoStatus || lotePendente;
-
-  const { vigente, iniciarOperacao, liberarOperacao, informarErro } = useSessaoMontadaMaterial();
-
-  const [itensSelecionados, setItensSelecionados] = useState<Set<number>>(new Set());
-  const [formularioAberto, setFormularioAberto] = useState(false);
-  const [itemEmEdicao, setItemEmEdicao] = useState<Material | null>(null);
-
-  const [formProdutoId, setFormProdutoId] = useState<number | null>(null);
-  const [formTipo, setFormTipo] = useState("");
-  const [formQuantidade, setFormQuantidade] = useState("1");
-  const [formStatus, setFormStatus] = useState<StatusLogistico>("EmSolicitacao");
-  const [falha, setFalha] = useState<FalhaValidacaoMaterial | null>(null);
-
-  const { data: produtosCatalogo = [], isLoading: carregandoCatalogo } = useProdutosCatalogoAtivos(
-    podeEditar && formularioAberto && !itemEmEdicao
-  );
-
-  const [dialogoExclusaoAberto, setDialogoExclusaoAberto] = useState(false);
-  const [idsParaExcluir, setIdsParaExcluir] = useState<number[]>([]);
-  const [preservadosExclusao, setPreservadosExclusao] = useState(0);
-  const [loteStatus, setLoteStatus] = useState<{ ids: number[]; destino: StatusLogistico } | null>(null);
-
-  const listaMateriais = useMemo(() => materiais || [], [materiais]);
-  const selecionados = listaMateriais.filter(m => itensSelecionados.has(m.id));
-  const etapasPermitidas = statusPermitidosLote(selecionados);
-  const exclusaoPermitida = selecionados.some(m => podeExcluirMaterial(perfil, m));
-  const planoStatus = loteStatus
-    ? planejarLoteStatus(listaMateriais.filter(m => loteStatus.ids.includes(m.id)), loteStatus.destino)
-    : null;
-  const todosSelecionados =
-    listaMateriais.length > 0 && itensSelecionados.size === listaMateriais.length;
-  const temSelecao = selecionados.length > 0;
-
-  const toggleSelecionarTodos = () => {
-    if (todosSelecionados) {
-      setItensSelecionados(new Set());
-    } else {
-      setItensSelecionados(new Set(listaMateriais.map((m) => m.id)));
-    }
-  };
-
-  const toggleSelecionarItem = (id: number) => {
-    setItensSelecionados((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const limparSelecao = () => setItensSelecionados(new Set());
-
-  const limparFalhaCampo = (campo: CampoValidacaoMaterial) => {
-    setFalha((atual) => (atual?.campo === campo ? null : atual));
-  };
-
-  const abrirFormCriacao = () => {
-    setFalha(null);
-    setItemEmEdicao(null);
-    setFormProdutoId(null);
-    setFormTipo("");
-    setFormQuantidade("1");
-    setFormStatus("EmSolicitacao");
-    setFormularioAberto((prev) => !prev);
-  };
-
-  const abrirFormEdicao = (mat: Material) => {
-    setFalha(null);
-    setItemEmEdicao(mat);
-    setFormProdutoId(mat.produtoId);
-    setFormTipo(mat.produtoNome);
-    setFormQuantidade(String(mat.quantidade));
-    setFormStatus(mat.statusLogistico);
-    setFormularioAberto(true);
-  };
-
-  const fecharFormulario = () => {
-    setFalha(null);
-    setFormularioAberto(false);
-    setItemEmEdicao(null);
-    setFormProdutoId(null);
-  };
-
-  const handleSalvarFormulario = async (validadeQuantidade?: ValidadeInputMaterial) => {
-    setFalha(null);
-    const produtoSelecionado = produtosCatalogo.find((p) => p.id === formProdutoId);
-    const validacao = validarFormularioMaterial({
-      produtoId: formProdutoId,
-      tipo: produtoSelecionado?.nome ?? formTipo,
-      quantidade: formQuantidade,
-      validadeQuantidade,
-    });
-    if (!validacao.ok) {
-      setFalha({ ...validacao.falha });
-      return;
-    }
-
-    if (!podeEditar || ocupado) return;
-    const sessao = iniciarOperacao(true);
-    if (sessao === undefined) return;
-
-    try {
-      if (itemEmEdicao) {
-        const payload = {
-          ...(podeAlterarQuantidadeMaterial(perfil, itemEmEdicao) && validacao.quantidade !== itemEmEdicao.quantidade
-            ? { quantidade: validacao.quantidade } : {}),
-          ...(podeMudarStatus && formStatus !== itemEmEdicao.statusLogistico ? { statusLogistico: formStatus } : {}),
-        };
-        if (!Object.keys(payload).length) { fecharFormulario(); return; }
-        await atualizarDadosMaterial({ id: itemEmEdicao.id, obraId, payload }, undefined, sessao);
-        if (vigente(sessao)) {
-          toast.success(`Insumo "${validacao.tipo}" atualizado com sucesso`);
-          fecharFormulario();
-        }
-      } else {
-        await adicionarMaterial(
-          {
-            obraId,
-            payload: {
-              produtoId: validacao.produtoId,
-              quantidade: validacao.quantidade,
-            },
-          },
-          undefined,
-          sessao
-        );
-        if (vigente(sessao)) {
-          toast.success("Material registrado com sucesso");
-          fecharFormulario();
-        }
-      }
-    } catch (erro) {
-      informarErro(erro, sessao, "Não foi possível salvar os materiais. Tente novamente.");
-      if ((statusHttp(erro) === 409 || erro instanceof AvancoMaterialInterrompido) && vigente(sessao)) fecharFormulario();
-    } finally {
-      liberarOperacao();
-    }
-  };
-
-  const handleAlterarStatusIndividual = async (id: number, novoStatus: StatusLogistico) => {
-    if (!podeMudarStatus || ocupado) return;
-    const sessao = iniciarOperacao(true);
-    if (sessao === undefined) return;
-    try {
-      await atualizarStatus({ id, statusLogistico: novoStatus, obraId }, undefined, sessao);
-      if (vigente(sessao)) toast.success("Status do insumo atualizado com sucesso");
-    } catch (erro) {
-      informarErro(erro, sessao, "Não foi possível salvar os materiais. Tente novamente.");
-    } finally {
-      liberarOperacao();
-    }
-  };
-
-  const processarLote = async (lote: LoteMateriais) => {
-    if (!podeEditar || ocupado) return;
-    if (lote.acao === "status" && !podeMudarStatus) return;
-    if (lote.ids.length === 0) return;
-    const itens = listaMateriais.filter(m => lote.ids.includes(m.id));
-    if (itens.length !== lote.ids.length) { void refetch(); return; }
-    if (lote.acao === "excluir" && !itens.every(m => podeExcluirMaterial(perfil, m))) {
-      toast.warning(MENSAGEM_MATERIAL_JA_COMPRADO); return;
-    }
-    if (lote.acao === "status" && planejarLoteStatus(itens, lote.statusLogistico).alterar.length !== itens.length) {
-      toast.warning("A etapa de alguns insumos mudou. Confira o lote antes de continuar."); return;
-    }
-
-    const sessao = iniciarOperacao(true);
-    if (sessao === undefined) return;
-
-    try {
-      const resultados = await executarLote(lote, undefined, sessao);
-      if (!vigente(sessao)) return;
-      const falhados = lote.ids.filter((_, i) => resultados[i].status === "rejected");
-      const sucessos = lote.ids.length - falhados.length;
-      const concluidos = new Set(lote.ids.filter((_, i) => resultados[i].status === "fulfilled"));
-      setItensSelecionados(atuais => new Set([...atuais].filter(id => !concluidos.has(id))));
-
-      if (falhados.length) {
-        const parciais = resultados.flatMap(r => r.status === "rejected" && r.reason instanceof AvancoMaterialInterrompido ? [r.reason.message] : []);
-        const conflitoCompra = resultados.some(r => r.status === "rejected" && statusHttp(r.reason) === 409);
-        const apenas403Visivel =
-          sucessos === 0 &&
-          resultados.every(
-            (r) =>
-              r.status === "rejected" &&
-              statusHttp(r.reason) === 403 &&
-              deveExibirErroLocal(r.reason)
-          );
-        if (parciais.length) {
-          toast.warning(`${sucessos} concluídos. ${falhados.length} não chegaram ao destino. Os itens pendentes continuam selecionados.`);
-          parciais.forEach(mensagem => toast.warning(mensagem));
-        } else if (apenas403Visivel) {
-          toast.error(MENSAGEM_ERRO_403_MATERIAL);
-        } else if (conflitoCompra) {
-          toast.warning(`${sucessos} concluídos. ${MENSAGEM_MATERIAL_JA_COMPRADO}`);
-        } else {
-          toast.warning(
-            `${sucessos} concluídos. ${falhados.length} falharam. Tente novamente os itens selecionados.`
-          );
-        }
-      } else {
-        toast.success(
-          lote.acao === "excluir"
-            ? "Insumos removidos com sucesso"
-            : "Insumos atualizados com sucesso"
-        );
-      }
-      setDialogoExclusaoAberto(false);
-      setIdsParaExcluir([]);
-      setLoteStatus(null);
-    } catch (erro) {
-      informarErro(erro, sessao, "Não foi possível salvar os materiais. Tente novamente.");
-    } finally {
-      liberarOperacao();
-    }
-  };
-
-  const handleAplicarStatusEmLote = (statusLogistico: StatusLogistico) => {
-    setLoteStatus({ ids: selecionados.map(m => m.id), destino: statusLogistico });
-  };
-
-  const solicitarExclusaoIndividual = (id: number) => {
-    if (!listaMateriais.some(m => m.id === id && podeExcluirMaterial(perfil, m))) return;
-    setIdsParaExcluir([id]);
-    setPreservadosExclusao(0);
-    setDialogoExclusaoAberto(true);
-  };
-
-  const solicitarExclusaoLote = () => {
-    if (!exclusaoPermitida) return;
-    const elegiveis = selecionados.filter(m => podeExcluirMaterial(perfil, m));
-    setIdsParaExcluir(elegiveis.map(m => m.id));
-    setPreservadosExclusao(selecionados.length - elegiveis.length);
-    setDialogoExclusaoAberto(true);
-  };
-
-  const executarExclusao = () => {
-    void processarLote({ ids: [...idsParaExcluir], obraId, acao: "excluir" });
-  };
 
   if (isLoading) return <FeedbackLoading mensagem="Carregando insumos da obra..." />;
   if (isError) {
@@ -320,7 +78,7 @@ export function PainelMateriaisObra({
             {podeEditar && listaMateriais.length > 0 && (
               <input
                 type="checkbox"
-                id="chkMasterA"
+                id={selecaoId}
                 checked={todosSelecionados}
                 onChange={toggleSelecionarTodos}
                 className="w-3.5 h-3.5 rounded text-primary focus:ring-primary cursor-pointer accent-primary shrink-0"
@@ -347,7 +105,7 @@ export function PainelMateriaisObra({
               </div>
             ) : (
               podeEditar && listaMateriais.length > 0 && (
-                <label htmlFor="chkMasterA" className="text-xs text-muted-foreground cursor-pointer select-none">
+                <label htmlFor={selecaoId} className="text-xs text-muted-foreground cursor-pointer select-none">
                   Selecionar todos
                 </label>
               )
@@ -396,6 +154,8 @@ export function PainelMateriaisObra({
             podeVerValores={podeVerValores}
             produtosCatalogo={produtosCatalogo}
             carregandoCatalogo={carregandoCatalogo}
+            erroCatalogo={erroCatalogo}
+            onRecarregarCatalogo={() => void recarregarCatalogo()}
             formProdutoId={formProdutoId}
             onFormProdutoIdChange={(produtoId, prod) => {
               setFormProdutoId(produtoId);
