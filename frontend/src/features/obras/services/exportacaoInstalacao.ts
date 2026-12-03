@@ -32,7 +32,7 @@ export async function consultarDadosInstalacao(obraId: number, signal?: AbortSig
       obraId: obra.id, tituloObra: `Obra #${obra.id} - ${obra.cliente.nome}`, clienteNome: obra.cliente.nome,
       endereco: normalizarTextoInstalacao(obra.endereco), observacoesTecnicas: normalizarTextoInstalacao(obra.descricao),
       materiais: materiais.map((m) => ({ id: m.id,
-        nome: normalizarTextoInstalacao(m.nome) ?? normalizarTextoInstalacao(m.descricao) ?? normalizarTextoInstalacao(m.tipo),
+        nome: normalizarTextoInstalacao(m.produtoNome),
         quantidade: m.quantidade ?? null, unidade: normalizarTextoInstalacao(m.unidade),
       })),
       programacoes: programacoes.filter((p) => p.obraId === obraId).map((p) => ({

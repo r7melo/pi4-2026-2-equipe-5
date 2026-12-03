@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ObraDetalhe } from "../types/obras";
+import type { ObraDetalhe, EditarObraPayload } from "@/shared/types/obras";
 
 export const editarObraFormSchema = z.object({
   cidade: z.string().trim().min(2, "Informe ao menos 2 caracteres para a cidade"),
@@ -24,7 +24,6 @@ export const editarObraFormSchema = z.object({
 
 export type EditarObraFormData = z.infer<typeof editarObraFormSchema>;
 
-/** Mapeia os dados da obra para os valores iniciais do formulário de edição. */
 export function mapearValoresFormularioObra(obra: ObraDetalhe): EditarObraFormData {
   return {
     cidade: obra.cliente?.cidade || "",
@@ -36,5 +35,19 @@ export function mapearValoresFormularioObra(obra: ObraDetalhe): EditarObraFormDa
     dataInicioEstimada: obra.dataInicioEstimada ? obra.dataInicioEstimada.split("T")[0] : "",
     dataFimEstimada: obra.dataFimEstimada ? obra.dataFimEstimada.split("T")[0] : "",
     descricao: obra.descricao || "",
+  };
+}
+
+export function mapearPayloadEdicaoObra(dados: EditarObraFormData): EditarObraPayload {
+  return {
+    cidade: dados.cidade,
+    endereco: dados.endereco,
+    categoria: dados.categoria,
+    quantidadePaineis: dados.quantidadePaineis,
+    quantidadeInversores: dados.quantidadeInversores,
+    dataInicioEstimada: dados.dataInicioEstimada?.trim() || undefined,
+    dataFimEstimada: dados.dataFimEstimada?.trim() || undefined,
+    descricao: dados.descricao || undefined,
+    pagamento: { prazoContratualDias: dados.prazoContratualDias },
   };
 }

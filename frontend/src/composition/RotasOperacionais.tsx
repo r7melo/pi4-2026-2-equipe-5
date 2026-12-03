@@ -6,7 +6,8 @@ import KanbanPage from "@/features/kanban/pages/Kanban";
 import EquipesPage from "@/features/cronograma/pages/Equipes";
 import { AcoesInstalacao } from "./AcoesInstalacao";
 import type { RenderizarAcoesObra } from "@/shared/types/acoesObra";
-import { useObras, useHomologacoesObras, useExcluirObra } from "@/features/obras/hooks/useObras";
+import { useExcluirObra } from "@/features/obras/hooks/useExcluirObra";
+import { useObras, useHomologacoesObras } from "@/features/obras/hooks/useObras";
 import { useProgramacoes } from "@/features/cronograma/hooks/useProgramacoes";
 import {
   useObraDetalhe,

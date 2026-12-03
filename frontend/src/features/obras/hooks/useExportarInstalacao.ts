@@ -5,7 +5,8 @@ import type { FormatoExportacaoInstalacao } from "@/shared/types/exportacaoInsta
 import type { EstadoExportacao } from "../types/exportacaoInstalacao";
 import { consultarDadosInstalacao, solicitarArquivoInstalacao } from "../services/exportacaoInstalacao";
 import { avaliarCompletudeInstalacao } from "@/shared/lib/instalacao";
-import { extrairErroBlob, validarAssinaturaArquivo, baixarArquivoBlob } from "../lib/arquivoInstalacao";
+import { extrairErroBlob } from "../lib/arquivoInstalacao";
+import { validarAssinaturaArquivo, baixarArquivoBlob } from "@/shared/lib/arquivoBlob";
 
 class ControleExportacao {
   private estado: EstadoExportacao = { fase: "ocioso", tentativa: 0 };
@@ -60,7 +61,7 @@ class ControleExportacao {
       const dados = await consultarDadosInstalacao(this.obraId, this.ctrl.signal);
       if (!this.vigente(tentativa)) return;
       const faltantes = avaliarCompletudeInstalacao(dados);
-      if (faltantes.length) this.publicar({ fase: "confirmando", tentativa, formato, dados, faltantes });
+      if (faltantes.length) this.publicar({ fase: "confirmando", tentativa, formato, faltantes });
       else await this.gerar(tentativa, formato);
     } catch (erro: unknown) { await this.falhar(erro, tentativa, formato); }
   }

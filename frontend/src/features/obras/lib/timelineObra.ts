@@ -26,7 +26,7 @@ function converterTimestamp(iso?: string | null): number {
 }
 
 export function descreverEventoHistorico(
-  h: HistoricoObra & { tipoAcao?: string }
+  h: HistoricoObra
 ): DescricaoEventoHistorico {
   if (h.tipoAcao === "ManutencaoConcluida") {
     return { titulo: "Manutenção concluída em campo" };
@@ -34,7 +34,7 @@ export function descreverEventoHistorico(
   if (h.tipoAcao === "Comentario") {
     return { titulo: "Comentário registrado na linha do tempo" };
   }
-  if (h.tipoAcao === "Cadastro" || h.tipoAcao === "CadastroObra") {
+  if (h.tipoAcao === "Cadastro") {
     return { titulo: "Obra cadastrada no sistema" };
   }
   if (h.tipoAcao === "EdicaoObra") {

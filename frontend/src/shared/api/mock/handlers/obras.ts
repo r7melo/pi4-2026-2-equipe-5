@@ -55,7 +55,7 @@ export function registrarObras(mock: MockAdapter): void {
     }
     try {
       const detalhe = cadastrarObraCenario(extrairDados<unknown>(config.data), operador);
-      return [201, { ...detalhe, clienteId: detalhe.cliente.id, criadoEm: new Date().toISOString() }];
+      return [201, { id: detalhe.id, status: detalhe.status, clienteId: detalhe.cliente.id, categoria: detalhe.categoria, quantidadePaineis: detalhe.quantidadePaineis, quantidadeInversores: detalhe.quantidadeInversores, endereco: detalhe.endereco, descricao: detalhe.descricao, dataInicioEstimada: detalhe.dataInicioEstimada, dataFimEstimada: detalhe.dataFimEstimada, prazoContratualDias: detalhe.pagamento.prazoContratualDias, criadoEm: new Date().toISOString() }];
     } catch (erro) {
       return [400, { error: { code: "INVALID_BODY", message: erro instanceof Error ? erro.message : "Confira os dados da obra." } }];
     }

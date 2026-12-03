@@ -96,6 +96,5 @@ export interface EditarObraPayload {
   dataFimEstimada?: string;
   pagamento?: {
     prazoContratualDias?: number;
-    dataConfirmacao?: string;
   };
 }

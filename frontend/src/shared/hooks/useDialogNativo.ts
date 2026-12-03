@@ -41,12 +41,14 @@ export function useDialogNativo(ref: RefObject<HTMLDialogElement | null>, aberto
           if (!topo || topo.contains(origem)) origem.focus();
         }
       });
-      if (!(origem instanceof HTMLElement) || !origem.isConnected || origem.getClientRects().length === 0) {
+      if (!(origem instanceof HTMLElement) || origem === document.body || origem instanceof HTMLDialogElement || !origem.isConnected || origem.getClientRects().length === 0 || origem.matches(":disabled") || origem.closest("[inert]")) {
         queueMicrotask(() => {
           if (permitir.current?.() === false) return;
-          if (!document.querySelector("dialog[open]")) {
-            (fallback.current?.() ?? document.querySelector<HTMLElement>("[data-kanban-board], #conteudo-principal"))?.focus();
-          }
+          const destino = fallback.current?.() ?? document.querySelector<HTMLElement>("[data-kanban-board], #conteudo-principal");
+          const modais = document.querySelectorAll<HTMLDialogElement>("dialog[open]");
+          const topo = modais.item(modais.length - 1);
+          // Uma confirmação pode devolver foco à gaveta que continua modal.
+          if (destino?.isConnected && destino.getClientRects().length > 0 && !destino.matches(":disabled") && !destino.closest("[inert]") && (!topo || topo.contains(destino))) destino.focus();
         });
       }
     };

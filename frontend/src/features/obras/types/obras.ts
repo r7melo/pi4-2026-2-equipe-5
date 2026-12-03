@@ -1,4 +1,3 @@
-// Reexport neutro dos contratos do domínio Obra promovidos para @/shared/types/obras
 export type {
   CategoriaObra,
   ObraCard,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { equipeTemporalSchema } from "@/shared/lib/equipeTemporal";
-import type { DadosInstalacao, FormatoExportacaoInstalacao, FaltanteInstalacao } from "@/shared/types/exportacaoInstalacao";
+import type { FormatoExportacaoInstalacao, FaltanteInstalacao } from "@/shared/types/exportacaoInstalacao";
 
 const id = z.number().int().positive();
 const texto = z.string().nullish();
@@ -8,7 +8,7 @@ export const obraInstalacaoSchema = z.object({
   id, cliente: z.object({ nome: z.string() }), endereco: texto, descricao: texto,
 });
 export const materiaisInstalacaoSchema = z.array(z.object({
-  id, obraId: id.optional(), nome: texto, descricao: texto, tipo: texto,
+  id, obraId: id.optional(), produtoNome: z.string().min(1),
   quantidade: z.number().nullish(), unidade: texto,
 }));
 export const programacoesInstalacaoSchema = z.array(z.object({
@@ -18,7 +18,7 @@ export const programacoesInstalacaoSchema = z.array(z.object({
 export type EstadoExportacao =
   | { fase: "ocioso"; tentativa: number }
   | { fase: "verificando"; tentativa: number; formato: FormatoExportacaoInstalacao }
-  | { fase: "confirmando"; tentativa: number; formato: FormatoExportacaoInstalacao; dados: DadosInstalacao; faltantes: FaltanteInstalacao[] }
+  | { fase: "confirmando"; tentativa: number; formato: FormatoExportacaoInstalacao; faltantes: FaltanteInstalacao[] }
   | { fase: "gerando"; tentativa: number; formato: FormatoExportacaoInstalacao }
   | { fase: "erro"; tentativa: number; formato: FormatoExportacaoInstalacao; mensagem: string };
 

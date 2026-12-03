@@ -12,7 +12,7 @@ it.each([
   const caminhos: string[] = [];
   const respostas: Record<string, unknown> = {
     '/obras/301': { id: 301, cliente: { nome: 'Cliente' }, endereco: 'Rua A', descricao: 'Instalar' },
-    '/obras/301/materiais': [],
+    '/obras/301/materiais': [{ id: 501, produtoNome: 'Painel Solar 550W', quantidade: 3, unidade: 'un' }],
     '/programacoes': [{ id: 601, obraId: 301, dataInicio: '2026-11-23', dataFim: '2026-11-25',
       equipeId: 7, equipe }],
   };
@@ -32,4 +32,14 @@ it.each([
   expect(caminhos.sort()).toEqual(['/obras/301', '/obras/301/materiais', '/programacoes'].sort());
   expect(dados.programacoes[0].nomeEquipe).toBe(nomeEquipe);
   expect(dados.programacoes[0]).not.toHaveProperty('equipeId');
+  expect(dados.materiais[0].nome).toBe('Painel Solar 550W');
+});
+
+it.each(['nome', 'descricao', 'tipo'])('rejeita material legado identificado somente por %s', async campo => {
+  api.defaults.adapter = async config => ({
+    data: config.url?.endsWith('/materiais') ? [{ id: 501, [campo]: 'Material antigo' }]
+      : config.url === '/programacoes' ? [] : { id: 301, cliente: { nome: 'Cliente' } },
+    status: 200, statusText: 'OK', headers: {}, config,
+  });
+  await expect(consultarDadosInstalacao(301)).rejects.toThrow();
 });
