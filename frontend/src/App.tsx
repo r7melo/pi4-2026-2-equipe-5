@@ -32,6 +32,7 @@ import { useThemeStore, aplicarTemaNoDOM } from "@/shared/stores/useThemeStore";
 import SessionLifecycleSentinel from "@/features/auth/components/SessionLifecycleSentinel";
 import { ApiModeSwitcher } from "@/shared/components/dev/ApiModeSwitcher";
 import { RastreadorHistoricoNavegacao } from "@/shared/hooks/useVoltarSeguro";
+import { TooltipProvider } from "@/shared/components/shadcn/tooltip";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -60,6 +61,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <TooltipProvider delay={250}>
       <PortalAvisos><Toaster richColors position="top-right" theme={tema} toastOptions={{ className: "avisos-acesso" }} /></PortalAvisos>
       <ReloadPrompt />
       <BrowserRouter>
@@ -135,6 +137,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
       </BrowserRouter>
       {/* Popup de seleção de API após BrowserRouter para preservar skip-link como 1º foco em dev */}
       <ApiModeSwitcher />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

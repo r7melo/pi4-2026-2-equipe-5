@@ -14,6 +14,7 @@ import {
 } from "@/shared/lib/datas/br";
 import { dateLocalParaIso, isoParaDateLocal } from "@/shared/lib/datas/civil";
 import { cn } from "@/shared/lib/utils";
+import { TooltipTexto } from "./TooltipTexto";
 
 export interface DatePickerBRProps {
   ref?: Ref<HTMLInputElement>;
@@ -101,30 +102,32 @@ export function DatePickerBR({
       />
 
       {temData && onLimpar && !disabled && (
-        <button
-          type="button"
-          onClick={() => {
-            setTexto("");
-            onLimpar();
-          }}
-          className="controle-compacto text-subtle-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
-          aria-label="Limpar data"
-          title="Limpar data"
-        >
-          <X className="w-3 h-3" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto="Limpar data">
+          <button
+            type="button"
+            onClick={() => {
+              setTexto("");
+              onLimpar();
+            }}
+            className="controle-compacto text-subtle-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center shrink-0"
+            aria-label="Limpar data"
+          >
+            <X className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       )}
 
       <Popover open={aberto} onOpenChange={setAberto}>
-        <PopoverTrigger
-          type="button"
-          disabled={disabled}
-          aria-label="Abrir calendário"
-          title="Abrir calendário"
-          className="controle-compacto inline-flex items-center justify-center h-full px-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-r-lg transition-colors cursor-pointer disabled:pointer-events-none shrink-0"
-        >
-          <CalendarIcon className="w-3.5 h-3.5" aria-hidden="true" />
-        </PopoverTrigger>
+        <TooltipTexto texto="Abrir calendário">
+          <PopoverTrigger
+            type="button"
+            disabled={disabled}
+            aria-label="Abrir calendário"
+            className="controle-compacto inline-flex items-center justify-center h-full px-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-r-lg transition-colors cursor-pointer disabled:pointer-events-none shrink-0"
+          >
+            <CalendarIcon className="w-3.5 h-3.5" aria-hidden="true" />
+          </PopoverTrigger>
+        </TooltipTexto>
         <PopoverContent align={align} className="w-auto p-0">
           <Calendar
             mode="single"

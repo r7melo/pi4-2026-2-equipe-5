@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/shared/lib/utils";
+import { TooltipTexto } from "./TooltipTexto";
 
 export interface IconActionButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> {
@@ -37,21 +38,22 @@ export const IconActionButton = React.forwardRef<
     },
     ref,
   ) => (
-    <button
-      ref={ref}
-      type={type}
-      aria-label={label}
-      title={title ?? label}
-      className={cn(
-        "inline-flex items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none shrink-0",
-        SIZE_CLASSES[size],
-        TONE_CLASSES[tone],
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </button>
+    <TooltipTexto texto={title ?? label}>
+      <button
+        ref={ref}
+        type={type}
+        aria-label={label}
+        className={cn(
+          "inline-flex items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none shrink-0",
+          SIZE_CLASSES[size],
+          TONE_CLASSES[tone],
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </button>
+    </TooltipTexto>
   ),
 );
 

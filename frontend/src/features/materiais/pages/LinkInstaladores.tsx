@@ -18,6 +18,8 @@ import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Badge } from "@/shared/components/ui/Badge";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
+import { Tabs, TabsList, TabsTrigger } from "@/shared/components/shadcn/tabs";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import EmptyState from "@/shared/components/feedback/EmptyState";
@@ -459,52 +461,37 @@ export default function InstaladorMobile() {
             <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
               Painel do Instalador
             </span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Sair da conta"
-              aria-label="Sair da conta"
-              className="h-8 px-2.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive-light border border-border-subtle transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sair</span>
-            </button>
+            <TooltipTexto texto="Sair da conta">
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Sair da conta"
+                className="h-8 px-2.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-destructive hover:bg-destructive-light border border-border-subtle transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sair</span>
+              </button>
+            </TooltipTexto>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Seções do instalador"
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-surface border border-border-subtle"
+          <Tabs
+            value={abaAtiva}
+            onValueChange={(valor) => handleTrocarAba(valor as AbaInstalador)}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={abaAtiva === "instalacoes"}
-              onClick={() => handleTrocarAba("instalacoes")}
-              className={`h-8 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                abaAtiva === "instalacoes"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+            <TabsList
+              aria-label="Seções do instalador"
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-surface border border-border-subtle w-full"
             >
-              <Package className="w-3.5 h-3.5" />
-              <span>Instalações</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={abaAtiva === "manutencoes"}
-              onClick={() => handleTrocarAba("manutencoes")}
-              className={`h-8 rounded-md text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                abaAtiva === "manutencoes"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Wrench className="w-3.5 h-3.5" />
-              <span>Manutenções</span>
-            </button>
-          </div>
+              <TabsTrigger value="instalacoes" className="h-8">
+                <Package className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Instalações</span>
+              </TabsTrigger>
+              <TabsTrigger value="manutencoes" className="h-8">
+                <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Manutenções</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </header>
 
         {abaAtiva === "manutencoes" ? (
@@ -699,14 +686,15 @@ export default function InstaladorMobile() {
                       </h3>
                     </div>
                     {detalhes.clienteTelefone ? (
-                      <a
-                        href={`tel:${detalhes.clienteTelefone.replace(/[^\d+]/g, "")}`}
-                        className="w-9 h-9 rounded-lg bg-surface-subtle hover:bg-muted border border-border-subtle text-foreground-secondary flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                        title={`Ligar para ${detalhes.clienteNome}`}
-                        aria-label={`Ligar para ${detalhes.clienteNome}`}
-                      >
-                        <Phone className="w-4 h-4 text-foreground-muted" />
-                      </a>
+                      <TooltipTexto texto={`Ligar para ${detalhes.clienteNome}`}>
+                        <a
+                          href={`tel:${detalhes.clienteTelefone.replace(/[^\d+]/g, "")}`}
+                          className="w-9 h-9 rounded-lg bg-surface-subtle hover:bg-muted border border-border-subtle text-foreground-secondary flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                          aria-label={`Ligar para ${detalhes.clienteNome}`}
+                        >
+                          <Phone className="w-4 h-4 text-foreground-muted" />
+                        </a>
+                      </TooltipTexto>
                     ) : null}
                   </div>
 
@@ -771,19 +759,20 @@ export default function InstaladorMobile() {
                     <Navigation className="w-4 h-4" />
                     Iniciar Rota
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setChegadaMarcada((prev) => !prev)}
-                    className={`w-11 h-11 p-0 rounded-lg flex justify-center items-center cursor-pointer transition-colors ${
-                      chegadaMarcada
-                        ? "bg-success text-primary-foreground border-success"
-                        : "text-success border-success-border hover:bg-success-light"
-                    }`}
-                    title={chegadaMarcada ? "Chegada confirmada" : "Marcar Chegada"}
-                    aria-label={chegadaMarcada ? "Chegada confirmada" : "Marcar Chegada"}
-                  >
-                    <CheckCircle2 className="w-5 h-5" />
-                  </Button>
+                  <TooltipTexto texto={chegadaMarcada ? "Chegada confirmada" : "Marcar Chegada"}>
+                    <Button
+                      variant="outline"
+                      onClick={() => setChegadaMarcada((prev) => !prev)}
+                      className={`w-11 h-11 p-0 rounded-lg flex justify-center items-center cursor-pointer transition-colors ${
+                        chegadaMarcada
+                          ? "bg-success text-primary-foreground border-success"
+                          : "text-success border-success-border hover:bg-success-light"
+                      }`}
+                      aria-label={chegadaMarcada ? "Chegada confirmada" : "Marcar Chegada"}
+                    >
+                      <CheckCircle2 className="w-5 h-5" />
+                    </Button>
+                  </TooltipTexto>
                 </div>
               </>
             )}

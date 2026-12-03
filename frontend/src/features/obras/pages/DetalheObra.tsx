@@ -7,6 +7,7 @@ import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { assinarSessaoOperacional, capturarSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
@@ -74,21 +75,26 @@ export default function DetalheObra() {
 
             {podeEditarObra && (
               <>
-                <Button
-                  variant="danger"
-                  disabled={obraEmAndamento}
-                  onClick={() => setConfirmExcluirObraAberto(true)}
-                  title={
+                <TooltipTexto
+                  texto={
                     obraEmAndamento
                       ? "Obras em execução não podem ser excluídas"
                       : "Excluir obra"
                   }
-                  aria-label="Excluir obra"
-                  className="controle-compacto h-7 px-2.5 text-xs font-medium flex items-center gap-1.5 border border-border-subtle"
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Excluir</span>
-                </Button>
+                  <span className="inline-flex">
+                    <Button
+                      variant="danger"
+                      disabled={obraEmAndamento}
+                      onClick={() => setConfirmExcluirObraAberto(true)}
+                      aria-label="Excluir obra"
+                      className="controle-compacto h-7 px-2.5 text-xs font-medium flex items-center gap-1.5 border border-border-subtle"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Excluir</span>
+                    </Button>
+                  </span>
+                </TooltipTexto>
                 <Button
                   variant="primary"
                   onClick={() => setModalEditarAberto(true)}

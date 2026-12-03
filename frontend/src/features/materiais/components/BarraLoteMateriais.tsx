@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type FocusEvent } from "react";
 import { Clock, ShoppingCart, Truck, CheckCircle, Wrench, Trash2, X } from "lucide-react";
 import type { StatusLogistico } from "@/shared/types/materiais";
 import type { MetaStatusLogistico } from "@/shared/constants/statusLogistico";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 
 interface BarraLoteMateriaisProps {
   podeAlterarStatus: boolean;
@@ -96,18 +97,18 @@ export function BarraLoteMateriais({
               const Icone = ICONE_POR_STATUS[valor] ?? ShoppingCart;
               const tituloAcao = `Definir selecionados como ${rotulo}`;
               return (
-                <button
-                  key={valor}
-                  type="button"
-                  data-toolbar-index={idx}
-                  tabIndex={tabIndexFallback(idx)}
-                  onClick={() => onAplicarStatus(valor)}
-                  className={`controle-compacto w-7 h-7 rounded-full border flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer ${classeBotaoLote}`}
-                  title={tituloAcao}
-                  aria-label={tituloAcao}
-                >
-                  <Icone className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+                <TooltipTexto key={valor} texto={tituloAcao}>
+                  <button
+                    type="button"
+                    data-toolbar-index={idx}
+                    tabIndex={tabIndexFallback(idx)}
+                    onClick={() => onAplicarStatus(valor)}
+                    className={`controle-compacto w-7 h-7 rounded-full border flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer ${classeBotaoLote}`}
+                    aria-label={tituloAcao}
+                  >
+                    <Icone className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </TooltipTexto>
               );
             })}
           </div>
@@ -125,29 +126,33 @@ export function BarraLoteMateriais({
         aria-label="Exclusão e limpeza da seleção"
         className="flex items-center gap-1"
       >
-        {podeExcluir && <button
-          type="button"
-          data-toolbar-index={indiceExcluir}
-          tabIndex={tabIndexFallback(indiceExcluir)}
-          onClick={onSolicitarExclusao}
-          className="controle-compacto w-7 h-7 rounded-full border border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
-          title="Excluir insumos selecionados"
-          aria-label="Excluir insumos selecionados"
-        >
-          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>}
+        {podeExcluir && (
+          <TooltipTexto texto="Excluir insumos selecionados">
+            <button
+              type="button"
+              data-toolbar-index={indiceExcluir}
+              tabIndex={tabIndexFallback(indiceExcluir)}
+              onClick={onSolicitarExclusao}
+              className="controle-compacto w-7 h-7 rounded-full border border-destructive-border bg-surface text-destructive hover:bg-destructive-light flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
+              aria-label="Excluir insumos selecionados"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </TooltipTexto>
+        )}
 
-        <button
-          type="button"
-          data-toolbar-index={indiceLimpar}
-          tabIndex={tabIndexFallback(indiceLimpar)}
-          onClick={onLimparSelecao}
-          className="controle-compacto w-7 h-7 rounded-full border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
-          title="Desmarcar seleção"
-          aria-label="Desmarcar seleção"
-        >
-          <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto="Desmarcar seleção">
+          <button
+            type="button"
+            data-toolbar-index={indiceLimpar}
+            tabIndex={tabIndexFallback(indiceLimpar)}
+            onClick={onLimparSelecao}
+            className="controle-compacto w-7 h-7 rounded-full border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-all motion-safe:hover:scale-105 cursor-pointer"
+            aria-label="Desmarcar seleção"
+          >
+            <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       </div>
     </div>
   );

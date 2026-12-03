@@ -8,6 +8,7 @@ import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { deveExibirErroLocal, statusHttp } from "@/shared/lib/sessaoOperacao";
 import { cn } from "@/shared/lib/utils";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
@@ -333,15 +334,16 @@ export function PainelMateriaisObra({
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-info-light text-info border border-info-border tabular-nums">
                   {itensSelecionados.size} selecionado{itensSelecionados.size > 1 ? "s" : ""}
                 </span>
-                <button
-                  type="button"
-                  onClick={limparSelecao}
-                  className="controle-compacto w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
-                  title="Desmarcar seleção"
-                  aria-label="Desmarcar seleção"
-                >
-                  <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
-                </button>
+                <TooltipTexto texto="Desmarcar seleção">
+                  <button
+                    type="button"
+                    onClick={limparSelecao}
+                    className="controle-compacto w-5 h-5 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                    aria-label="Desmarcar seleção"
+                  >
+                    <X className="w-3 h-3 stroke-[2.5]" aria-hidden="true" />
+                  </button>
+                </TooltipTexto>
               </div>
             ) : (
               podeEditar && listaMateriais.length > 0 && (
@@ -353,34 +355,36 @@ export function PainelMateriaisObra({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Link
-              to={`/obras/${obraId}/materiais`}
-              className="controle-compacto w-7 h-7 rounded-md border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-colors"
-              title="Abrir tela completa de materiais da obra"
-              aria-label="Abrir tela completa de materiais"
-            >
-              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            </Link>
+            <TooltipTexto texto="Abrir tela completa de materiais da obra">
+              <Link
+                to={`/obras/${obraId}/materiais`}
+                className="controle-compacto w-7 h-7 rounded-md border border-border-subtle bg-surface text-muted-foreground hover:text-foreground hover:bg-surface-subtle flex items-center justify-center transition-colors"
+                aria-label="Abrir tela completa de materiais"
+              >
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </TooltipTexto>
 
             {podeEditar && (
-              <button
-                type="button"
-                onClick={abrirFormCriacao}
-                className={cn(
-                  "controle-compacto w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer",
-                  formularioAberto
-                    ? "bg-surface-subtle text-foreground-muted hover:bg-muted border border-border-subtle"
-                    : "bg-primary text-primary-foreground hover:bg-primary-hover shadow-xs"
-                )}
-                title={formularioAberto ? "Fechar formulário" : "Adicionar novo insumo"}
-                aria-label={formularioAberto ? "Fechar formulário" : "Adicionar novo insumo"}
-              >
-                {formularioAberto ? (
-                  <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                ) : (
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-                )}
-              </button>
+              <TooltipTexto texto={formularioAberto ? "Fechar formulário" : "Adicionar novo insumo"}>
+                <button
+                  type="button"
+                  onClick={abrirFormCriacao}
+                  className={cn(
+                    "controle-compacto w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer",
+                    formularioAberto
+                      ? "bg-surface-subtle text-foreground-muted hover:bg-muted border border-border-subtle"
+                      : "bg-primary text-primary-foreground hover:bg-primary-hover shadow-xs"
+                  )}
+                  aria-label={formularioAberto ? "Fechar formulário" : "Adicionar novo insumo"}
+                >
+                  {formularioAberto ? (
+                    <X className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                  )}
+                </button>
+              </TooltipTexto>
             )}
           </div>
         </div>

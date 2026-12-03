@@ -6,6 +6,7 @@ import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { SelectCampo, type OpcaoSelect } from "@/shared/components/ui/SelectCampo";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
 import { COLUNAS_KANBAN, type StatusObra } from "@/shared/constants/kanbanStatus";
 import { STATUS_LOGISTICO_OPERACIONAIS } from "@/shared/constants/statusLogistico";
@@ -159,28 +160,29 @@ export function KanbanFilterDrawer({
 
   return (
     <div className="shrink-0">
-      <button
-        type="button"
-        ref={botaoFiltrosRef}
-        aria-label="Filtros"
-        title="Filtros do funil"
-        aria-expanded={aberto}
-        onClick={() => setAberto(true)}
-        className={cn(
-          "controle-compacto relative inline-flex items-center justify-center text-xs font-medium rounded-md border transition-colors cursor-pointer shrink-0",
-          compacto ? "w-7 h-7" : "w-9 h-9",
-          temFiltroAtivo
-            ? "bg-info-light text-info border-info-border"
-            : "bg-surface text-foreground-muted border-border-strong hover:bg-surface-subtle"
-        )}
-      >
-        <Filter className="w-3.5 h-3.5" aria-hidden="true" />
-        {temFiltroAtivo && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-info text-primary-foreground text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
-            {totalAtivos}
-          </span>
-        )}
-      </button>
+      <TooltipTexto texto="Filtros do funil">
+        <button
+          type="button"
+          ref={botaoFiltrosRef}
+          aria-label="Filtros"
+          aria-expanded={aberto}
+          onClick={() => setAberto(true)}
+          className={cn(
+            "controle-compacto relative inline-flex items-center justify-center text-xs font-medium rounded-md border transition-colors cursor-pointer shrink-0",
+            compacto ? "w-7 h-7" : "w-9 h-9",
+            temFiltroAtivo
+              ? "bg-info-light text-info border-info-border"
+              : "bg-surface text-foreground-muted border-border-strong hover:bg-surface-subtle"
+          )}
+        >
+          <Filter className="w-3.5 h-3.5" aria-hidden="true" />
+          {temFiltroAtivo && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-info text-primary-foreground text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
+              {totalAtivos}
+            </span>
+          )}
+        </button>
+      </TooltipTexto>
 
       <Drawer
         isOpen={aberto}

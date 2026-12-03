@@ -3,6 +3,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
 import { AvatarIniciais } from "@/shared/components/ui/AvatarIniciais";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
@@ -123,29 +124,31 @@ export function TimelineObra({ obraId, historico, comentarios, carregando, podeG
                                   onChange={(e) => setTextoEdicaoComentario(e.target.value)}
                                   className="flex-1 bg-surface border border-border-strong rounded-lg px-3 py-1.5 text-xs text-foreground focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25"
                                 />
-                                <button
-                                  type="button"
-                                  disabled={
-                                    !textoEdicaoComentario.trim() ||
-                                    editarComentarioMutation.isPending
-                                  }
-                                  onClick={() => void salvarEdicaoComentario(c.id)}
-                                  title="Salvar comentário"
-                                  aria-label="Salvar comentário"
-                                  className="p-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50 cursor-pointer"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={editarComentarioMutation.isPending}
-                                  onClick={cancelarEdicaoComentario}
-                                  title="Cancelar edição"
-                                  aria-label="Cancelar edição"
-                                  className="p-1.5 rounded-md border border-border-subtle bg-surface text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
+                                <TooltipTexto texto="Salvar comentário">
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !textoEdicaoComentario.trim() ||
+                                      editarComentarioMutation.isPending
+                                    }
+                                    onClick={() => void salvarEdicaoComentario(c.id)}
+                                    aria-label="Salvar comentário"
+                                    className="p-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <Check className="w-3.5 h-3.5" />
+                                  </button>
+                                </TooltipTexto>
+                                <TooltipTexto texto="Cancelar edição">
+                                  <button
+                                    type="button"
+                                    disabled={editarComentarioMutation.isPending}
+                                    onClick={cancelarEdicaoComentario}
+                                    aria-label="Cancelar edição"
+                                    className="p-1.5 rounded-md border border-border-subtle bg-surface text-muted-foreground hover:text-foreground cursor-pointer"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </TooltipTexto>
                               </div>
                             ) : (
                               <p className="text-sm text-foreground-secondary leading-relaxed">

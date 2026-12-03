@@ -8,6 +8,7 @@ import FeedbackLoading from '@/shared/components/feedback/FeedbackLoading';
 import FeedbackErro from '@/shared/components/feedback/FeedbackErro';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { SearchInput } from '@/shared/components/ui/SearchInput';
+import { TooltipTexto } from '@/shared/components/ui/TooltipTexto';
 import { useModoDisplay } from '@/shared/contexts/ModoDisplayContext';
 import { BotaoModoDisplay } from '@/shared/components/display/BotaoModoDisplay';
 import { podeVerModo } from '@/shared/lib/podeVerModo';
@@ -166,15 +167,16 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       )}
       {podeVerModo(perfil) && modo.elegivelParaModo && <BotaoModoDisplay compacto />}
       {!modo.ativo && canEdit && Boolean(consulta.data?.length) && (
-        <button
-          type="button"
-          onClick={() => overlays.setModalCompartilharAberto(true)}
-          aria-label="Compartilhar cronograma"
-          title="Compartilhar cronograma"
-          className="controle-compacto w-7 h-7 inline-flex items-center justify-center rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-foreground-muted cursor-pointer shrink-0 transition-colors"
-        >
-          <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto="Compartilhar cronograma">
+          <button
+            type="button"
+            onClick={() => overlays.setModalCompartilharAberto(true)}
+            aria-label="Compartilhar cronograma"
+            className="controle-compacto w-7 h-7 inline-flex items-center justify-center rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-foreground-muted cursor-pointer shrink-0 transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       )}
       {!modo.ativo && canEdit && (
         <button

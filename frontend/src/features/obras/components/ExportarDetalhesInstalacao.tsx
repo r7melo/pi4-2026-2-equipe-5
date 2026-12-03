@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Download, FileText, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup,
@@ -18,17 +19,18 @@ export function ExportarDetalhesInstalacao({ obraId, contextoValido, sinalContex
   return (
     <div className="relative inline-block text-left">
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
-          ref={btnRef}
-          disabled={estaOcupado}
-          aria-label="Exportar detalhes da instalação"
-          title="Exportar detalhes da instalação"
-          render={<Button variant="outline" size="sm"
-            className="controle-compacto h-7 px-2.5 text-xs font-medium flex items-center gap-1.5 cursor-pointer" />}
-        >
-          {estaOcupado ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">Exportar</span>
-        </DropdownMenuTrigger>
+        <TooltipTexto texto="Exportar detalhes da instalação">
+          <DropdownMenuTrigger
+            ref={btnRef}
+            disabled={estaOcupado}
+            aria-label="Exportar detalhes da instalação"
+            render={<Button variant="outline" size="sm"
+              className="controle-compacto h-7 px-2.5 text-xs font-medium flex items-center gap-1.5 cursor-pointer" />}
+          >
+            {estaOcupado ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">Exportar</span>
+          </DropdownMenuTrigger>
+        </TooltipTexto>
         <DropdownMenuContent
           align="end"
           aria-label="Opções de exportação"

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
@@ -88,19 +89,20 @@ function PainelDREConteudo({
             </Button>
           )}
 
-          <Button
-            variant="outline"
-            onClick={() =>
-              navigate(`/obras/${obraId}`, {
-                state: { from: "/financeiro", selectedObraId: obraId },
-              })
-            }
-            className="flex-1 sm:flex-none justify-center h-8 px-3 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-nowrap"
-            title="Ir para página detalhada da obra"
-          >
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-            Ver Obra
-          </Button>
+          <TooltipTexto texto="Ir para página detalhada da obra">
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate(`/obras/${obraId}`, {
+                  state: { from: "/financeiro", selectedObraId: obraId },
+                })
+              }
+              className="flex-1 sm:flex-none justify-center h-8 px-3 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              Ver Obra
+            </Button>
+          </TooltipTexto>
         </div>
       </div>
       {bannerParcial && (

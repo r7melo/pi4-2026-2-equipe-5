@@ -16,6 +16,7 @@ import {
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { AvatarIniciais } from "@/shared/components/ui/AvatarIniciais";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { cn } from "@/shared/lib/utils";
 import { ROTULOS_PERFIS } from "@/shared/constants/perfis";
 import { perfilCanonico } from "@/shared/lib/rotasSessao";
@@ -168,74 +169,80 @@ export default function Sidebar() {
             {allowedItems.map((item) => {
               const isActive = checkIsActive(item.path);
               return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  aria-current={isActive ? "page" : undefined}
-                  title={isCollapsed ? item.label : ""}
-                  aria-label={item.label}
-                  className={cn(
-                    "w-full min-h-10 flex items-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                    isCollapsed ? "justify-center px-0" : "gap-3 px-3",
-                    isActive
-                      ? "bg-muted text-foreground font-semibold"
-                      : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground font-medium"
-                  )}
-                >
-                  <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
-                  {!isCollapsed && <span className="truncate">{item.label}</span>}
-                </Link>
+                <TooltipTexto key={item.path} texto={item.label} side="right" disabled={!isCollapsed}>
+                  <Link
+                    to={item.path}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={item.label}
+                    className={cn(
+                      "w-full min-h-10 flex items-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      isCollapsed ? "justify-center px-0" : "gap-3 px-3",
+                      isActive
+                        ? "bg-muted text-foreground font-semibold"
+                        : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground font-medium"
+                    )}
+                  >
+                    <item.icon className="size-[18px] shrink-0" aria-hidden="true" />
+                    {!isCollapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                </TooltipTexto>
               );
             })}
           </nav>
         </div>
 
         <div className="p-2.5 shrink-0 border-t border-border-subtle space-y-1">
-          {mostrarConfiguracoes && <Link to="/configuracoes" aria-label="Configurações" title={isCollapsed ? "Configurações" : undefined}
-            aria-current={location.pathname === "/configuracoes" ? "page" : undefined}
-            className={cn(
-              "w-full min-h-10 flex items-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-              isCollapsed ? "justify-center px-0" : "gap-3 px-3",
-              location.pathname === "/configuracoes"
-                ? "bg-muted text-foreground font-semibold"
-                : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground font-medium"
-            )}>
-            <Settings className="size-[18px] shrink-0" aria-hidden="true" />
-            {!isCollapsed && <span className="truncate">Configurações</span>}
-          </Link>}
+          {mostrarConfiguracoes && (
+            <TooltipTexto texto="Configurações" side="right" disabled={!isCollapsed}>
+              <Link to="/configuracoes" aria-label="Configurações"
+                aria-current={location.pathname === "/configuracoes" ? "page" : undefined}
+                className={cn(
+                  "w-full min-h-10 flex items-center rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  isCollapsed ? "justify-center px-0" : "gap-3 px-3",
+                  location.pathname === "/configuracoes"
+                    ? "bg-muted text-foreground font-semibold"
+                    : "text-muted-foreground hover:bg-surface-subtle hover:text-foreground font-medium"
+                )}>
+                <Settings className="size-[18px] shrink-0" aria-hidden="true" />
+                {!isCollapsed && <span className="truncate">Configurações</span>}
+              </Link>
+            </TooltipTexto>
+          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              queryClient.clear();
-              useAuthStore.getState().logout();
-            }}
-            title={isCollapsed ? "Sair" : ""}
-            aria-label="Sair do sistema"
-            className={cn(
-              "w-full min-h-10 flex items-center text-muted-foreground hover:bg-destructive-light hover:text-destructive rounded-lg font-medium text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
-              isCollapsed ? "justify-center px-0" : "gap-3 px-3"
-            )}
-          >
-            <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
-            {!isCollapsed && <span>Sair</span>}
-          </button>
+          <TooltipTexto texto="Sair" side="right" disabled={!isCollapsed}>
+            <button
+              type="button"
+              onClick={() => {
+                queryClient.clear();
+                useAuthStore.getState().logout();
+              }}
+              aria-label="Sair do sistema"
+              className={cn(
+                "w-full min-h-10 flex items-center text-muted-foreground hover:bg-destructive-light hover:text-destructive rounded-lg font-medium text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+                isCollapsed ? "justify-center px-0" : "gap-3 px-3"
+              )}
+            >
+              <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
+              {!isCollapsed && <span>Sair</span>}
+            </button>
+          </TooltipTexto>
 
-          <div
-            className={cn(
-              "pt-2 mt-1 border-t border-border-subtle flex items-center",
-              isCollapsed ? "justify-center px-0 py-1.5" : "gap-2.5 px-2 py-1.5"
-            )}
-            title={isCollapsed ? `${nomeConta} (${rotuloPerfil})` : undefined}
-          >
-            <AvatarIniciais nome={usuario?.nome} size="md" tone="muted" />
-            {!isCollapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-foreground truncate">{nomeConta}</p>
-                <p className="text-xs text-muted-foreground truncate">{rotuloPerfil}</p>
-              </div>
-            )}
-          </div>
+          <TooltipTexto texto={`${nomeConta} (${rotuloPerfil})`} side="right" disabled={!isCollapsed}>
+            <div
+              className={cn(
+                "pt-2 mt-1 border-t border-border-subtle flex items-center",
+                isCollapsed ? "justify-center px-0 py-1.5" : "gap-2.5 px-2 py-1.5"
+              )}
+            >
+              <AvatarIniciais nome={usuario?.nome} size="md" tone="muted" />
+              {!isCollapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-foreground truncate">{nomeConta}</p>
+                  <p className="text-xs text-muted-foreground truncate">{rotuloPerfil}</p>
+                </div>
+              )}
+            </div>
+          </TooltipTexto>
         </div>
       </aside>
 

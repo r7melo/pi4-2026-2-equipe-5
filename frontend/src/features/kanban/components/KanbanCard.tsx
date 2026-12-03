@@ -6,6 +6,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/shared/components/shadcn/dropdown-menu";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { useState, useMemo, useLayoutEffect, useRef, memo } from "react";
 import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import { useDraggable } from "@dnd-kit/core";
@@ -124,12 +125,11 @@ export default memo(function KanbanCard({
         acaoDireita={
           <div className="relative z-10 pointer-events-auto flex items-center gap-0.5 shrink-0">
             {isFinanceiro && (
-              <span
-                title="Somente leitura para o seu perfil"
-                className="p-0.5 text-subtle-foreground"
-              >
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              </span>
+              <TooltipTexto texto="Somente leitura para o seu perfil">
+                <span className="p-0.5 text-subtle-foreground inline-flex">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                </span>
+              </TooltipTexto>
             )}
 
             {canDrag && proximosStatusValidos.length > 0 && (
@@ -140,16 +140,17 @@ export default memo(function KanbanCard({
                   setMenuMoverAberto(proximo);
                 }}
               >
-                <DropdownMenuTrigger
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
-                  title="Mover para..."
-                  aria-label="Mover para..."
-                  className="controle-compacto w-6 h-6 rounded text-muted-foreground hover:text-info hover:bg-info-light flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
-                </DropdownMenuTrigger>
+                <TooltipTexto texto="Mover para...">
+                  <DropdownMenuTrigger
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label="Mover para..."
+                    className="controle-compacto w-6 h-6 rounded text-muted-foreground hover:text-info hover:bg-info-light flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <MoreVertical className="w-3.5 h-3.5" aria-hidden="true" />
+                  </DropdownMenuTrigger>
+                </TooltipTexto>
 
                 <DropdownMenuContent
                   align="end"

@@ -15,6 +15,7 @@ import {
 } from "@/shared/lib/datas/br";
 import { dateLocalParaIso, isoParaDateLocal } from "@/shared/lib/datas/civil";
 import { cn } from "@/shared/lib/utils";
+import { TooltipTexto } from "./TooltipTexto";
 
 export interface DateRangePickerBRProps {
   id?: string;
@@ -292,19 +293,20 @@ export function DateRangePickerBR({
       </Popover>
 
       {temFiltroData && onLimpar && !disabled && (
-        <button
-          type="button"
-          onClick={() => {
-            setTextoInicio("");
-            setTextoFim("");
-            onLimpar();
-          }}
-          className="controle-compacto text-subtle-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center"
-          aria-label={labelLimpar}
-          title={labelLimpar}
-        >
-          <X className="w-3 h-3" aria-hidden="true" />
-        </button>
+        <TooltipTexto texto={labelLimpar}>
+          <button
+            type="button"
+            onClick={() => {
+              setTextoInicio("");
+              setTextoFim("");
+              onLimpar();
+            }}
+            className="controle-compacto text-subtle-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer inline-flex items-center justify-center"
+            aria-label={labelLimpar}
+          >
+            <X className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </TooltipTexto>
       )}
     </div>
   );

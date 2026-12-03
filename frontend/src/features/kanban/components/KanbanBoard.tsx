@@ -32,6 +32,7 @@ import {
   selecionarVisaoIntegral,
 } from "./kanbanUtils";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { cn } from "@/shared/lib/utils";
 import { useKanbanFilterStore } from "@/features/kanban/stores/useKanbanFilterStore";
 
@@ -456,16 +457,17 @@ export default function KanbanBoard({
                   isVisivelMobile={colunaMobileAtiva === col.id}
                   headerAction={
                     !somenteLeitura && col.id === "Concluido" && totalArquivadasConcluidas > 0 && !busca.trim() ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
-                        }}
-                        className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer"
-                        title="Alternar exibição de obras concluídas há mais de 30 dias"
-                      >
-                        {exibirArquivadas ? "Ocultar arquivadas" : `+${totalArquivadasConcluidas} arquivadas`}
-                      </button>
+                      <TooltipTexto texto="Alternar exibição de obras concluídas há mais de 30 dias">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
+                          }}
+                          className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer"
+                        >
+                          {exibirArquivadas ? "Ocultar arquivadas" : `+${totalArquivadasConcluidas} arquivadas`}
+                        </button>
+                      </TooltipTexto>
                     ) : undefined
                   }
                 />

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { useDialogNativo } from "@/shared/hooks/useDialogNativo";
 import { DialogPortalContext } from "@/shared/contexts/DialogPortalContext";
+import { TooltipTexto } from "./TooltipTexto";
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -50,10 +51,12 @@ export function Drawer({ isOpen, onClose, titulo, subtitulo, icone, acoesHeader,
           {subtitulo && <p className="text-xs text-muted-foreground truncate">{subtitulo}</p>}
         </div></div>}</div>
         <div className="flex items-center gap-2 shrink-0">{acoesHeader}
-          <button type="button" onClick={onClose} disabled={bloquearEscape} aria-label={labelFechar}
-            className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-subtle text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer transition-colors">
-            <X aria-hidden="true" className="w-4 h-4" />
-          </button>
+          <TooltipTexto texto={labelFechar}>
+            <button type="button" onClick={onClose} disabled={bloquearEscape} aria-label={labelFechar}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border-subtle text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 cursor-pointer transition-colors">
+              <X aria-hidden="true" className="w-4 h-4" />
+            </button>
+          </TooltipTexto>
         </div>
       </div>}
       {children}
