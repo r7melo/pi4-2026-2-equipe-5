@@ -13,6 +13,7 @@ import { ModalMaterial } from "../components/ModalMaterial";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Button } from "@/shared/components/ui/Button";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
@@ -34,7 +35,6 @@ import {
   Clock,
   Truck,
   ShieldCheck,
-  ChevronDown,
 } from "lucide-react";
 import type { StatusLogistico, Material } from "@/shared/types/materiais";
 import { formatarMoeda } from "@/shared/lib/moeda";
@@ -213,41 +213,27 @@ export default function MateriaisObra() {
     const IconeStatus = ICONE_TABELA_POR_STATUS[metaStatus.valor];
     if (podeAlterarStatus) {
       return (
-        <div className="relative inline-flex items-center">
-          <select
-            aria-label={`Status logístico de ${nomeExibicao}`}
-            value={metaStatus.valor}
-            disabled={
-              atualizarStatusMutation.isPending &&
-              atualizarStatusMutation.variables?.id === mat.id
-            }
-            onChange={(e) =>
-              void handleAlterarStatus(
-                mat.id,
-                e.target.value as StatusLogistico
-              )
-            }
-            className={cn(
-              "appearance-none text-xs font-semibold pl-2.5 pr-6 py-1 rounded-full border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/25 transition-colors",
-              metaStatus.badgeClasse
-            )}
-            title="Alterar status logístico"
-          >
-            {opcoesTransicaoMaterial(mat.statusLogistico).map((opcao) => (
-              <option
-                key={opcao.valor}
-                value={opcao.valor}
-                className="bg-surface text-foreground"
-              >
-                {opcao.rotuloTabela}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-current pointer-events-none opacity-60"
-          />
-        </div>
+        <SelectCampo
+          ariaLabel={`Status logístico de ${nomeExibicao}`}
+          valor={metaStatus.valor}
+          disabled={
+            atualizarStatusMutation.isPending &&
+            atualizarStatusMutation.variables?.id === mat.id
+          }
+          onChange={(valor) =>
+            void handleAlterarStatus(mat.id, valor)
+          }
+          opcoes={opcoesTransicaoMaterial(mat.statusLogistico).map((opcao) => ({
+            valor: opcao.valor,
+            rotulo: opcao.rotuloTabela,
+          }))}
+          tamanho="sm"
+          className={cn(
+            "w-auto h-7 text-xs font-semibold px-2.5 rounded-full border",
+            metaStatus.badgeClasse
+          )}
+          title="Alterar status logístico"
+        />
       );
     }
     return (

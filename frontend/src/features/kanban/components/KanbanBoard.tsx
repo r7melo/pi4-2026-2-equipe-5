@@ -64,7 +64,12 @@ export default function KanbanBoard({
 }: KanbanBoardProps) {
   const busca = useKanbanFilterStore((s) => s.busca);
   const categoriaFiltro = useKanbanFilterStore((s) => s.categoriaFiltro);
+  const statusFiltro = useKanbanFilterStore((s) => s.statusFiltro);
   const materialFiltro = useKanbanFilterStore((s) => s.materialFiltro);
+  const alocacaoFiltro = useKanbanFilterStore((s) => s.alocacaoFiltro);
+  const apenasAtrasadas = useKanbanFilterStore((s) => s.apenasAtrasadas);
+  const dataFimDe = useKanbanFilterStore((s) => s.dataFimDe);
+  const dataFimAte = useKanbanFilterStore((s) => s.dataFimAte);
   const exibirArquivadas = useKanbanFilterStore((s) => s.exibirArquivadas);
   const setExibirArquivadas = useKanbanFilterStore((s) => s.setExibirArquivadas);
 
@@ -117,12 +122,32 @@ export default function KanbanBoard({
       filtrarOrdenarObrasKanban(obras, {
         busca,
         categoriaFiltro,
+        statusFiltro,
         materialFiltro,
+        alocacaoFiltro,
+        alocacoesAtivasSet,
+        apenasAtrasadas,
+        dataFimDe,
+        dataFimAte,
         mapaMateriais,
         exibirArquivadas,
         somenteLeitura,
       }),
-    [obras, busca, categoriaFiltro, materialFiltro, mapaMateriais, exibirArquivadas, somenteLeitura]
+    [
+      obras,
+      busca,
+      categoriaFiltro,
+      statusFiltro,
+      materialFiltro,
+      alocacaoFiltro,
+      alocacoesAtivasSet,
+      apenasAtrasadas,
+      dataFimDe,
+      dataFimAte,
+      mapaMateriais,
+      exibirArquivadas,
+      somenteLeitura,
+    ]
   );
 
   const [itensColunas, setItensColunas] = useState<Record<StatusObra, ObraKanbanCard[]>>(() =>

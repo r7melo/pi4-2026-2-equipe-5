@@ -5,7 +5,8 @@ import { Modal } from "@/shared/components/ui/Modal";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Button } from "@/shared/components/ui/Button";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
-import { Package, Loader2, ChevronDown } from "lucide-react";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { Package, Loader2 } from "lucide-react";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { Produto } from "@/shared/types/produtos";
 import { formatarMoeda } from "@/shared/lib/moeda";
@@ -270,29 +271,18 @@ function FormularioMaterial({
             >
               Status Logístico
             </label>
-            <div className="relative">
-              <select
-                id="material-status"
-                disabled={isPending}
-                value={statusLogistico}
-                onChange={(e) => setStatusLogistico(e.target.value as StatusLogistico)}
-                className="w-full h-10 appearance-none border border-border-strong bg-surface-subtle rounded-lg pl-3.5 pr-8 text-sm text-foreground focus:bg-surface transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {opcoesTransicaoMaterial(materialParaEditar?.statusLogistico).map((opcao) => (
-                  <option
-                    key={opcao.valor}
-                    value={opcao.valor}
-                    className="bg-surface text-foreground"
-                  >
-                    {opcao.rotuloTitulo}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none"
-              />
-            </div>
+            <SelectCampo
+              id="material-status"
+              disabled={isPending}
+              valor={statusLogistico}
+              onChange={setStatusLogistico}
+              opcoes={opcoesTransicaoMaterial(materialParaEditar?.statusLogistico).map((opcao) => ({
+                valor: opcao.valor,
+                rotulo: opcao.rotuloTitulo,
+              }))}
+              tamanho="md"
+              className="h-10 rounded-lg border-border-strong px-3.5 text-foreground"
+            />
           </div>
         ) : (
           <div className="flex flex-col justify-end pb-2">

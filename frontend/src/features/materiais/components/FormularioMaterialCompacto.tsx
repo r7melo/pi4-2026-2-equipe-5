@@ -5,6 +5,7 @@ import { opcoesTransicaoMaterial, obterMetaStatusLogistico } from "@/shared/cons
 import { formatarMoeda } from "@/shared/lib/moeda";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { ComboboxPesquisavel, type OpcaoCombobox } from "@/shared/components/ui/ComboboxPesquisavel";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import type {
   CampoValidacaoMaterial,
   FalhaValidacaoMaterial,
@@ -184,18 +185,14 @@ export function FormularioMaterialCompacto({
             <label htmlFor="formStatusSelect" className="text-[11px] font-semibold text-muted-foreground">
               Status Logístico
             </label>
-            <select
+            <SelectCampo
               id="formStatusSelect"
-              value={formStatus}
-              onChange={(e) => onFormStatusChange(e.target.value as StatusLogistico)}
-              className="controle-compacto w-full h-8 text-xs px-2 rounded-md border border-border-strong bg-surface text-foreground"
-            >
-              {opcoesTransicaoMaterial(itemEmEdicao.statusLogistico).map((opcao) => (
-                <option key={opcao.valor} value={opcao.valor}>
-                  {opcao.rotulo}
-                </option>
-              ))}
-            </select>
+              valor={formStatus}
+              onChange={onFormStatusChange}
+              opcoes={opcoesTransicaoMaterial(itemEmEdicao.statusLogistico)}
+              tamanho="sm"
+              className="controle-compacto h-8 rounded-md border-border-strong bg-surface px-2 text-foreground"
+            />
           </div>
         )}
       </div>

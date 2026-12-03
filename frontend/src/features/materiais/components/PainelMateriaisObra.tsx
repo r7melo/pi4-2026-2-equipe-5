@@ -7,6 +7,7 @@ import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { deveExibirErroLocal, statusHttp } from "@/shared/lib/sessaoOperacao";
 import { cn } from "@/shared/lib/utils";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
@@ -462,25 +463,21 @@ export function PainelMateriaisObra({
 
                   <div className="pl-6 sm:pl-0 flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
                     {podeMudarStatus ? (
-                      <select
-                        value={metaStatus.valor}
-                        onChange={(e) =>
-                          void handleAlterarStatusIndividual(mat.id, e.target.value as StatusLogistico)
+                      <SelectCampo
+                        valor={metaStatus.valor}
+                        onChange={(valor) =>
+                          void handleAlterarStatusIndividual(mat.id, valor)
                         }
+                        opcoes={opcoesTransicaoMaterial(mat.statusLogistico)}
                         disabled={mudandoStatus}
+                        tamanho="sm"
                         className={cn(
-                          "controle-compacto h-7 text-xs font-semibold px-2.5 rounded-full border cursor-pointer",
+                          "controle-compacto w-auto h-7 text-xs font-semibold px-2.5 rounded-full border",
                           metaStatus.badgeClasse
                         )}
                         title="Alterar status deste insumo"
-                        aria-label={`Alterar status de ${mat.produtoNome}`}
-                      >
-                        {opcoesTransicaoMaterial(mat.statusLogistico).map((opcao) => (
-                          <option key={opcao.valor} value={opcao.valor}>
-                            {opcao.rotulo}
-                          </option>
-                        ))}
-                      </select>
+                        ariaLabel={`Alterar status de ${mat.produtoNome}`}
+                      />
                     ) : (
                       <span
                         className={cn(

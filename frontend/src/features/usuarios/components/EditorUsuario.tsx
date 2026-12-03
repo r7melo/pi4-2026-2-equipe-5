@@ -2,6 +2,7 @@ import { Modal } from "@/shared/components/ui/Modal";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Input } from "@/shared/components/ui/Input";
 import { Button } from "@/shared/components/ui/Button";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { NOMES_PERFIS, ROTULOS_PERFIS } from "@/shared/constants/perfis";
 import { useEditorUsuario } from "../hooks/useEditorUsuario";
 import { AvisoParticipacoesFuturas } from "./AvisoParticipacoesFuturas";
@@ -55,15 +56,15 @@ export function EditorUsuario({ usuario, proprio, onFechar, onConcluido }: Edito
             <label htmlFor="editor-usuario-perfil" className="block text-sm font-medium text-foreground-secondary">
               Perfil de acesso
             </label>
-            <select
+            <SelectCampo<UsuarioItem["perfil"]>
               id="editor-usuario-perfil"
-              value={perfil}
+              valor={perfil}
               disabled={proprio}
-              onChange={e => setPerfil(e.target.value as UsuarioItem["perfil"])}
-              className="w-full h-11 min-w-0 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 text-sm text-foreground-secondary focus:bg-surface focus:border-border-strong disabled:opacity-50"
-            >
-              {NOMES_PERFIS.map(p => <option key={p} value={p}>{ROTULOS_PERFIS[p]}</option>)}
-            </select>
+              onChange={setPerfil}
+              opcoes={NOMES_PERFIS.map((p) => ({ valor: p, rotulo: ROTULOS_PERFIS[p] }))}
+              tamanho="md"
+              className="h-11 rounded-lg px-3.5 text-foreground-secondary"
+            />
             {proprio && (
               <p className="text-xs text-muted-foreground">
                 Não é possível alterar o perfil da própria conta em uso.

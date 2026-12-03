@@ -5,8 +5,9 @@ import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { dateLocalParaIso, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
-import { Loader2, Download, BarChart3, ChevronDown, TrendingUp, FileText } from "lucide-react";
+import { Loader2, Download, BarChart3, TrendingUp, FileText } from "lucide-react";
 import { varianteStatusObra, rotuloStatusObra } from "@/shared/lib/statusObra";
 import { resumirObras } from "../lib/resumoObras";
 import { useCatalogoObras } from "@/shared/hooks/useCatalogoObras";
@@ -87,68 +88,55 @@ export default function Relatorios({ acaoCompartilhar }: { acaoCompartilhar?: Re
               <label htmlFor="relatorio-cliente" className="block text-[11px] font-medium text-muted-foreground">
                 Cliente
               </label>
-              <div className="relative">
-                <select
-                  id="relatorio-cliente"
-                  value={clienteSelecionado}
-                  onChange={(e) => {
-                    setClienteSelecionado(e.target.value);
-                    setObraSelecionada("todas");
-                  }}
-                  disabled={loadingObras}
-                  className="w-full appearance-none h-8 text-xs border border-border-strong rounded-lg pl-2.5 pr-7 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors bg-surface text-foreground cursor-pointer"
-                >
-                  {clientes.map((c) => (
-                    <option key={c} value={c} className="bg-surface text-foreground">
-                      {c === "todos" ? "Todos os clientes" : c}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-              </div>
+              <SelectCampo
+                id="relatorio-cliente"
+                valor={clienteSelecionado}
+                onChange={(val) => {
+                  setClienteSelecionado(val);
+                  setObraSelecionada("todas");
+                }}
+                disabled={loadingObras}
+                opcoes={clientes.map((c) => ({
+                  valor: c,
+                  rotulo: c === "todos" ? "Todos os clientes" : c,
+                }))}
+                className="rounded-lg border-border-strong bg-surface"
+              />
             </div>
 
             <div className="col-span-2 sm:col-span-1 space-y-1">
               <label htmlFor="relatorio-obra" className="block text-[11px] font-medium text-muted-foreground">
                 Obra
               </label>
-              <div className="relative">
-                <select
-                  id="relatorio-obra"
-                  value={obraSelecionada}
-                  onChange={(e) => setObraSelecionada(e.target.value)}
-                  disabled={loadingObras}
-                  className="w-full appearance-none h-8 text-xs border border-border-strong rounded-lg pl-2.5 pr-7 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors bg-surface text-foreground cursor-pointer"
-                >
-                  <option value="todas">Todas as obras</option>
-                  {(listaObras?.itens ?? []).filter(obra => clienteSelecionado === "todos" || obra.clienteNome === clienteSelecionado).map((o) => (
-                    <option key={o.id} value={String(o.id)}>
-                      {o.clienteNome}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-              </div>
+              <SelectCampo
+                id="relatorio-obra"
+                valor={obraSelecionada}
+                onChange={setObraSelecionada}
+                disabled={loadingObras}
+                opcoes={[
+                  { valor: "todas", rotulo: "Todas as obras" },
+                  ...(listaObras?.itens ?? [])
+                    .filter((obra) => clienteSelecionado === "todos" || obra.clienteNome === clienteSelecionado)
+                    .map((o) => ({ valor: String(o.id), rotulo: o.clienteNome })),
+                ]}
+                className="rounded-lg border-border-strong bg-surface"
+              />
             </div>
 
             <div className="col-span-2 sm:col-span-1 space-y-1">
               <label htmlFor="relatorio-tipo" className="block text-[11px] font-medium text-muted-foreground">
                 Tipo
               </label>
-              <div className="relative">
-                <select
-                  id="relatorio-tipo"
-                  value={tipoRelatorio}
-                  onChange={(e) =>
-                    setTipoRelatorio(e.target.value as "financeiro" | "cronograma")
-                  }
-                  className="w-full appearance-none h-8 text-xs border border-border-strong rounded-lg pl-2.5 pr-7 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors bg-surface text-foreground cursor-pointer"
-                >
-                  <option value="financeiro">Financeiro e Custos</option>
-                  <option value="cronograma">Cronograma e Execução</option>
-                </select>
-                <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
-              </div>
+              <SelectCampo<"financeiro" | "cronograma">
+                id="relatorio-tipo"
+                valor={tipoRelatorio}
+                onChange={setTipoRelatorio}
+                opcoes={[
+                  { valor: "financeiro", rotulo: "Financeiro e Custos" },
+                  { valor: "cronograma", rotulo: "Cronograma e Execução" },
+                ]}
+                className="rounded-lg border-border-strong bg-surface"
+              />
             </div>
           </div>
           {loadingObras ? (

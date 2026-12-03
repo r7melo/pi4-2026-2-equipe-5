@@ -43,7 +43,13 @@ export function selecionarVisaoIntegral(obras: ObraKanbanCard[]): ObraKanbanCard
 export interface FiltrosKanbanBoard {
   busca: string;
   categoriaFiltro: string;
+  statusFiltro?: "" | StatusObra;
   materialFiltro: string;
+  alocacaoFiltro?: "todas" | "alocada" | "sem_equipe";
+  alocacoesAtivasSet?: Set<number>;
+  apenasAtrasadas?: boolean;
+  dataFimDe?: string;
+  dataFimAte?: string;
   mapaMateriais: Map<number, Material[]>;
   exibirArquivadas: boolean;
   somenteLeitura: boolean;
@@ -83,11 +89,38 @@ export function filtrarOrdenarObrasKanban(
       return false;
     }
 
+    if (filtros.statusFiltro && obra.status !== filtros.statusFiltro) {
+      return false;
+    }
+
     if (filtros.materialFiltro && filtros.materialFiltro !== "Todos") {
       const mats = filtros.mapaMateriais.get(Number(obra.id));
       if (!mats) return false;
       const statusGargalo = calcularStatusGargalo(mats);
       if (!correspondeFiltroMaterial(filtros.materialFiltro, statusGargalo)) return false;
+    }
+
+    if (filtros.alocacaoFiltro === "alocada" && !filtros.alocacoesAtivasSet?.has(obra.id)) {
+      return false;
+    }
+    if (filtros.alocacaoFiltro === "sem_equipe" && filtros.alocacoesAtivasSet?.has(obra.id)) {
+      return false;
+    }
+
+    const dataFimISO = obra.dataFimEstimada ? obra.dataFimEstimada.slice(0, 10) : "";
+
+    if (filtros.apenasAtrasadas) {
+      if (obra.status === "Concluido" || !dataFimISO || dataFimISO >= obterHojeLocalISO()) {
+        return false;
+      }
+    }
+
+    if (filtros.dataFimDe && (!dataFimISO || dataFimISO < filtros.dataFimDe)) {
+      return false;
+    }
+
+    if (filtros.dataFimAte && (!dataFimISO || dataFimISO > filtros.dataFimAte)) {
+      return false;
     }
 
     if (obra.status === "Concluido" && !termo && !filtros.exibirArquivadas) {

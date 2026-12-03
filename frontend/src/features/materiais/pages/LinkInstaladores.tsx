@@ -17,6 +17,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Badge } from "@/shared/components/ui/Badge";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import EmptyState from "@/shared/components/feedback/EmptyState";
@@ -430,9 +431,9 @@ export default function InstaladorMobile() {
     refetch: refetchManutencoes,
   } = useManutencoesInstalador(statusConsulta);
 
-  const handleSelectObra = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handleSelectObra = (valor: string) => {
     const next = new URLSearchParams(searchParams);
-    next.set("obraId", e.target.value);
+    next.set("obraId", valor);
     setSearchParams(next);
     setChegadaMarcada(false);
   };
@@ -620,18 +621,17 @@ export default function InstaladorMobile() {
                   >
                     Alternar Instalação
                   </label>
-                  <select
+                  <SelectCampo
                     id="select-obra-instalador"
-                    value={selectedObraId ?? ""}
+                    valor={selectedObraId ? String(selectedObraId) : ""}
                     onChange={handleSelectObra}
-                    className="w-full text-xs bg-surface border border-border-strong rounded-lg px-2.5 py-1.5 text-foreground focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 h-8"
-                  >
-                    {instalacoes.map((item) => (
-                      <option key={item.obraId} value={item.obraId}>
-                        {item.clienteNome} • {item.endereco}
-                      </option>
-                    ))}
-                  </select>
+                    opcoes={instalacoes.map((item) => ({
+                      valor: String(item.obraId),
+                      rotulo: `${item.clienteNome} • ${item.endereco}`,
+                    }))}
+                    tamanho="sm"
+                    className="h-8 rounded-lg bg-surface border-border-strong px-2.5 text-foreground"
+                  />
                 </div>
               )}
 

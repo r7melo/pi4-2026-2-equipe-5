@@ -113,4 +113,89 @@ describe("kanbanUtils", () => {
       ])
     ).toBe("Comprado");
   });
+
+  it("filtra por etapa da obra, alocação de equipe, atraso e período de término", () => {
+    const obrasComAtraso: ObraKanbanCard[] = [
+      ...baseObras,
+      {
+        id: 13,
+        status: "EmAndamento",
+        clienteNome: "Delta Atrasada",
+        categoria: "Comercial",
+        quantidadePaineis: 15,
+        dataFimEstimada: "2020-05-01",
+      },
+    ];
+    const alocacoes = new Set<number>([10, 13]);
+
+    expect(
+      filtrarOrdenarObrasKanban(obrasComAtraso, {
+        busca: "",
+        categoriaFiltro: "",
+        statusFiltro: "EmAndamento",
+        materialFiltro: "",
+        mapaMateriais: new Map(),
+        exibirArquivadas: false,
+        somenteLeitura: false,
+      }).map((o) => o.id)
+    ).toEqual([13, 11]);
+
+    expect(
+      filtrarOrdenarObrasKanban(obrasComAtraso, {
+        busca: "",
+        categoriaFiltro: "",
+        materialFiltro: "",
+        alocacaoFiltro: "alocada",
+        alocacoesAtivasSet: alocacoes,
+        mapaMateriais: new Map(),
+        exibirArquivadas: false,
+        somenteLeitura: false,
+      }).map((o) => o.id)
+    ).toEqual([13, 10]);
+
+    expect(
+      filtrarOrdenarObrasKanban(obrasComAtraso, {
+        busca: "",
+        categoriaFiltro: "",
+        materialFiltro: "",
+        alocacaoFiltro: "sem_equipe",
+        alocacoesAtivasSet: alocacoes,
+        mapaMateriais: new Map(),
+        exibirArquivadas: false,
+        somenteLeitura: false,
+      }).map((o) => o.id)
+    ).toEqual([11]);
+
+    expect(
+      filtrarOrdenarObrasKanban(
+        [
+          { ...baseObras[0], id: 20, dataFimEstimada: "2099-12-10" },
+          { ...baseObras[1], id: 21, dataFimEstimada: "2020-05-01" },
+          baseObras[2],
+        ],
+        {
+          busca: "",
+          categoriaFiltro: "",
+          materialFiltro: "",
+          apenasAtrasadas: true,
+          mapaMateriais: new Map(),
+          exibirArquivadas: false,
+          somenteLeitura: false,
+        }
+      ).map((o) => o.id)
+    ).toEqual([21]);
+
+    expect(
+      filtrarOrdenarObrasKanban(obrasComAtraso, {
+        busca: "",
+        categoriaFiltro: "",
+        materialFiltro: "",
+        dataFimDe: "2026-11-01",
+        dataFimAte: "2026-11-30",
+        mapaMateriais: new Map(),
+        exibirArquivadas: false,
+        somenteLeitura: false,
+      }).map((o) => o.id)
+    ).toEqual([11]);
+  });
 });

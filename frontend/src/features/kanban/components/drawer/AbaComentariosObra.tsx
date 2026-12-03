@@ -6,6 +6,7 @@ import { Button } from "@/shared/components/ui/Button";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
 import { AvatarIniciais } from "@/shared/components/ui/AvatarIniciais";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
@@ -32,7 +33,7 @@ export function AbaComentariosObra({ obraId, comentarios = COMENTARIOS_VAZIOS, c
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const origemFoco = useRef<HTMLElement | null>(null);
-  const filtroRef = useRef<HTMLSelectElement | null>(null);
+  const filtroRef = useRef<HTMLButtonElement | null>(null);
   const retornarAoFiltro = useRef(false);
   const montado = useRef(true);
   const trava = useRef(false);
@@ -56,18 +57,19 @@ export function AbaComentariosObra({ obraId, comentarios = COMENTARIOS_VAZIOS, c
     } finally { trava.current = false; }
   }
   const seletorFiltro = (
-    <select
+    <SelectCampo<TipoComentario | "todos">
       ref={filtroRef}
       id={`${id}-tipo`}
-      aria-label="Filtrar tipo de comentário"
-      value={filtro}
+      ariaLabel="Filtrar tipo de comentário"
+      valor={filtro}
       disabled={Boolean(edicao) || isEnviandoComentario}
-      onChange={e => setFiltro(e.target.value as TipoComentario | "todos")}
-      className="controle-compacto h-8 w-auto rounded-lg border border-border-strong bg-surface-subtle focus:bg-surface px-2.5 text-xs text-foreground"
-    >
-      <option value="todos">Todos os comentários</option>
-      {TIPOS_COMENTARIO.map(t => <option key={t} value={t}>{ROTULOS_COMENTARIO[t]}</option>)}
-    </select>
+      onChange={setFiltro}
+      opcoes={[
+        { valor: "todos", rotulo: "Todos os comentários" },
+        ...TIPOS_COMENTARIO.map((t) => ({ valor: t, rotulo: ROTULOS_COMENTARIO[t] })),
+      ]}
+      className="w-auto rounded-lg border-border-strong"
+    />
   );
   const visiveis = comentarios.filter(c => filtro === "todos" || (c.tipo ?? "Cartao") === filtro);
   if (carregandoComentarios) return <FeedbackLoading mensagem="Carregando comentários..." />;

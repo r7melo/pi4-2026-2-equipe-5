@@ -4,12 +4,11 @@ import { Controller } from "react-hook-form";
 import { Save, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
 import type { useCadastroObra } from "../hooks/useCadastroObra";
 
-const CATEGORIAS_OBRA = [
-  "Residencial",
-  "Comercial",
-] as const;
+const OPCOES_CATEGORIA = CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat }));
 
 const CLASSE_CONTROLE_OBRA =
   "w-full h-11 rounded-lg border border-border-strong bg-surface-subtle focus:bg-surface px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 disabled:opacity-50 transition-colors";
@@ -57,22 +56,22 @@ export function FormularioCadastroObra({ cadastro }: { cadastro: ReturnType<type
                     <label htmlFor={clienteSelectId} className="text-xs font-medium text-foreground-secondary block">
                       Selecione o Cliente <span aria-hidden="true" className="text-destructive">*</span>
                     </label>
-                    <select
+                    <SelectCampo
                       id={clienteSelectId}
-                      {...register("clienteId", { valueAsNumber: true })}
-                      aria-invalid={!!errors.clienteId}
-                      aria-describedby={errors.clienteId ? `${clienteSelectId}-erro` : undefined}
-                      value={clienteIdSelecionado || ""}
-                      onChange={(e) => selecionarCliente(Number(e.target.value))}
-                      className={`${CLASSE_CONTROLE_PAINEL} cursor-pointer`}
-                    >
-                      <option value="">Selecione um cliente</option>
-                      {listaClientes.map((c) => (
-                        <option key={c.id} value={c.id} className="bg-surface text-foreground">
-                          {c.cidade ? `${c.nome} — ${c.cidade}` : c.nome}
-                        </option>
-                      ))}
-                    </select>
+                      valor={clienteIdSelecionado ? String(clienteIdSelecionado) : ""}
+                      onChange={(valor) => selecionarCliente(valor ? Number(valor) : 0)}
+                      opcoes={[
+                        { valor: "", rotulo: "Selecione um cliente" },
+                        ...listaClientes.map((c) => ({
+                          valor: String(c.id),
+                          rotulo: c.cidade ? `${c.nome} — ${c.cidade}` : c.nome,
+                        })),
+                      ]}
+                      tamanho="md"
+                      invalido={!!errors.clienteId}
+                      ariaDescribedBy={errors.clienteId ? `${clienteSelectId}-erro` : undefined}
+                      className="h-11 rounded-lg bg-surface border-border-strong px-3 text-foreground"
+                    />
                     {errors.clienteId?.message && (
                       <p id={`${clienteSelectId}-erro`} className="text-xs text-destructive font-medium">
                         {errors.clienteId.message}
@@ -152,19 +151,23 @@ export function FormularioCadastroObra({ cadastro }: { cadastro: ReturnType<type
                     <label htmlFor={categoriaId} className="text-xs font-medium text-foreground-secondary block">
                       Categoria da Obra <span aria-hidden="true" className="text-destructive">*</span>
                     </label>
-                    <select
-                      id={categoriaId}
-                      aria-invalid={!!errors.categoria}
-                      aria-describedby={errors.categoria ? `${categoriaId}-erro` : undefined}
-                      {...register("categoria")}
-                      className={`${CLASSE_CONTROLE_OBRA} cursor-pointer`}
-                    >
-                      {CATEGORIAS_OBRA.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
+                    <Controller
+                      name="categoria"
+                      control={control}
+                      render={({ field }) => (
+                        <SelectCampo
+                          id={categoriaId}
+                          valor={field.value}
+                          onChange={field.onChange}
+                          opcoes={OPCOES_CATEGORIA}
+                          tamanho="md"
+                          invalido={!!errors.categoria}
+                          ariaDescribedBy={errors.categoria ? `${categoriaId}-erro` : undefined}
+                          className="h-11 rounded-lg border-border-strong px-3 text-foreground"
+                          ref={field.ref}
+                        />
+                      )}
+                    />
                     {errors.categoria?.message && (
                       <p id={`${categoriaId}-erro`} className="text-xs text-destructive font-medium">
                         {errors.categoria.message}

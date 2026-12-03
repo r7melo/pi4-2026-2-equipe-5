@@ -1,10 +1,14 @@
 import { Controller } from "react-hook-form";
-import { Loader2, Building2, MapPin, Zap, Cpu, Clock, ChevronDown, FileText } from "lucide-react";
+import { Loader2, Building2, MapPin, Zap, Cpu, Clock, FileText } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
 import type { ObraDetalhe } from "@/shared/types/obras";
 import type { useEditorObra } from "../hooks/useEditorObra";
+
+const OPCOES_CATEGORIA = CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat }));
 
 interface FormularioEditarObraProps { obra: ObraDetalhe; editor: ReturnType<typeof useEditorObra>; onClose: () => void; }
 export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditarObraProps) {
@@ -44,21 +48,21 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
             >
               Categoria da Obra <span className="text-destructive ml-1">*</span>
             </label>
-            <div className="relative">
-              <select
-                id="editar-categoria"
-                {...register("categoria")}
-                className="w-full appearance-none rounded-lg border bg-surface-subtle border-border-subtle pl-4 pr-10 py-2.5 text-sm text-foreground-secondary transition-all focus:bg-surface focus:border-border-strong cursor-pointer"
-              >
-                <option value="Residencial" className="bg-surface text-foreground">
-                  Residencial
-                </option>
-                <option value="Comercial" className="bg-surface text-foreground">
-                  Comercial
-                </option>
-              </select>
-              <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-            </div>
+            <Controller
+              name="categoria"
+              control={control}
+              render={({ field }) => (
+                <SelectCampo
+                  id="editar-categoria"
+                  valor={field.value}
+                  onChange={field.onChange}
+                  opcoes={OPCOES_CATEGORIA}
+                  tamanho="md"
+                  className="h-[42px] rounded-lg px-4"
+                  ref={field.ref}
+                />
+              )}
+            />
           </div>
         </div>
         <Input

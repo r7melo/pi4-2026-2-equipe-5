@@ -8,7 +8,8 @@ import { isoParaDataBR } from "@/shared/lib/datas/br";
 import { Button } from "@/shared/components/ui/Button";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Drawer } from "@/shared/components/ui/Drawer";
-import { COLUNAS_KANBAN, TRANSICOES_VALIDAS, type StatusObra } from "@/shared/constants/kanbanStatus";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
+import { COLUNAS_KANBAN, TRANSICOES_VALIDAS } from "@/shared/constants/kanbanStatus";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { getCategoriaBadgeStyle } from "./kanbanUtils";
 import ModalExcluirObra from "./ModalExcluirObra";
@@ -171,27 +172,22 @@ export default function KanbanTaskDrawer({
               {subtituloResumo}
             </p>
 
-            <select
-              aria-label="Etapa da obra"
-              value={statusAtual}
+            <SelectCampo
+              ariaLabel="Etapa da obra"
+              valor={statusAtual}
               disabled={!canEdit || !onMoverCard || destinosValidos.length === 0}
-              onChange={(e) => {
-                const novoStatus = e.target.value as StatusObra;
+              onChange={(novoStatus) => {
                 if (novoStatus !== statusAtual && onMoverCard) {
                   onMoverCard(card, novoStatus);
                 }
               }}
-              className="controle-compacto h-7 pl-2.5 pr-6 rounded-full text-xs font-semibold border border-border-strong bg-surface text-foreground cursor-pointer disabled:cursor-default disabled:opacity-75 shrink-0"
-            >
-              {opcoesEtapa.map((st) => {
-                const rotulo = COLUNAS_KANBAN.find((c) => c.id === st)?.label ?? st;
-                return (
-                  <option key={st} value={st}>
-                    {rotulo}
-                  </option>
-                );
-              })}
-            </select>
+              opcoes={opcoesEtapa.map((st) => ({
+                valor: st,
+                rotulo: COLUNAS_KANBAN.find((c) => c.id === st)?.label ?? st,
+              }))}
+              align="end"
+              className="h-7 w-auto rounded-full font-semibold border-border-strong bg-surface shrink-0"
+            />
           </div>
 
           <div

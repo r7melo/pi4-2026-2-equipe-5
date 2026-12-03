@@ -4,6 +4,7 @@ import { NOMES_PERFIS, ROTULOS_PERFIS } from "@/shared/constants/perfis";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
 import { SearchInput } from "@/shared/components/ui/SearchInput";
 import { SegmentedControl, type OpcaoSegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import type { FiltrosUsuarios, UsuarioItem } from "../types/gestaoUsuarios";
 import type { ControlesUsuariosProps } from "../types/gestaoUsuariosUI";
 
@@ -41,15 +42,16 @@ export function ControlesUsuarios({ busca, filtros, filtrado, aoBuscar, aoPerfil
         maxLength={200}
         className="w-52"
       />
-      <select
-        value={filtros.perfil ?? ""}
-        aria-label="Filtrar por perfil"
-        onChange={e => aoPerfil(e.target.value ? (e.target.value as UsuarioItem["perfil"]) : undefined)}
-        className="controle-compacto h-7 rounded-md border border-border-strong bg-surface px-2 text-xs text-foreground cursor-pointer"
-      >
-        <option value="">Todos os perfis</option>
-        {NOMES_PERFIS.map(p => <option key={p} value={p}>{ROTULOS_PERFIS[p]}</option>)}
-      </select>
+      <SelectCampo
+        valor={filtros.perfil ?? ""}
+        ariaLabel="Filtrar por perfil"
+        onChange={(val) => aoPerfil(val || undefined)}
+        opcoes={[
+          { valor: "", rotulo: "Todos os perfis" },
+          ...NOMES_PERFIS.map((p) => ({ valor: p, rotulo: ROTULOS_PERFIS[p] })),
+        ]}
+        className="h-7 w-auto border-border-strong bg-surface"
+      />
       <SegmentedControl
         opcoes={OPCOES_STATUS}
         valor={filtros.ativo}
@@ -90,15 +92,17 @@ export function ControlesUsuariosMobile({ busca, filtros, filtrado, aoBuscar, ao
           maxLength={200}
           className="flex-1 min-w-0"
         />
-        <select
-          value={filtros.perfil ?? ""}
-          aria-label="Filtrar por perfil"
-          onChange={e => aoPerfil(e.target.value ? (e.target.value as UsuarioItem["perfil"]) : undefined)}
-          className="controle-compacto h-7 w-28 shrink-0 rounded-md border border-border-strong bg-surface px-1.5 text-xs text-foreground"
-        >
-          <option value="">Perfis</option>
-          {NOMES_PERFIS.map(p => <option key={p} value={p}>{ROTULOS_PERFIS_MOBILE[p]}</option>)}
-        </select>
+        <SelectCampo
+          valor={filtros.perfil ?? ""}
+          ariaLabel="Filtrar por perfil"
+          onChange={(val) => aoPerfil(val || undefined)}
+          opcoes={[
+            { valor: "", rotulo: "Perfis" },
+            ...NOMES_PERFIS.map((p) => ({ valor: p, rotulo: ROTULOS_PERFIS_MOBILE[p] })),
+          ]}
+          align="end"
+          className="h-7 w-28 shrink-0 border-border-strong bg-surface"
+        />
       </div>
       <div className="flex items-center justify-between gap-2">
         <SegmentedControl

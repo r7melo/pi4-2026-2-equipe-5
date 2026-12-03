@@ -2,6 +2,7 @@ import { RotateCcw } from "lucide-react";
 import { IconActionButton } from "@/shared/components/ui/IconActionButton";
 import { SearchInput } from "@/shared/components/ui/SearchInput";
 import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import type { StatusFiltroProduto } from "../types/gestaoProdutosUI";
 
 interface ControlesProdutosProps {
@@ -49,19 +50,16 @@ export function ControlesProdutos({
         tamanho="xs"
         className="w-48"
       />
-      <select
-        aria-label="Filtrar por categoria"
-        value={filtroTipo}
-        onChange={(e) => setFiltroTipo(e.target.value)}
-        className="controle-compacto h-7 rounded-md border border-border-strong bg-surface px-2 text-xs text-foreground cursor-pointer"
-      >
-        <option value="">Todas as categorias</option>
-        {categoriasDisponiveis.map((cat) => (
-          <option key={cat} value={cat}>
-            {cat}
-          </option>
-        ))}
-      </select>
+      <SelectCampo
+        ariaLabel="Filtrar por categoria"
+        valor={filtroTipo}
+        onChange={setFiltroTipo}
+        opcoes={[
+          { valor: "", rotulo: "Todas as categorias" },
+          ...categoriasDisponiveis.map((cat) => ({ valor: cat, rotulo: cat })),
+        ]}
+        className="h-7 w-auto border-border-strong bg-surface"
+      />
       {podeGerenciar && (
         <SegmentedControl
           opcoes={OPCOES_STATUS}
@@ -85,19 +83,17 @@ export function ControlesProdutos({
           maxLength={200}
           className="flex-1 min-w-0"
         />
-        <select
-          aria-label="Filtrar por categoria"
-          value={filtroTipo}
-          onChange={(e) => setFiltroTipo(e.target.value)}
-          className="controle-compacto h-7 w-28 shrink-0 rounded-md border border-border-strong bg-surface px-1.5 text-xs text-foreground"
-        >
-          <option value="">Categorias</option>
-          {categoriasDisponiveis.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+        <SelectCampo
+          ariaLabel="Filtrar por categoria"
+          valor={filtroTipo}
+          onChange={setFiltroTipo}
+          opcoes={[
+            { valor: "", rotulo: "Categorias" },
+            ...categoriasDisponiveis.map((cat) => ({ valor: cat, rotulo: cat })),
+          ]}
+          align="end"
+          className="h-7 w-28 shrink-0 border-border-strong bg-surface"
+        />
       </div>
       <div className="flex items-center justify-between gap-2">
         {podeGerenciar && (
