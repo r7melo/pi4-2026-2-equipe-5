@@ -84,23 +84,23 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
       montarParametrosExportacao("excel", {
         periodoInicio: "2026-10-01",
         periodoFim: "2026-10-31",
-        clienteFiltro: "todos",
+
         tipo: "cronograma",
-        obraId: 301,
+
       })
     ).toEqual({
       formato: "xlsx",
       tipo: "cronograma",
       dataInicio: "2026-10-01",
       dataFim: "2026-10-31",
-      obraId: 301,
+
     });
 
     expect(
       montarParametrosExportacao("pdf", {
         periodoInicio: "2026-10-01",
         periodoFim: "2026-10-31",
-        clienteFiltro: "Rede Alfa",
+
         tipo: "financeiro",
       })
     ).toEqual({
@@ -108,7 +108,7 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
       tipo: "financeiro",
       dataInicio: "2026-10-01",
       dataFim: "2026-10-31",
-      clienteFiltro: "Rede Alfa",
+
     });
 
     const cliente = axios.create({ validateStatus: () => true });
@@ -118,9 +118,9 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
       const params = montarParametrosExportacao("excel", {
         periodoInicio: "2026-10-01",
         periodoFim: "2026-10-31",
-        clienteFiltro: "todos",
+
         tipo: "cronograma",
-        obraId: 301,
+
       });
       const res = await cliente.get("/relatorios/export", {
         params,

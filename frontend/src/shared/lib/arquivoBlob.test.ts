@@ -8,7 +8,7 @@ import {
   type FormatoBinarioSuportado,
 } from "./arquivoBlob";
 import * as arquivoInstalacao from "@/features/obras/lib/arquivoInstalacao";
-import { normalizarErroExportacao } from "@/features/financeiro/lib/erroExportacao";
+import { normalizarErroExportacao } from "@/features/relatorios/lib/erroExportacao";
 import {
   capturarSessaoOperacional,
   deveExibirErroLocal,

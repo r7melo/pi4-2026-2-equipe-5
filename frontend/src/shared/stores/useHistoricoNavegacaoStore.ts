@@ -27,8 +27,7 @@ export function ehRotaRastreavel(pathname: string): boolean {
   const normalizado = normalizarPathname(pathname);
   if (ROTAS_NAO_RASTREAVEIS.has(normalizado)) return false;
   if (
-    normalizado.startsWith("/cronograma/compartilhado") ||
-    normalizado.startsWith("/relatorio-publico")
+    normalizado.startsWith("/cronograma/compartilhado")
   ) {
     return false;
   }

@@ -1,61 +1,19 @@
-import { MOCK_ATIVO } from "@/shared/lib/modoApi";
-import { contextoDemonstracao, contextoDemonstracaoVigente, executarEfeitoDemonstracao } from "@/shared/lib/contextoDemonstracao";
-import { filtrarPeriodo } from "@/shared/lib/filtrarPeriodo";
-// RF-15/16: Relatórios e Exportação — Resumo por período com filtros de cliente e exportação
-import { useEffect, useRef, useState } from "react";
-import { baixarArquivoBlob } from "@/shared/lib/arquivoBlob";
+import { useState, type ReactNode } from "react";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
-import { Badge, type BadgeVariante } from "@/shared/components/ui/Badge";
+import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
-import { useObrasSelect, useLinkRelatorioDemonstracao, useExportarRelatorio } from "@/features/financeiro/hooks/useRelatorios";
-import { ApiErro } from '@/shared/api/api';
-import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
-import { formatarDataBR } from "@/shared/lib/datas/br";
 import { dateLocalParaIso, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
-import { toast } from "sonner";
-import {
-  Loader2,
-  Download,
-  BarChart3,
-  Link2,
-  ChevronDown,
-  TrendingUp,
-  FileText,
-} from "lucide-react";
-import { COLUNAS_KANBAN } from "@/shared/constants/kanbanStatus";
+import { Loader2, Download, BarChart3, ChevronDown, TrendingUp, FileText } from "lucide-react";
+import { varianteStatusObra, rotuloStatusObra } from "@/shared/lib/statusObra";
+import { resumirObras } from "../lib/resumoObras";
+import { useCatalogoObras } from "@/shared/hooks/useCatalogoObras";
+import { useExportacaoRelatorios } from "../hooks/useExportacaoRelatorios";
 
-function varianteStatusObra(status: string): BadgeVariante {
-  switch (status) {
-    case "MaterialComprado":
-      return "warning";
-    case "NoDeposito":
-      return "neutral";
-    case "Separado":
-      return "accent";
-    case "EmAndamento":
-      return "info";
-    case "Concluido":
-      return "success";
-    case "Assistencia":
-      return "destructive";
-    default:
-      return "neutral";
-  }
-}
-
-export default function Relatorios() {
-  const gerarLinkMock = useLinkRelatorioDemonstracao();
-  const { data: listaObras, isLoading: loadingObras, isError: erroObras, refetch: refetchObras } = useObrasSelect();
-  const exportacao = useExportarRelatorio();
-  const exportando = exportacao.isPending;
-  const [formatoEmExportacao, setFormatoEmExportacao] = useState<"pdf" | "excel" | null>(null);
-  const montadoRef = useRef(true);
-  const disparoRef = useRef(0);
-  const limparDownloadRef = useRef<(() => void) | null>(null);
-  const [gerandoLink, setGerandoLink] = useState(false);
+export default function Relatorios({ acaoCompartilhar }: { acaoCompartilhar?: ReactNode }) {
+  const { data: listaObras, isLoading: loadingObras, isError: erroObras, refetch: refetchObras } = useCatalogoObras();
   const [clienteSelecionado, setClienteSelecionado] = useState<string>("todos");
   const [obraSelecionada, setObraSelecionada] = useState<string>("todas");
   const [tipoRelatorio, setTipoRelatorio] = useState<"financeiro" | "cronograma">("financeiro");
@@ -66,114 +24,23 @@ export default function Relatorios() {
   });
   const [periodoFim, setPeriodoFim] = useState(() => hojeCivilSaoPaulo());
 
-  useEffect(() => {
-    montadoRef.current = true;
-    return () => {
-      montadoRef.current = false;
-      disparoRef.current += 1;
-      limparDownloadRef.current?.();
-      limparDownloadRef.current = null;
-    };
-  }, []);
-
-  const clientes = [
-    "todos",
-    ...Array.from(new Set((listaObras?.itens || []).map((o) => o.clienteNome))),
-  ];
-
-  const handleExportar = async (formato: "pdf" | "excel") => {
-    const disparoId = ++disparoRef.current;
-    const origem = contextoDemonstracao();
-    const sessao = capturarSessaoOperacional();
-    const vigente = () =>
-      montadoRef.current &&
-      disparoRef.current === disparoId &&
-      contextoDemonstracaoVigente(origem) &&
-      sessaoOperacionalVigente(sessao);
-    const limparPendente = () => {
-      limparDownloadRef.current?.();
-      limparDownloadRef.current = null;
-    };
-    limparPendente();
-    setFormatoEmExportacao(formato);
-    try {
-      const filtrosExportacao = {
-        periodoInicio,
-        periodoFim,
-        clienteFiltro: clienteSelecionado,
-        tipo: tipoRelatorio,
-        ...(obraSelecionada !== "todas" ? { obraId: Number(obraSelecionada) } : {}),
-      };
-      const blob = await exportacao.mutateAsync(
-        { formato, filtros: filtrosExportacao },
-        undefined,
-        sessao
-      );
-      if (!vigente()) return;
-      const limparDownload = baixarArquivoBlob(
-        blob,
-        `relatorio-zl-${hojeCivilSaoPaulo()}.${formato === "pdf" ? "pdf" : "xlsx"}`,
-      );
-      if (!vigente()) {
-        limparDownload();
-        return;
-      }
-      limparPendente();
-      limparDownloadRef.current = limparDownload;
-      toast.success(`Relatório exportado em ${formato.toUpperCase()}`);
-    } catch (erro) {
-      if (!vigente()) return;
-      toast.error(MOCK_ATIVO && erro instanceof ApiErro ? erro.message : "Erro ao exportar relatório");
-    } finally {
-      if (montadoRef.current && disparoRef.current === disparoId) setFormatoEmExportacao(null);
-    }
-  };
-
-  const handleGerarLink = async () => {
-    const origem = contextoDemonstracao();
-    setGerandoLink(true);
-    try {
-      // Link compartilhável público para relatório executivo
-      const token = await gerarLinkMock.mutateAsync({
-        periodoInicio,
-        periodoFim,
-        clienteFiltro: clienteSelecionado,
-      });
-      if (!contextoDemonstracaoVigente(origem)) return;
-      const link = `${window.location.origin}/relatorio-publico/${token}`;
-      await executarEfeitoDemonstracao(origem, () => navigator.clipboard.writeText(link));
-      if (!contextoDemonstracaoVigente(origem)) return;
-      toast.success("Link copiado para a área de transferência!");
-    } catch {
-      if (!contextoDemonstracaoVigente(origem)) return;
-      toast.error("Erro ao gerar link compartilhável");
-    } finally {
-      setGerandoLink(false);
-    }
-  };
-
-  // Métricas simuladas do período
-  const obrasFiltradasBase = MOCK_ATIVO
-    ? filtrarPeriodo(listaObras?.itens ?? [], { periodoInicio, periodoFim, clienteFiltro: clienteSelecionado })
-    : (listaObras?.itens || []).filter(o => clienteSelecionado === "todos" || o.clienteNome === clienteSelecionado);
-  const obrasDoPeriodo =
-    obraSelecionada === "todas"
-      ? obrasFiltradasBase
-      : obrasFiltradasBase.filter((o) => String(o.id) === obraSelecionada);
-  const totalObras = obrasDoPeriodo.length;
-  const obrasConcluidasCount = obrasDoPeriodo.filter((o) => o.status === "Concluido").length;
-  const totalPaineis = obrasDoPeriodo.reduce((acc, o) => acc + (o.quantidadePaineis ?? 0), 0);
-
-  const formatoAtivo = formatoEmExportacao ?? (exportando ? exportacao.variables?.formato : null);
-  const exportandoExcel = exportando && formatoAtivo === "excel";
-  const exportandoPdf = exportando && formatoAtivo === "pdf";
+  const clientes = ["todos", ...new Set((listaObras?.itens ?? []).map(obra => obra.clienteNome))];
+  const resumo = resumirObras(listaObras?.itens ?? [], clienteSelecionado, obraSelecionada);
+  const obrasDoPeriodo = resumo.itens;
+  const totalObras = resumo.totalObras;
+  const obrasConcluidasCount = resumo.concluidas;
+  const totalPaineis = resumo.totalPaineis;
+  const exportacao = useExportacaoRelatorios({ periodoInicio, periodoFim, tipo: tipoRelatorio });
+  const { exportando, formatoAtivo } = exportacao;
+  const exportandoExcel = formatoAtivo === "excel";
+  const exportandoPdf = formatoAtivo === "pdf";
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
       <PageHeader title="Relatórios e Exportação">
         <Button
           variant="outline"
-          onClick={() => handleExportar("excel")}
+          onClick={() => exportacao.exportar("excel")}
           disabled={exportando}
           className="controle-compacto h-7 px-2.5 text-xs font-medium border-border-strong text-foreground-secondary shadow-none"
         >
@@ -182,32 +49,24 @@ export default function Relatorios() {
         </Button>
         <Button
           variant="outline"
-          onClick={() => handleExportar("pdf")}
+          onClick={() => exportacao.exportar("pdf")}
           disabled={exportando}
           className="controle-compacto h-7 px-2.5 text-xs font-medium border-border-strong text-foreground-secondary shadow-none"
         >
           {exportandoPdf ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5 text-destructive" />}
           Exportar PDF
         </Button>
-        <Button
-          onClick={handleGerarLink}
-          disabled={gerandoLink}
-          className="controle-compacto h-7 px-2.5 text-xs font-medium shadow-none"
-        >
-          {gerandoLink ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
-          Gerar link compartilhável
-        </Button>
+        {acaoCompartilhar}
       </PageHeader>
 
       {erroObras && <div className="flex-1 overflow-y-auto p-6"><FeedbackErro mensagem="Não foi possível carregar os dados do relatório." onTentarNovamente={() => { void refetchObras(); }} /></div>}
       <div hidden={erroObras} className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 bg-background-app">
         <div className="max-w-5xl mx-auto space-y-5">
-
-          {/* Barra de filtros em grade responsiva alinhada */}
+          <p className="text-xs text-muted-foreground">O arquivo usa o tipo e o período escolhidos. Cliente e obra filtram apenas o resumo geral abaixo.</p>
           <div className="bg-surface rounded-xl border border-border-subtle p-4 grid grid-cols-2 lg:grid-cols-5 gap-3 items-end">
             <div className="col-span-2 lg:col-span-2 space-y-1">
               <label htmlFor="relatorio-periodo" className="block text-[11px] font-medium text-muted-foreground">
-                Período
+                Período da exportação
               </label>
               <DateRangePickerBR
                 id="relatorio-periodo"
@@ -262,7 +121,7 @@ export default function Relatorios() {
                   className="w-full appearance-none h-8 text-xs border border-border-strong rounded-lg pl-2.5 pr-7 focus-visible:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/25 transition-colors bg-surface text-foreground cursor-pointer"
                 >
                   <option value="todas">Todas as obras</option>
-                  {obrasFiltradasBase.map((o) => (
+                  {(listaObras?.itens ?? []).filter(obra => clienteSelecionado === "todos" || obra.clienteNome === clienteSelecionado).map((o) => (
                     <option key={o.id} value={String(o.id)}>
                       {o.clienteNome}
                     </option>
@@ -292,8 +151,6 @@ export default function Relatorios() {
               </div>
             </div>
           </div>
-
-          {/* Cards de métricas do período (Anti-Slop com tipografia monoespaçada tabular e sem halos decorativos) */}
           {loadingObras ? (
             <div role="progressbar" aria-label="Carregando dados do relatório" className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 motion-safe:animate-spin text-muted-foreground" />
@@ -302,7 +159,7 @@ export default function Relatorios() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-surface rounded-xl p-5 border border-border-subtle">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-semibold text-muted-foreground">Obras no Período</p>
+                  <p className="text-xs font-semibold text-muted-foreground">Obras no resumo</p>
                   <FileText className="w-4 h-4 text-muted-foreground" />
                 </div>
                 <p className="text-2xl font-bold font-mono tracking-tight tabular-nums text-foreground">{totalObras}</p>
@@ -330,16 +187,14 @@ export default function Relatorios() {
               </div>
             </div>
           )}
-
-          {/* Área de gráfico / tabela resumo do período */}
           <div className="bg-surface rounded-xl border border-border-subtle overflow-hidden">
             <div className="px-5 py-3.5 border-b border-border-subtle flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-muted-foreground" />
-                <h3 className="text-sm font-semibold text-foreground">Resumo do Período</h3>
+                <h3 className="text-sm font-semibold text-foreground">Obras cadastradas</h3>
               </div>
               <span className="text-xs font-medium font-mono tabular-nums px-2.5 py-0.5 bg-surface-subtle text-foreground-secondary rounded-full border border-border-subtle">
-                {formatarDataBR(periodoInicio)} → {formatarDataBR(periodoFim)}
+                Resumo geral
               </span>
             </div>
 
@@ -350,8 +205,8 @@ export default function Relatorios() {
             ) : obrasDoPeriodo.length === 0 ? (
               <EmptyState
                 icone={BarChart3}
-                titulo="Nenhum dado para o período selecionado"
-                descricao="Ajuste os filtros de período, cliente ou obra para visualizar os registros."
+                titulo="Nenhuma obra para os filtros selecionados"
+                descricao="Ajuste os filtros de cliente ou obra para visualizar os registros."
               />
             ) : (
               <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
@@ -367,7 +222,7 @@ export default function Relatorios() {
                   <tbody className="divide-y divide-border-subtle">
                     {obrasDoPeriodo.map((obra) => {
                       const rotuloStatus =
-                        COLUNAS_KANBAN.find((c) => c.id === obra.status)?.label ?? obra.status;
+                        rotuloStatusObra(obra.status);
                       return (
                         <tr key={obra.id} className="hover:bg-surface-subtle/50 transition-colors">
                           <td className="py-3.5 px-6">

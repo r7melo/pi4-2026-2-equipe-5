@@ -24,7 +24,6 @@ const formatos: Record<string, z.ZodType> = {
   mock_gestao_usuarios_v1: gestao,
   mock_links_cronograma_v1: z.array(z.object({ token: z.string(), usuarioId: id, dataInicio: data, dataFim: data, expiraEm: z.string(), criadoEm: z.number() })),
   mock_seguranca_senhas_v1: z.object({ versao: z.literal(1), contas: z.record(z.string(), z.unknown()), links: z.record(z.string(), z.unknown()) }).strict(),
-  mock_links_relatorios_v1: z.record(z.string(), z.object({ periodoInicio: data, periodoFim: data, clienteFiltro: z.string(), usuarioId: id })),
   mock_tentativas_v1: z.record(z.string(), z.number().int().nonnegative()),
   mock_excluidas_v1: z.record(z.string(), z.object({ obra, detalhe, excluidaEm: z.string() })),
 };

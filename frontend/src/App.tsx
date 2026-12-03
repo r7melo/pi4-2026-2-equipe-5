@@ -15,11 +15,10 @@ import AndamentoHomologacao from "@/features/homologacao/pages/AndamentoHomologa
 import LinkInstaladores from "@/features/materiais/pages/LinkInstaladores";
 import DetalheObra from "@/features/obras/pages/DetalheObra";
 import MateriaisObra from "@/features/materiais/pages/MateriaisObra";
-import Relatorios from "@/features/financeiro/pages/Relatorios";
+import { Relatorios } from "@/composition/RotasRelatorios";
 import Financeiro from "@/features/financeiro/pages/Financeiro";
 import Produtos from "@/features/produtos/pages/Produtos";
 import Clientes from "@/features/clientes/pages/Clientes";
-import RelatorioPublico from "@/features/financeiro/pages/RelatorioPublico";
 import CronogramaPublico from "@/features/cronograma/pages/CronogramaPublico";
 import { Usuarios, CadastroUsuario } from "@/composition/RotasUsuarios";
 import { useEffect } from "react";
@@ -75,7 +74,6 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="/cronograma/compartilhado/:token" element={<CronogramaPublico />} />
-          <Route path="/relatorio-publico/:token" element={<RelatorioPublico />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/sem-permissao" element={<SemPermissao />} />

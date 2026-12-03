@@ -1,6 +1,6 @@
 import type { ObraCard, ObraDetalhe, HistoricoObra, ComentarioObra, DadosHomologacao } from "@/shared/types/obras";
 import type { Material } from "@/shared/types/materiais";
-import type { RelatorioCusto } from "@/shared/types/relatorios";
+import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiros";
 import type { Programacao } from "@/shared/types/programacoes";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
 import { dataCivilValida, diaUtilCivil, somarDiasCivisUTC, diasUteisCivis } from "@/shared/lib/datas/civil";
@@ -49,7 +49,7 @@ export function gerarDadosCenario(base: string): Record<string, string> {
   const historico: HistoricoObra[] = [];
   const comentarios: ComentarioObra[] = [];
   const homologacoes: Record<number, DadosHomologacao> = {};
-  const relatorios: Record<number, RelatorioCusto> = {};
+  const relatorios: Record<number, ApuracaoFinanceiraEntrada> = {};
   const custosObras: Record<number, { custoMaoObra: number; custoInsumos: number; valorObra: number }> = {};
   const finsConcluidos: Record<number, number> = { 307: 3, 312: 7, 313: 65, 318: 90, 324: 1, 308: 30, 319: 40 };
   const andando: Record<number, number> = { 305: 1, 306: 2, 317: 3, 323: 4 };
@@ -141,7 +141,7 @@ export function gerarDadosCenario(base: string): Record<string, string> {
     mock_custos_obras_v1: custosObras,
     mock_gestao_usuarios_v1: gestao,
     mock_links_cronograma_v1: [], mock_seguranca_senhas_v1: { versao: 1, contas: {}, links: {} },
-    mock_links_relatorios_v1: {}, mock_tentativas_v1: {}, mock_excluidas_v1: {},
+    mock_tentativas_v1: {}, mock_excluidas_v1: {},
   };
   return Object.fromEntries(Object.entries(dados).map(([chave, valor]) => [chave, JSON.stringify(valor)]));
 }

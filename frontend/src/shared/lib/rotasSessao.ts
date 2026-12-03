@@ -74,8 +74,7 @@ export function sanitizarRota(rotaBruta: string | null | undefined): string | nu
     if (
       pathnameNormalizado === "/" ||
       pathnameNormalizado === "/login" ||
-      pathnameNormalizado.startsWith("/cronograma/compartilhado") ||
-      pathnameNormalizado.startsWith("/relatorio-publico")
+      pathnameNormalizado.startsWith("/cronograma/compartilhado")
     ) {
       return null;
     }
@@ -258,6 +257,5 @@ export function resolverTituloRota(pathname: string): string {
   if (/^\/obras\/[^/]+\/materiais$/.test(normalizado)) return "Materiais da obra";
   if (/^\/obras\/[^/]+$/.test(normalizado)) return "Detalhes da obra";
   if (/^\/cronograma\/compartilhado\/[^/]+$/.test(normalizado)) return "Cronograma compartilhado";
-  if (/^\/relatorio-publico\/[^/]+$/.test(normalizado)) return "Relatório compartilhado";
   return "Página não encontrada";
 }

@@ -1,22 +1,10 @@
-import type { FiltrosRelatorioDemonstracao } from "@/shared/types/demonstracao";
-import { filtrarPeriodo } from "@/shared/lib/filtrarPeriodo";
-import { criarLinkRelatorio, buscarLinkRelatorio } from "../dados/linksRelatorios";
 import type MockAdapter from "axios-mock-adapter";
-import { obterObrasArmazenadas } from "../dados/obras";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
 import { extrairDados, extrairQueryParams } from "../core/http";
 import { periodoCivilValido } from "@/shared/lib/datas/civil";
 import { criarLinkCronograma, buscarLinkCronograma, consultarLinkCronograma, filtrosPublicosValidos } from "../dados/linksCronograma";
 
 export function registrarCronogramaPublico(mock: MockAdapter): void {
-  // Extensao interna exclusiva do mock; nao representa rota oficial do backend.
-  mock.onPost(/\/mock\/relatorios\/compartilhado\/?$/).reply(config => {
-    const operador = resolverUsuarioAutenticadoMock(config.headers?.Authorization);
-    if (!operador) return erroUsuarioMock(401, "UNAUTHORIZED", "Sessão ausente.");
-    if (!["Administrador", "Financeiro"].includes(operador.perfil.nomePerfil)) return erroUsuarioMock(403, "ACCESS_DENIED", "Acesso não permitido.");
-    try { return [201, { token: criarLinkRelatorio(extrairDados<FiltrosRelatorioDemonstracao>(config.data), operador.id) }]; }
-    catch { return erroUsuarioMock(400, "INVALID_PARAMETER", "Confira os filtros do relatório."); }
-  });
   // Rota39: o handler também aplica autorização e validação, independentemente da UI.
   mock.onPost(/\/cronograma\/compartilhado\/?(?:\?.*)?$/).reply(config => {
     try {
@@ -38,7 +26,6 @@ export function registrarCronogramaPublico(mock: MockAdapter): void {
     }
   });
 
-  // Rota40: os novos tokens são classificados antes do ramo financeiro legado.
   mock.onGet(/\/cronograma\/compartilhado\/[^/]+/).reply(config => {
     const match = config.url?.match(/\/cronograma\/compartilhado\/([^/?]+)/);
     let token = "";
@@ -55,12 +42,6 @@ export function registrarCronogramaPublico(mock: MockAdapter): void {
         return erroUsuarioMock(500, "INTERNAL_ERROR", "Não foi possível consultar o cronograma.");
       }
     }
-    const registro = buscarLinkRelatorio(token);
-    if (registro) {
-      const obras = filtrarPeriodo(obterObrasArmazenadas(), registro);
-      return [200, { periodoInicio: registro.periodoInicio, periodoFim: registro.periodoFim, clienteFiltro: registro.clienteFiltro, obras, totalObras: obras.length, obrasConcluidas: obras.filter(o => o.status === "Concluido").length, totalPaineis: obras.reduce((soma, o) => soma + o.quantidadePaineis, 0) }];
-    }
-
     return erroUsuarioMock(404, "ROUTE_NOT_FOUND", "Link inválido ou expirado.");
   });
 }

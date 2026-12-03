@@ -62,7 +62,7 @@ api.interceptors.response.use(
       const caminho = new URL(config.url || "", config.baseURL + "/").pathname.replace(/^\/api(?=\/)/, "");
       const publico = config.semAutenticacao || caminho === "/auth/login" ||
         (metodo === "GET" && (/^\/cronograma\/compartilhado\/[^/]+\/?$/.test(caminho) ||
-          /^\/relatorio-publico(?:\/|$)/.test(caminho) || /^\/mobile(?:\/|$)/.test(caminho)));
+          /^\/mobile(?:\/|$)/.test(caminho)));
       if (!publico && config.responseType !== "blob") {
         const sessao = config.sessao403 ?? -1;
         const mutacao = ["POST", "PUT", "PATCH", "DELETE"].includes(metodo);
@@ -98,7 +98,6 @@ api.interceptors.response.use(
       if (postCompartilhado && !sessaoOperacionalVigente(error.config?.sessao403 ?? -1)) return Promise.reject(error);
       const isRotaPublica = !postCompartilhado && (
         url.includes("/cronograma/compartilhado") ||
-        url.includes("/relatorio-publico") ||
         url.includes("/mobile"));
 
       if (!isRotaLogin && !isRotaPublica) {

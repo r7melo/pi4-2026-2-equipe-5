@@ -12,6 +12,7 @@ import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiros";
 import { FalhaRelatorioFinanceiro } from "../geradores/prepararFinanceiro";
 import { gerarExcelRelatorio, gerarPdfRelatorio } from "../pdfGenerator";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import type { AtualizarCustosPayload } from "@/shared/types/relatorios";
 
 export function registrarFinanceiro(mock: MockAdapter): void {
@@ -24,6 +25,8 @@ export function registrarFinanceiro(mock: MockAdapter): void {
     }
     const match = config.url?.match(/\/obras\/(\d+)\/relatorio-custo/);
     const obraId = match ? Number(match[1]) : 0;
+    const apuracao = apurarDreArmazenado(obraId);
+    if (apuracao.status !== 200) return [apuracao.status, apuracao.corpo];
     const relatorio = obterRelatorioArmazenado(obraId);
     if (!relatorio) {
       return [404, { error: { code: "OBRA_NOT_FOUND", message: "Relatório não encontrado ou sem lançamentos." } }];
@@ -78,6 +81,7 @@ export function registrarFinanceiro(mock: MockAdapter): void {
       }
     }
 
+    if (payload.dataConfirmacaoPagamento !== undefined && !dataCivilValida(payload.dataConfirmacaoPagamento)) return [400, { error: { code: "VALIDATION_ERROR", message: "Informe uma data de confirmação válida." } }];
     const atualizado = atualizarCustosArmazenados(obraId, payload);
     if (!atualizado) {
       return [404, { error: { code: "OBRA_NOT_FOUND", message: `Obra ${obraId} não encontrada.` } }];

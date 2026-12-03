@@ -1,14 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { calcularDRE } from "@/shared/lib/dreCalculos";
 import {
-  MENSAGEM_ERRO_CONSULTA_DRE,
-  MENSAGEM_ERRO_ENVIO_CUSTOS,
   apurarDrePainel,
   bannerParcialDre,
-  calcularPreviaMargem,
-  extrairMensagemErroApi,
-  validarEConstruirPayloadCustos,
 } from "./apuracaoDre";
+
+import { calcularPreviaMargem, validarEConstruirPayloadCustos } from "./lancamentoCustos";
+import { extrairMensagemErroApi, MENSAGEM_ERRO_CONSULTA_DRE, MENSAGEM_ERRO_ENVIO_CUSTOS } from "./errosFinanceiro";
 
 describe("Cálculos de DRE e Regras Financeiras (RF-20 / RN-03)", () => {
   it("Cenário 1: Cálculo oficial (Resultado = Valor da Obra (30.000) - Custo Total (14.500) = 15.500)", () => {
