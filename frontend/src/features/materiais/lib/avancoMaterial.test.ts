@@ -19,7 +19,7 @@ beforeEach(() => {
   useAuthStore.getState().login("teste-avanco-material", {
     id: 1, nome: "Teste", email: "teste@example.invalid",
     perfil: { id: 1, nomePerfil: "Administrador", permissoes: ["*"] },
-  });
+  }, "2099-01-01T00:00:00Z");
   material = { id: 1, obraId: 301, produtoId: 1, produtoNome: "Painel", quantidade: 10, quantidadeUtilizada: null, statusLogistico: "Comprado" };
   falharEm = undefined;
   codigoFalha = 500;

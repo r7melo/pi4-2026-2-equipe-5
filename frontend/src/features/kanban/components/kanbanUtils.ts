@@ -1,3 +1,5 @@
+import { dataCivilValida, diferencaDiasCivis } from "@/shared/lib/datas/civil";
+import { ErroTemporal } from "@/shared/lib/datas/instantes";
 import type { StatusObra } from "@/shared/constants/kanbanStatus";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "../types/kanban";
@@ -24,18 +26,21 @@ export function agruparObrasPorStatus(
 
 export function ordenarObrasPorPrazo(obras: ObraKanbanCard[]): ObraKanbanCard[] {
   return [...obras].sort((a, b) => {
-    const timeA = a.dataFimEstimada ? new Date(a.dataFimEstimada).getTime() : Infinity;
-    const timeB = b.dataFimEstimada ? new Date(b.dataFimEstimada).getTime() : Infinity;
-    return timeA - timeB;
+    if (a.dataFimEstimada == null) return b.dataFimEstimada == null ? 0 : 1;
+    if (b.dataFimEstimada == null) return -1;
+    const prazoA = a.dataFimEstimada;
+    const prazoB = b.dataFimEstimada;
+    if (!dataCivilValida(prazoA) || !dataCivilValida(prazoB)) throw new ErroTemporal("Foi recebido um prazo inválido.");
+    return prazoA.localeCompare(prazoB);
   });
 }
 
-export function selecionarVisaoIntegral(obras: ObraKanbanCard[]): ObraKanbanCard[] {
+export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: string, conclusoes: ReadonlyMap<number, string> = new Map()): ObraKanbanCard[] {
   return ordenarObrasPorPrazo(
     obras.filter(
       (obra) =>
         obra.status !== "Concluido" ||
-        !isObraConcluidaArquivada(obra.dataFimReal || obra.dataFimEstimada)
+        !isObraConcluidaArquivada(conclusoes.get(obra.id), hojeCivil)
     )
   );
 }
@@ -73,9 +78,11 @@ function correspondeFiltroMaterial(
 
 export function filtrarOrdenarObrasKanban(
   obras: ObraKanbanCard[],
-  filtros: FiltrosKanbanBoard
+  filtros: FiltrosKanbanBoard,
+  hojeCivil: string,
+  conclusoes: ReadonlyMap<number, string> = new Map(),
 ): ObraKanbanCard[] {
-  if (filtros.somenteLeitura) return selecionarVisaoIntegral(obras);
+  if (filtros.somenteLeitura) return selecionarVisaoIntegral(obras, hojeCivil, conclusoes);
 
   const termo = filtros.busca.trim().toLowerCase();
   const list = obras.filter((obra) => {
@@ -107,10 +114,10 @@ export function filtrarOrdenarObrasKanban(
       return false;
     }
 
-    const dataFimISO = obra.dataFimEstimada ? obra.dataFimEstimada.slice(0, 10) : "";
+    const dataFimISO = obra.dataFimEstimada || "";
 
     if (filtros.apenasAtrasadas) {
-      if (obra.status === "Concluido" || !dataFimISO || dataFimISO >= obterHojeLocalISO()) {
+      if (obra.status === "Concluido" || !dataFimISO || dataFimISO >= hojeCivil) {
         return false;
       }
     }
@@ -124,7 +131,7 @@ export function filtrarOrdenarObrasKanban(
     }
 
     if (obra.status === "Concluido" && !termo && !filtros.exibirArquivadas) {
-      if (isObraConcluidaArquivada(obra.dataFimReal || obra.dataFimEstimada)) {
+      if (isObraConcluidaArquivada(conclusoes.get(obra.id), hojeCivil)) {
         return false;
       }
     }
@@ -159,46 +166,22 @@ export interface PrazoCardInfo {
   concluido?: boolean;
 }
 
-export function calcularDiasRestantes(dataFimISO: string, status?: StatusObra): PrazoCardInfo {
-  if (status === "Concluido") {
-    return { texto: "Concluído", urgente: false, concluido: true };
+export function calcularDiasRestantes(dataFimISO: string | null | undefined, status: StatusObra | undefined, hojeCivil: string): PrazoCardInfo {
+  if (status === "Concluido") return { texto: "Concluído", urgente: false, concluido: true };
+  if (dataFimISO == null) return { texto: "Sem previsão", urgente: false };
+  if (!dataCivilValida(dataFimISO) || !dataCivilValida(hojeCivil)) {
+    throw new ErroTemporal("Não foi possível calcular o prazo: data inválida.");
   }
-
-  try {
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    const prazo = new Date(dataFimISO);
-    prazo.setHours(0, 0, 0, 0);
-    const diffDias = Math.ceil((prazo.getTime() - hoje.getTime()) / (1000 * 60 * 60 * 24));
-
-    if (isNaN(diffDias)) {
-      return { texto: "Em dia", urgente: false };
-    }
-    if (diffDias < 0) {
-      return { texto: `${Math.abs(diffDias)}d atraso`, urgente: true };
-    }
-    if (diffDias === 0) {
-      return { texto: "Hoje", urgente: true };
-    }
-    if (diffDias <= 3) {
-      return { texto: `${diffDias}d rest.`, urgente: true };
-    }
-    return { texto: `${diffDias}d rest.`, urgente: false };
-  } catch {
-    return { texto: "Em dia", urgente: false };
-  }
+  const dias = diferencaDiasCivis(hojeCivil, dataFimISO);
+  if (dias < 0) return { texto: `${Math.abs(dias)}d atraso`, urgente: true };
+  if (dias === 0) return { texto: "Hoje", urgente: true };
+  return { texto: `${dias}d rest.`, urgente: dias <= 3 };
 }
 
-export function obterHojeLocalISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-export function isObraConcluidaArquivada(dataFimISO?: string): boolean {
+export function isObraConcluidaArquivada(dataFimISO: string | undefined, hojeCivil: string): boolean {
   if (!dataFimISO) return false;
-  const hoje = new Date();
-  const diffMs = hoje.getTime() - new Date(dataFimISO).getTime();
-  return Math.floor(diffMs / (1000 * 60 * 60 * 24)) > 30;
+  if (!dataCivilValida(dataFimISO)) throw new ErroTemporal("Foi recebida uma data de conclusão inválida.");
+  return diferencaDiasCivis(dataFimISO, hojeCivil) > 30;
 }
 
 export function calcularStatusGargalo(materiaisObra?: Material[]): StatusLogistico | undefined {

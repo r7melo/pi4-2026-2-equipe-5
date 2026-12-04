@@ -1,10 +1,11 @@
 import { armazenamentoCenario } from "../core/estadoCenario";
+import { VALIDADE_LINK_CRONOGRAMA_MS } from "@/shared/constants/compartilhamentoCronograma";
 import type { PeriodoCompartilhado, LinkCronogramaCompartilhado, FiltrosCronogramaCompartilhado, ProgramacaoCompartilhada } from "@/shared/types/compartilhamentoCronograma";
-import { dataCivilValida, periodoCivilValido, instanteISOValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { dataCivilValida, periodoCivilValido, diasUteisCivis, diaUtilCivil, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import { obterProgramacoesArmazenadas } from "./programacoes";
 
 export const STORAGE_LINKS_CRONOGRAMA = "mock_links_cronograma_v1";
-const VALIDADE_MS = 7 * 24 * 60 * 60 * 1000;
 const TOKEN = /^g86_[0-9a-f]{32}$/;
 
 interface RegistroLink extends PeriodoCompartilhado {
@@ -20,7 +21,7 @@ function registroValido(valor: unknown): valor is RegistroLink {
   return typeof r.token === "string" && TOKEN.test(r.token) &&
     periodoCivilValido(r.dataInicio, r.dataFim) && instanteISOValido(r.expiraEm) &&
     typeof r.criadoEm === "number" && Number.isFinite(r.criadoEm) && r.criadoEm > 0 &&
-    Date.parse(r.expiraEm) === r.criadoEm + VALIDADE_MS &&
+    Date.parse(r.expiraEm) === r.criadoEm + VALIDADE_LINK_CRONOGRAMA_MS &&
     typeof r.usuarioId === "number" && Number.isSafeInteger(r.usuarioId) && r.usuarioId > 0;
 }
 
@@ -44,7 +45,7 @@ export function criarLinkCronograma(periodo: PeriodoCompartilhado, usuarioId: nu
   }
   if (!token) throw new Error("Não foi possível gerar um token único.");
   const criadoEm = Date.now();
-  const expiraEm = new Date(criadoEm + VALIDADE_MS).toISOString();
+  const expiraEm = new Date(criadoEm + VALIDADE_LINK_CRONOGRAMA_MS).toISOString();
   const registro = { ...periodo, token, expiraEm, criadoEm, usuarioId };
   armazenamentoCenario.setItem(STORAGE_LINKS_CRONOGRAMA, JSON.stringify([...registros, registro]));
   return { token, expiraEm, url: "/cronograma/compartilhado/" + token };

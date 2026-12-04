@@ -1,5 +1,6 @@
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import { useId, useState } from 'react';
-import { dataCivilValida, hojeCivilSaoPaulo, periodoCivilValido, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
+import { dataCivilValida, diferencaDiasCivis, periodoCivilValido, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
 import { formatarDataBR } from '@/shared/lib/datas/br';
 import { DateRangePickerBR } from '@/shared/components/ui/DateRangePickerBR';
 import { SegmentedControl } from '@/shared/components/ui/SegmentedControl';
@@ -12,8 +13,9 @@ import { EmptyState } from '@/shared/components/feedback/EmptyState';
 
 export function OcupacaoInstaladores() {
   const id = useId();
-  const [inicioInicial] = useState(() => hojeCivilSaoPaulo());
-  const [fimInicial] = useState(() => somarDiasCivisUTC(hojeCivilSaoPaulo(), 14));
+  const hoje = useHojeOperacional();
+  const [inicioInicial] = useState<string>(() => hoje);
+  const [fimInicial] = useState(() => somarDiasCivisUTC(hoje, 14));
   const [rascunhoInicio, setRascunhoInicio] = useState(inicioInicial);
   const [rascunhoFim, setRascunhoFim] = useState(fimInicial);
   const [periodo, setPeriodo] = useState({ inicio: inicioInicial, fim: fimInicial });
@@ -55,7 +57,7 @@ export function OcupacaoInstaladores() {
                 !dataCivilValida(rascunhoInicio) ||
                 !dataCivilValida(rascunhoFim) ||
                 !periodoCivilValido(rascunhoInicio, rascunhoFim) ||
-                (Date.parse(rascunhoFim) - Date.parse(rascunhoInicio)) / 86400000 > 366
+                diferencaDiasCivis(rascunhoInicio, rascunhoFim) > 366
               ) {
                 setErro('Informe um período válido em dd/mm/aaaa com até 366 dias de diferença.');
                 return;

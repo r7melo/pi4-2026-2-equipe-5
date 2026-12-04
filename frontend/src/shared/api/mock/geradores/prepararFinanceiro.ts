@@ -1,4 +1,4 @@
-import { dataCivilValida, periodoCivilValido } from '@/shared/lib/datas/civil';
+import { dataCivilValida } from '@/shared/lib/datas/civil';
 import type { ObraFinanceiraEntrada, ApuracaoFinanceiraEntrada, ContextoFinanceiro, DocumentoFinanceiro } from './contratosFinanceiros';
 
 export class FalhaRelatorioFinanceiro extends Error {
@@ -33,12 +33,19 @@ export function textoFinanceiro(valor: string, obra: number, campo: string): str
 }
 export function prepararFinanceiro(obras: ObraFinanceiraEntrada[], relatorios: Record<number, ApuracaoFinanceiraEntrada>, obraFiltroId?: number | null, contexto: ContextoFinanceiro = {}): DocumentoFinanceiro {
   const informado = contexto.periodoInicio !== undefined || contexto.periodoFim !== undefined;
-  if (informado && !periodoCivilValido(contexto.periodoInicio, contexto.periodoFim))
+  if ((contexto.periodoInicio !== undefined && !dataCivilValida(contexto.periodoInicio)) ||
+      (contexto.periodoFim !== undefined && !dataCivilValida(contexto.periodoFim)) ||
+      (contexto.periodoInicio !== undefined && contexto.periodoFim !== undefined && contexto.periodoInicio > contexto.periodoFim))
     throw new FalhaRelatorioFinanceiro('INVALID_PERIOD', 'Informe início e fim válidos, com o início anterior ou igual ao fim.', 400);
   if (obraFiltroId != null && (!Number.isSafeInteger(obraFiltroId) || obraFiltroId <= 0))
     throw new FalhaRelatorioFinanceiro('INVALID_PARAMETER', 'Informe uma obra válida.', 400);
-  const selecionadas = obras.filter(o => (obraFiltroId == null || o.id === obraFiltroId) &&
-    (!informado || ((o.dataFimReal || o.dataFimEstimada) >= contexto.periodoInicio! && (o.dataFimReal || o.dataFimEstimada) <= contexto.periodoFim!)) &&
+  const entradas = obras.map(o => {
+    const inicioObra = o.dataInicioReal ?? o.dataInicioEstimada ?? null;
+    if (inicioObra !== null && !dataCivilValida(inicioObra)) throw new FalhaRelatorioFinanceiro('INVALID_WORK', `Obra #${o.id}: início inválido.`);
+    return { ...o, inicioObra };
+  });
+  const selecionadas = entradas.filter(o => (obraFiltroId == null || o.id === obraFiltroId) &&
+    (!informado || (o.inicioObra !== null && (!contexto.periodoInicio || o.inicioObra >= contexto.periodoInicio) && (!contexto.periodoFim || o.inicioObra <= contexto.periodoFim))) &&
     (!contexto.clienteFiltro || contexto.clienteFiltro === 'todos' || o.clienteNome === contexto.clienteFiltro));
   if (!selecionadas.length) throw new FalhaRelatorioFinanceiro('NO_WORKS', 'Nenhuma obra encontrada para os filtros selecionados. Ajuste o período ou o cliente e tente novamente.', 404);
   if (selecionadas.length > 1000) throw new FalhaRelatorioFinanceiro('EXPORT_LIMIT', 'Exporte até 1.000 obras por vez. Reduza o recorte.');
@@ -48,8 +55,7 @@ export function prepararFinanceiro(obras: ObraFinanceiraEntrada[], relatorios: R
     if (!Number.isSafeInteger(o.id) || o.id <= 0 || o.id > 2147483647 || ids.has(o.id) || !Number.isSafeInteger(o.quantidadePaineis) || o.quantidadePaineis < 0 || o.quantidadePaineis > 2147483647)
       throw new FalhaRelatorioFinanceiro('INVALID_WORK', `Obra #${o.id}: identificação ou quantidade de painéis inválida.`);
     ids.add(o.id);
-    const termino = o.dataFimReal || o.dataFimEstimada;
-    if (!dataCivilValida(termino)) throw new FalhaRelatorioFinanceiro('INVALID_WORK', `Obra #${o.id}: término inválido.`);
+    const inicioObra = o.inicioObra;
     textoFinanceiro(o.clienteNome, o.id, 'cliente'); textoFinanceiro(o.status, o.id, 'situação');
     if (o.clienteNome.length > 512) throw new FalhaRelatorioFinanceiro('EXPORT_TEXT_LIMIT', `Obra #${o.id}: nome do cliente excede 512 caracteres para exportação.`);
     const rel = o.status === 'Concluido' ? relatorios[o.id] : undefined;
@@ -68,7 +74,7 @@ export function prepararFinanceiro(obras: ObraFinanceiraEntrada[], relatorios: R
       receita = somar(receita, r); custo = somar(custo, c); resultado = somar(resultado, l); apuradas++;
       relatorio = { obraId: o.id, receita: r / 100, custoTotal: c / 100, lucro: l / 100, itens: detalhes };
     }
-    return { id: o.id, clienteNome: o.clienteNome, status: o.status, quantidadePaineis: o.quantidadePaineis, termino, relatorio };
+    return { id: o.id, clienteNome: o.clienteNome, status: o.status, quantidadePaineis: o.quantidadePaineis, inicioObra, relatorio };
   });
   const instante = new Date(contexto.emissao ?? Date.now());
   if (!Number.isFinite(instante.getTime())) throw new FalhaRelatorioFinanceiro('INVALID_PARAMETER', 'Instante de emissão inválido.', 400);

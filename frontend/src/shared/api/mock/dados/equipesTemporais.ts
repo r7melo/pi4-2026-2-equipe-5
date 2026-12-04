@@ -2,7 +2,8 @@ import { obterProgramacoesArmazenadas } from './programacoes';
 import { instaladoresEfetivos } from './operacoesGestao';
 import { obterObrasArmazenadas, salvarObrasArmazenadas } from './obras';
 import { salvarDadosCenario } from '../core/estadoCenario';
-import { periodoCivilValido, diasUteisCivis, dataFimDiasUteisCivil, diaUtilCivil, somarDiasCivisUTC, hojeCivilSaoPaulo } from '@/shared/lib/datas/civil';
+import { periodoCivilValido, diasUteisCivis, dataFimDiasUteisCivil, diaUtilCivil, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
+import { hojeCivilOperacional } from '@/shared/lib/datas/instantes';
 import type { Programacao, CriarProgramacaoPayload } from '@/shared/types/programacoes';
 import type { EquipeTemporal, AlteracaoEquipeTemporal, OcupacaoGantt } from '@/shared/types/equipeTemporal';
 
@@ -64,7 +65,7 @@ export function alterarEquipeMock(id: number, alteracao: AlteracaoEquipeTemporal
     const atual=e.integrantes.find(i=>i.usuarioId===alteracao.usuarioId);
     if (alteracao.tipo==='remover') {
       if (!atual) throw new FalhaEquipeTemporal(404,'INTEGRANTE_NOT_FOUND','Integrante não encontrado.');
-      const hoje = hojeCivilSaoPaulo();
+      const hoje = hojeCivilOperacional();
       if (hoje < atual.dataEntrada) e.integrantes=e.integrantes.filter(i=>i!==atual);
       else {
         if (!alteracao.dataSaida || alteracao.dataSaida<atual.dataEntrada || alteracao.dataSaida>atual.dataSaida) falhar('Informe uma saída dentro da participação para preservar os dias trabalhados.');

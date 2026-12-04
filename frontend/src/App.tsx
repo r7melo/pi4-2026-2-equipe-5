@@ -33,6 +33,8 @@ import SessionLifecycleSentinel from "@/features/auth/components/SessionLifecycl
 import { ApiModeSwitcher } from "@/shared/components/dev/ApiModeSwitcher";
 import { RastreadorHistoricoNavegacao } from "@/shared/hooks/useVoltarSeguro";
 import { TooltipProvider } from "@/shared/components/shadcn/tooltip";
+import { AmbienteTemporal } from "@/composition/AmbienteTemporal";
+import { RegiaoTemporal } from "@/shared/components/feedback/RegiaoTemporal";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +70,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
         <MetadadosRota />
         <RastreadorHistoricoNavegacao />
         <Ambiente>
+        <AmbienteTemporal>
         <SessionLifecycleSentinel />
         <Routes>
           {/* Rotas Públicas (sem Sidebar, sem DashboardLayout) */}
@@ -75,7 +78,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
           <Route path="/login" element={<Login />} />
           <Route path="/esqueci-senha" element={<EsqueciSenha />} />
           <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-          <Route path="/cronograma/compartilhado/:token" element={<CronogramaPublico />} />
+          <Route path="/cronograma/compartilhado/:token" element={<RegiaoTemporal><CronogramaPublico /></RegiaoTemporal>} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/sem-permissao" element={<SemPermissao />} />
@@ -83,7 +86,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
 
           {/* Rota Mobile Standalone (layout próprio, sem Sidebar) */}
           <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
-            <Route path="/linkparainstaladores" element={<LinkInstaladores />} />
+            <Route path="/linkparainstaladores" element={<RegiaoTemporal><LinkInstaladores /></RegiaoTemporal>} />
           </Route>
 
           {/* Rotas Privadas (Protegidas por JWT com DashboardLayout) */}
@@ -91,25 +94,25 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
             <Route element={<DashboardLayout />}>
               {/* Kanban: Visível para Admin, Engenharia e Financeiro */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/kanban" element={<Kanban />} />
+                <Route path="/kanban" element={<RegiaoTemporal><Kanban /></RegiaoTemporal>} />
                 <Route path="/configuracoes" element={<Configuracoes />} />
               </Route>
 
               {/* Equipes (Gantt): Visível para Admin, Engenharia e Financeiro */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/equipes" element={<Equipes />} />
+                <Route path="/equipes" element={<RegiaoTemporal><Equipes /></RegiaoTemporal>} />
               </Route>
 
               {/* Gestão de Obras e Clientes: Apenas Admin e Engenharia */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia"]} />}>
                 <Route path="/clientes" element={<Clientes />} />
-                <Route path="/cadastrarobra" element={<CadastrarObra />} />
+                <Route path="/cadastrarobra" element={<RegiaoTemporal><CadastrarObra /></RegiaoTemporal>} />
                 <Route path="/acompanharhomologacao" element={<AndamentoHomologacao />} />
               </Route>
 
               {/* Detalhe da Obra: Admin, Engenharia e Financeiro (RF-03/11) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/obras/:id" element={<DetalheObra />} />
+                <Route path="/obras/:id" element={<RegiaoTemporal><DetalheObra /></RegiaoTemporal>} />
               </Route>
 
               {/* Materiais da Obra: Admin, Engenharia e Financeiro (RF-06) */}
@@ -119,13 +122,13 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
 
               {/* Cadastro de usuários: apenas Administrador (RF-01) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador"]} />}>
-                <Route path="/usuarios" element={<Usuarios />} />
+                <Route path="/usuarios" element={<RegiaoTemporal><Usuarios /></RegiaoTemporal>} />
                 <Route path="/usuarios/novo" element={<CadastroUsuario />} />
               </Route>
 
               {/* Relatórios, Financeiro e Catálogo de Produtos: Admin e Financeiro (RF-14/15/25) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Financeiro"]} />}>
-                <Route path="/relatorios" element={<Relatorios />} />
+                <Route path="/relatorios" element={<RegiaoTemporal><Relatorios /></RegiaoTemporal>} />
                 <Route path="/financeiro" element={<Financeiro />} />
                 <Route path="/produtos" element={<Produtos />} />
               </Route>
@@ -133,6 +136,7 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
             <Route path="*" element={<PaginaNaoEncontrada />} />
           </Route>
         </Routes>
+      </AmbienteTemporal>
       </Ambiente>
       </BrowserRouter>
       {/* Popup de seleção de API após BrowserRouter para preservar skip-link como 1º foco em dev */}

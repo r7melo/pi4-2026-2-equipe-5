@@ -5,6 +5,25 @@ import {
 } from "@/features/auth/hooks/useSessionExpiry";
 
 describe("iniciarMonitoramentoExpiracao", () => {
+  it.each([null, "", "sem-zona", "2026-12-04"])("não inventa prazo para expiração inválida %j", expiresAt => {
+    const onLogout = vi.fn(), onExpirada = vi.fn(), onAvisoProximo = vi.fn(), agendarIntervalo = vi.fn();
+    iniciarMonitoramentoExpiracao({ expiresAt, agoraMs: () => 0, salvarRotaRetorno: vi.fn(), onLogout, onExpirada, onAvisoProximo, agendarIntervalo });
+    expect(onLogout).toHaveBeenCalledOnce();
+    expect(onExpirada).toHaveBeenCalledOnce();
+    expect(onAvisoProximo).not.toHaveBeenCalled();
+    expect(agendarIntervalo).not.toHaveBeenCalled();
+  });
+  it("um callback antigo não encerra a sessão substituta", () => {
+    vi.useFakeTimers();
+    let vigente = true, agora = Date.parse("2026-12-04T10:00:00Z");
+    const onLogout = vi.fn();
+    iniciarMonitoramentoExpiracao({ expiresAt: "2026-12-04T11:00:00Z", agoraMs: () => agora, estaVigente: () => vigente,
+      salvarRotaRetorno: vi.fn(), onLogout, onExpirada: vi.fn(), onAvisoProximo: vi.fn() });
+    vigente = false; agora += 7200000;
+    vi.advanceTimersByTime(INTERVALO_CHECAGEM_MS);
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   afterEach(() => {
     vi.useRealTimers();
   });

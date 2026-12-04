@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  anteriorDiaUtilCivil,
-  dataCivilValida,
-  dataFimDiasUteisCivil,
-  dateLocalParaIso,
-  deslocamentoDiasUteisCivil,
-  deslocarDiasUteisCivil,
-  diaUtilCivil,
-  diasUteisCivis,
-  hojeCivilSaoPaulo,
-  instanteISOValido,
-  isoParaDateLocal,
-  periodoCivilValido,
-  proximoDiaUtilCivil,
-  somarDiasCivisUTC,
-} from "@/shared/lib/datas/civil";
+import { anteriorDiaUtilCivil, dataCivilValida, dataFimDiasUteisCivil, dateLocalParaIso, deslocamentoDiasUteisCivil, deslocarDiasUteisCivil, diaUtilCivil, diasUteisCivis, isoParaDateLocal, periodoCivilValido, proximoDiaUtilCivil, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { hojeCivilOperacional, instanteISOValido } from "@/shared/lib/datas/instantes";
 import { formatarMoeda } from "@/shared/lib/moeda";
 import { avaliarCompletudeInstalacao, dataInstalacaoValida } from "@/shared/lib/instalacao";
 
@@ -105,9 +91,9 @@ describe("Datas Civis, Instalação e Formatador de Moeda", () => {
     ).toEqual([{ grupo: "periodos", programacaoId: 3 }]);
   });
 
-  it("calcula hojeCivilSaoPaulo no fuso America/Sao_Paulo independente do fuso UTC/local", () => {
-    expect(hojeCivilSaoPaulo(new Date("2026-12-02T01:30:00Z"))).toBe("2026-12-01");
-    expect(hojeCivilSaoPaulo(new Date("2026-12-02T03:00:00Z"))).toBe("2026-12-02");
+  it("calcula hojeCivilOperacional no fuso America/Sao_Paulo independente do fuso UTC/local", () => {
+    expect(hojeCivilOperacional(new Date("2026-12-02T01:30:00Z"))).toBe("2026-12-01");
+    expect(hojeCivilOperacional(new Date("2026-12-02T03:00:00Z"))).toBe("2026-12-02");
   });
 
   it("formata moeda BRL com sanitização de inválidos", () => {

@@ -56,12 +56,3 @@ export async function reordenarProgramacao(
   );
   return validarRespostaReordenacao(data);
 }
-
-/** Dívida técnica restrita ao mock: não existe rota DELETE /api/programacoes/{id} no contrato canônico */
-export async function deletarProgramacao(id: number, sessao403?: number): Promise<void> {
-  await api.delete(`/programacoes/${id}`, {
-    sessao403,
-    politica401: "sessao",
-  });
-}
-

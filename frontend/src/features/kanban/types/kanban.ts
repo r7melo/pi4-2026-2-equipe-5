@@ -8,7 +8,7 @@ export interface ObraKanbanCard {
   clienteNome: string;
   categoria: CategoriaObraKanban;
   quantidadePaineis: number;
-  dataFimEstimada: string;
+  dataFimEstimada: string | null;
   dataFimReal?: string;
   nome?: string;
   cidade?: string;

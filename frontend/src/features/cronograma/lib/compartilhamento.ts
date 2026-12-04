@@ -1,16 +1,14 @@
 import type { PeriodoCompartilhado, ProgramacaoCompartilhada } from "@/shared/types/compartilhamentoCronograma";
 import type { LinkCronogramaValidado } from "../types/compartilhamento";
-import { dateLocalParaIso, instanteISOValido, periodoCivilValido } from "@/shared/lib/datas/civil";
+import { periodoMesCivil, periodoCivilValido } from "@/shared/lib/datas/civil";
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
 
-export function periodoMesAtual(agora = new Date()): PeriodoCompartilhado {
-  return {
-    dataInicio: dateLocalParaIso(new Date(agora.getFullYear(), agora.getMonth(), 1)),
-    dataFim: dateLocalParaIso(new Date(agora.getFullYear(), agora.getMonth() + 1, 0)),
-  };
+export function periodoMesAtual(hojeCivil: string): PeriodoCompartilhado {
+  return periodoMesCivil(hojeCivil);
 }
 
-export function validarLinkRecebido(valor: unknown, origem: string): LinkCronogramaValidado {
+export function validarLinkRecebido(valor: unknown, origem: string, recebidoEm: number): LinkCronogramaValidado {
   const falhar = () => new Error("Não foi possível confirmar o link recebido. Tente gerar novamente.");
   if (valor === null || typeof valor !== "object") throw falhar();
   const r = valor as Record<string, unknown>;
@@ -21,7 +19,7 @@ export function validarLinkRecebido(valor: unknown, origem: string): LinkCronogr
   if (url.origin !== origem || !["http:", "https:"].includes(url.protocol) ||
       url.username || url.password || url.search || url.hash ||
       url.pathname !== "/cronograma/compartilhado/" + encodeURIComponent(r.token)) throw falhar();
-  return { token: r.token, url: url.href, expiraEm: r.expiraEm, recebidoEm: Date.now() };
+  return { token: r.token, url: url.href, expiraEm: r.expiraEm, recebidoEm };
 }
 
 export function mensagemFalhaGeracao(erro: unknown): string {
@@ -54,13 +52,4 @@ function programacaoPublicaValida(valor: unknown): valor is ProgramacaoCompartil
 /** Defesa da apresentação; não substitui a proteção do payload no servidor. */
 export function programacoesPublicasValidas(valor: unknown): valor is ProgramacaoCompartilhada[] {
   return Array.isArray(valor) && valor.every(programacaoPublicaValida);
-}
-
-/** Adaptador público: Date local evita o parser que converte anos 0–99 em 1900–1999. */
-export function dataCivilParaGanttPublico(valor: string, dias = 0): Date {
-  const [ano, mes, dia] = valor.split("-").map(Number);
-  const data = new Date(0);
-  data.setFullYear(ano, mes - 1, dia + dias);
-  data.setHours(0, 0, 0, 0);
-  return data;
 }

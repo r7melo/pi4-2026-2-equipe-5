@@ -1,15 +1,13 @@
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
+import { dataCivilParaGantt } from "../lib/datasGantt";
 // frontend/src/features/cronograma/pages/CronogramaPublico.tsx
 // RF-16 & Rota #43 (GET /api/cronograma/compartilhado/{token}): Visualização Pública Somente-Leitura do Cronograma Gantt
 import { useState, useMemo, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useCronogramaPublico } from "@/features/cronograma/hooks/useCronogramaPublico";
-import { dataCivilParaGanttPublico } from "@/features/cronograma/lib/compartilhamento";
+import { projetarCronogramaPublico } from "../lib/projecaoCronograma";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
-import { diasUteisCivis } from "@/shared/lib/datas/civil";
-import {
-  GanttDhtmlxWrapper,
-  type GanttTask,
-} from "@/features/cronograma/components/GanttDhtmlxWrapper";
+import { GanttDhtmlxWrapper } from "../components/GanttDhtmlxWrapper";
 import { GanttToolbar } from "@/features/cronograma/components/GanttToolbar";
 import type { NivelZoom } from "../types/gantt";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
@@ -20,9 +18,10 @@ import { CalendarX2 } from "lucide-react";
 import "@/features/cronograma/components/gantt.css";
 
 export default function CronogramaPublico() {
+  const hojeCivil = useHojeOperacional();
   const { token = "" } = useParams<{ token: string }>();
   const [nivelZoom, setNivelZoom] = useState<NivelZoom>("day");
-  const [dataFoco, setDataFoco] = useState<Date | null>(() => new Date());
+  const [dataFoco, setDataFoco] = useState<Date | null>(() => dataCivilParaGantt(hojeCivil));
   const [dataFiltroInicio, setDataFiltroInicio] = useState("");
   const [dataFiltroFim, setDataFiltroFim] = useState("");
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -58,32 +57,13 @@ export default function CronogramaPublico() {
   });
   const status = statusHttp(errorProg);
 
-  const dadosFormatados: GanttTask[] = useMemo(() => {
-    if (!programacoes || erroProg) return [];
-    return programacoes.map((p) => {
-      const nomeEquipe = `${p.equipe.pessoasAlocadas}/${p.equipe.pessoasPrevistas} pessoas`;
-      const tituloObra = `Obra ${p.obraId}`;
-      const fimNormalizado = p.dataFim;
-      const duracaoCalculada = diasUteisCivis(p.dataInicio, fimNormalizado);
-
-      return {
-        id: p.id,
-        text: tituloObra,
-        start_date: dataCivilParaGanttPublico(p.dataInicio),
-        end_date: dataCivilParaGanttPublico(fimNormalizado, 1),
-        dataFimInclusiva: fimNormalizado,
-        duration: duracaoCalculada,
-        // Sem equipe fixa no modelo novo: a cor da barra segue a obra.
-        obraId: p.obraId,
-        nomeEquipe,
-        nomeCliente: tituloObra,
-        duracaoDias: duracaoCalculada,
-      };
-    });
-  }, [programacoes, erroProg]);
+  const dadosFormatados = useMemo(
+    () => projetarCronogramaPublico(erroProg ? undefined : programacoes),
+    [programacoes, erroProg],
+  );
 
   const handleHoje = () => {
-    setDataFoco(new Date());
+    setDataFoco(dataCivilParaGantt(hojeCivil));
   };
 
   const limparDatas = () => {
@@ -168,6 +148,8 @@ export default function CronogramaPublico() {
             )}
 
             <GanttDhtmlxWrapper
+              modo="publico"
+              hojeCivil={hojeCivil}
               tarefas={dadosFormatados}
               canDrag={false}
               nivelZoom={nivelZoom}

@@ -6,6 +6,7 @@ import {
   apurarDreArmazenado,
 } from "../dados/relatorios";
 import { extrairQueryParams, extrairDados } from "../core/http";
+import { obterDetalhesArmazenados } from "../dados/detalhes";
 import { obterObrasArmazenadas } from "../dados/obras";
 import { lerDadosCenario } from "../core/estadoCenario";
 import { resolverUsuarioAutenticadoMock } from "../core/auth";
@@ -110,6 +111,7 @@ export function registrarFinanceiro(mock: MockAdapter): void {
     ) {
       return [400, { error: { code: "INVALID_PERIOD", message: "Informe um único período coerente para exportar." } }];
     }
+    if (params.tipo === "cronograma") return [501, { error: { code: "EXPORT_NOT_IMPLEMENTED", message: "A exportação de cronograma ainda não está disponível no modo de demonstração." } }, { "Content-Type": "application/json" }];
     const obraId = params.obraId === undefined ? null : Number(params.obraId);
     const contexto = {
       periodoInicio: params.periodoInicio ?? params.dataInicio,
@@ -117,7 +119,8 @@ export function registrarFinanceiro(mock: MockAdapter): void {
       clienteFiltro: params.clienteFiltro,
       emissao: new Date().toISOString(),
     };
-    const obras = obterObrasArmazenadas();
+    const detalhes = obterDetalhesArmazenados();
+    const obras = obterObrasArmazenadas().map(obra => Object.assign({}, obra, { dataInicioReal: detalhes[obra.id]?.dataInicioReal, dataInicioEstimada: detalhes[obra.id]?.dataInicioEstimada }));
     const relatorios = lerDadosCenario<Record<number, ApuracaoFinanceiraEntrada>>("mock_relatorios_v1");
     try {
       const blob =

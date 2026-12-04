@@ -1,4 +1,5 @@
-import { formatarDataInstanteBR } from "@/shared/lib/datas/br";
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import { formatarDataHoraInstanteBR } from "@/shared/lib/datas/br";
 import { Badge, type BadgeVariante } from "@/shared/components/ui/Badge";
 import { cn } from "@/shared/lib/utils";
 import type { HistoricoItemKanban } from "../../types/gavetaKanban";
@@ -10,7 +11,7 @@ interface AbaHistoricoObraProps {
   carregandoHistorico?: boolean;
 }
 
-function obterMetaEvento(tipoAcao?: string): {
+function obterMetaEvento(tipoAcao: string): {
   label: string;
   dot: string;
   variante: BadgeVariante;
@@ -37,6 +38,7 @@ export function AbaHistoricoObra({
   historico = HISTORICO_VAZIO,
   carregandoHistorico = false,
 }: AbaHistoricoObraProps) {
+  const { politica } = useRelogioTemporal();
   if (carregandoHistorico) {
     return (
       <div className="py-8 text-center text-xs text-muted-foreground">
@@ -86,7 +88,7 @@ export function AbaHistoricoObra({
                   </span>
                 </div>
                 <span className="text-[11px] text-muted-foreground tabular-nums shrink-0">
-                  {formatarDataInstanteBR(h.dataAlteracao)}
+                  {formatarDataHoraInstanteBR(h.dataAlteracao, politica)}
                 </span>
               </div>
 

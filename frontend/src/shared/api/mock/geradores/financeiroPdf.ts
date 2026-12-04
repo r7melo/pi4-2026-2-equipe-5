@@ -1,3 +1,5 @@
+import { formatarDataBR } from "@/shared/lib/datas/br";
+import { rotuloPeriodo } from "./formatacaoFinanceira";
 import { CORES_EXPORTACAO } from '@/shared/lib/exportacao/identidade';
 import { corPdf, carregarFontePdf, FonteExportacaoIndisponivel } from '@/shared/lib/exportacao/pdf';
 import { PDFDocument, type PDFPage, type PDFFont } from 'pdf-lib';
@@ -5,7 +7,6 @@ import fontkit from '@pdf-lib/fontkit';
 import type { ObraFinanceiraEntrada, ApuracaoFinanceiraEntrada, ContextoFinanceiro } from './contratosFinanceiros';
 import { prepararFinanceiro, FalhaRelatorioFinanceiro } from './prepararFinanceiro';
 const brl = (v: number | null | undefined): string => v == null ? 'Não informado' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const date = (v: string): string => v.split('-').reverse().join('/');
 const statuses: Record<string, string> = { Concluido: 'Concluída', EmAndamento: 'Em andamento', NoDeposito: 'No depósito', Recebido: 'Recebida', Agendado: 'Agendada', Assistencia: 'Assistência' };
 const navy = CORES_EXPORTACAO.institucional, ink = CORES_EXPORTACAO.texto, muted = CORES_EXPORTACAO.secundario, pale = CORES_EXPORTACAO.cabecalho, zebra = CORES_EXPORTACAO.superficie, border = CORES_EXPORTACAO.borda;
 const color = corPdf;
@@ -96,9 +97,9 @@ export async function gerarPdfRelatorio(obras: ObraFinanceiraEntrada[], relatori
   if (clienteLinhas.length > 8) throw new FalhaRelatorioFinanceiro('EXPORT_TEXT_LIMIT', 'O nome do cliente excede oito linhas na identificação do PDF. Reduza o texto para exportar sem cortes.');
   const ajuste = Math.max(0, (clienteLinhas.length - 1) * 13);
   box(left, 465 - ajuste, area, 49 + ajuste, pale); box(left, 465 - ajuste, 3, 49 + ajuste, navy);
-  text('Período do recorte', 57, 496, 9, bold, navy); text(d.inicio && d.fim ? date(d.inicio) + ' a ' + date(d.fim) : 'Sem restrição de período', 57, 480);
+  text('Período do recorte', 57, 496, 9, bold, navy); text(rotuloPeriodo(d.inicio, d.fim), 57, 480);
   text('Cliente', 405, 496, 9, bold, navy); clienteLinhas.forEach((line, i) => text(line, 405, 480 - i * 13));
-  text((obraFiltroId ? `Obra #${obraFiltroId} • ` : '') + 'Filtro pelo término real da obra ou, na ausência, pelo término estimado. Datas inclusivas.', left, 450 - ajuste, 8, regular, muted);
+  text((obraFiltroId ? `Obra #${obraFiltroId} • ` : '') + 'Filtro pelo início real da obra ou, na ausência, pelo início estimado. Datas inclusivas.', left, 450 - ajuste, 8, regular, muted);
   const s = d.totais;
   ([['Receita', s.receita], ['Custo', s.custo], ['Resultado', s.resultado]] as [string, number | null][]).forEach(([label, value], i) => {
     const x = left + i * 260; text(label, x, 423 - ajuste, 9, regular, muted);
@@ -106,8 +107,8 @@ export async function gerarPdfRelatorio(obras: ObraFinanceiraEntrada[], relatori
   });
   text(`${s.apuradas} de ${d.obras.length} obras com apuração financeira. Totais consideram somente as obras apuradas.`, left, 379 - ajuste, 9, regular, muted);
   text('Obras do recorte', left, 350 - ajuste, 12, bold, navy); y = 335 - ajuste;
-  const rows = d.obras.map(o => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis, date(o.termino), brl(o.relatorio?.receita), brl(o.relatorio?.custoTotal), brl(o.relatorio?.lucro)]);
-  table(['Obra', 'Cliente', 'Situação', 'Painéis', 'Término', 'Receita', 'Custo', 'Resultado'], rows, [36, 190, 88, 47, 85, 102, 102, area - 650], ['left', 'left', 'left', 'right', 'left', 'right', 'right', 'right'], 'Obras do recorte • continuação');
+  const rows = d.obras.map(o => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis, o.inicioObra ? formatarDataBR(o.inicioObra) : 'Não informado', brl(o.relatorio?.receita), brl(o.relatorio?.custoTotal), brl(o.relatorio?.lucro)]);
+  table(['Obra', 'Cliente', 'Situação', 'Painéis', 'Início', 'Receita', 'Custo', 'Resultado'], rows, [36, 190, 88, 47, 85, 102, 102, area - 650], ['left', 'left', 'left', 'right', 'left', 'right', 'right', 'right'], 'Obras do recorte • continuação');
   if (y < 105) next(); text('Não informado: a obra não possui apuração financeira disponível.', left, y, 8, regular, muted);
   const apuradas = d.obras.filter(o => o.relatorio);
   if (apuradas.length || y < 220) next(); else y -= 30;

@@ -6,13 +6,13 @@ import type { Programacao } from '@/shared/types/programacoes';
 import type { ObraGanttResumo, HomologacaoGanttResumo } from '../types/visaoCronograma';
 import type { FaseReagendamento } from '../types/gavetaGantt';
 import { PainelEquipeTemporal } from './PainelEquipeTemporal';
-import { RevisarReagendamento } from './RevisarReagendamento';
+import { FormularioReagendamento } from './drawer/FormularioReagendamento';
 import { PainelProntidao } from './drawer/PainelProntidao';
 
 export function ProgramacaoDrawer({ programacao, programacoes, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra }: {
   programacao: Programacao; programacoes: Programacao[]; obra?: ObraGanttResumo; homologacao?: HomologacaoGanttResumo;
   onClose: () => void; canEdit: boolean; podeEditar: () => boolean;
-  onReagendar: (id: number, inicio: string) => Promise<boolean | null>; bloqueado: boolean; fase: FaseReagendamento; aviso: string | null;
+  onReagendar: (id: number, inicio: string, assinaturaRevisada?: string) => Promise<boolean | null>; bloqueado: boolean; fase: FaseReagendamento; aviso: string | null;
   renderizarAcoesObra?: (id: number) => ReactNode;
 }) {
   const nomeCliente = obra?.clienteNome || 'Obra sem cliente';
@@ -65,12 +65,12 @@ export function ProgramacaoDrawer({ programacao, programacoes, obra, homologacao
             </div>
           </dl>
 
-          <RevisarReagendamento
+          <FormularioReagendamento
             programacoes={programacoes}
             tarefaId={programacao.id}
             dataInicio={programacao.dataInicio}
             canEdit={canEdit}
-            onCancelar={onClose}
+            podeEditar={podeEditar}
             onReagendar={onReagendar}
             reagendamentoBloqueado={bloqueado}
             reagendamentoFase={fase}

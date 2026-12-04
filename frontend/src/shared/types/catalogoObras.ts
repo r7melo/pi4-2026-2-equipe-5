@@ -3,7 +3,7 @@ export interface ObraResumoCatalogo {
   status: string;
   clienteNome: string;
   quantidadePaineis: number;
-  dataFimEstimada: string;
+  dataFimEstimada: string | null;
   dataFimReal?: string;
   nome?: string;
   categoria?: string;

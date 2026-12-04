@@ -1,3 +1,5 @@
+import { dataCivilValida } from "@/shared/lib/datas/civil";
+import { ErroTemporal } from "@/shared/lib/datas/instantes";
 import { z } from "zod";
 import type { ObraDetalhe, EditarObraPayload } from "@/shared/types/obras";
 
@@ -17,23 +19,28 @@ export const editarObraFormSchema = z.object({
     .number({ error: "Informe o prazo contratual" })
     .int("Deve ser um número inteiro")
     .positive("O prazo contratual deve ser de ao menos 1 dia"),
-  dataInicioEstimada: z.string().optional(),
-  dataFimEstimada: z.string().optional(),
+  dataInicioEstimada: z.string().refine(v => !v || dataCivilValida(v), "Informe uma data válida").optional(),
+  dataFimEstimada: z.string().refine(v => !v || dataCivilValida(v), "Informe uma data válida").optional(),
   descricao: z.string().optional(),
 });
 
 export type EditarObraFormData = z.infer<typeof editarObraFormSchema>;
 
-export function mapearValoresFormularioObra(obra: ObraDetalhe): EditarObraFormData {
+export type ValoresIniciaisEdicaoObra = Omit<EditarObraFormData, "prazoContratualDias"> & { prazoContratualDias: number | undefined };
+
+export function mapearValoresFormularioObra(obra: ObraDetalhe): ValoresIniciaisEdicaoObra {
+  for (const valor of [obra.dataInicioEstimada, obra.dataFimEstimada]) {
+    if (valor && !dataCivilValida(valor)) throw new ErroTemporal("Foi recebida uma data estimada inválida.");
+  }
   return {
     cidade: obra.cliente?.cidade || "",
     endereco: obra.endereco || "",
     categoria: obra.categoria === "Comercial" ? "Comercial" : "Residencial",
     quantidadePaineis: obra.quantidadePaineis ?? 1,
     quantidadeInversores: obra.quantidadeInversores ?? 1,
-    prazoContratualDias: obra.pagamento?.prazoContratualDias ?? 30,
-    dataInicioEstimada: obra.dataInicioEstimada ? obra.dataInicioEstimada.split("T")[0] : "",
-    dataFimEstimada: obra.dataFimEstimada ? obra.dataFimEstimada.split("T")[0] : "",
+    prazoContratualDias: obra.pagamento?.prazoContratualDias,
+    dataInicioEstimada: obra.dataInicioEstimada ?? "",
+    dataFimEstimada: obra.dataFimEstimada ?? "",
     descricao: obra.descricao || "",
   };
 }

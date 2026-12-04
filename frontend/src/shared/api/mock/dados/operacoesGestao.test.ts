@@ -4,7 +4,6 @@ import { api } from "@/shared/api/api";
 import { coordenarTransporteMock } from "@/shared/api/mock/core/coordenacao";
 import { CHAVE_CENARIO, geracaoCenario, iniciarCenario, lerBaseCenario, restaurarCenario } from "@/shared/api/mock/core/estadoCenario";
 import { consultarLinkCronograma } from "./linksCronograma";
-import { programacoesPublicasValidas } from "@/features/cronograma/lib/compartilhamento";
 import { MOCK_USUARIOS } from "@/shared/api/mock/dados/usuarios";
 import { registrarGestaoUsuarios } from "@/shared/api/mock/handlers/gestaoUsuarios";
 import { registrarUsuarios } from "@/shared/api/mock/handlers/usuarios";
@@ -15,7 +14,8 @@ import {
   listarUsuarios,
 } from "@/features/usuarios/services/gestaoUsuarios";
 import { criarUsuario } from "@/features/usuarios/services/usuarios";
-import { hojeCivilSaoPaulo, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { hojeCivilOperacional } from "@/shared/lib/datas/instantes";
 import { capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import type { Usuario } from "@/shared/types/autorizacao";
@@ -186,7 +186,6 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
     expect(JSON.parse(lerBaseCenario()!).massa).toBe(3);
     const publicas = consultarLinkCronograma({ dataInicio: "2000-01-01", dataFim: "2099-12-31" }, {});
     expect(publicas.length).toBeGreaterThan(0);
-    expect(programacoesPublicasValidas(publicas)).toBe(true);
     for (const p of publicas) {
       expect(p).not.toHaveProperty("equipeId");
       expect(p.equipe).not.toHaveProperty("integrantes");
@@ -194,7 +193,7 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
   });
 
   it("lista participações ativas/futuras com nome da obra e ignora participações já encerradas", async () => {
-    const hoje = hojeCivilSaoPaulo();
+    const hoje = hojeCivilOperacional();
     const ontem = somarDiasCivisUTC(hoje, -1);
     const anteontem = somarDiasCivisUTC(hoje, -5);
     const amanha = somarDiasCivisUTC(hoje, 1);
@@ -252,7 +251,7 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
     });
 
     const sessao = capturarSessaoOperacional();
-    const participacoes = await listarParticipacoesFuturasInstalador(4, sessao);
+    const participacoes = await listarParticipacoesFuturasInstalador(4, sessao, "2026-12-04");
     expect(participacoes).toEqual([
       {
         programacaoId: 102,

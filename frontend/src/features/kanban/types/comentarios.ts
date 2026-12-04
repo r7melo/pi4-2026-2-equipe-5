@@ -1,3 +1,4 @@
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import { z } from "zod";
 
 export const TIPOS_COMENTARIO = ["Cartao", "Manutencao", "Timeline"] as const;
@@ -7,7 +8,7 @@ export const ROTULOS_COMENTARIO: Record<TipoComentario, string> = {
 };
 export const comentarioSchema = z.object({
   id: z.number().int().positive(), tipo: z.enum(TIPOS_COMENTARIO).default("Cartao"),
-  descricao: z.string(), dataRegistro: z.string(),
+  descricao: z.string(), dataRegistro: z.string().refine(instanteISOValido, "Data de registro inválida"),
   usuario: z.object({ id: z.number().int().nonnegative(), nome: z.string() }),
 });
 export type ComentarioResposta = z.infer<typeof comentarioSchema>;

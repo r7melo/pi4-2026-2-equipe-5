@@ -3,8 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { IntegranteTemporal, AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
-import { resumirEquipe, diasComFaltaCobertura } from '@/shared/lib/equipeTemporal';
-import { diasUteisCivis, hojeCivilSaoPaulo } from '@/shared/lib/datas/civil';
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
+import {
+  resumirPainelTemporal, situacaoParticipacao, periodoParticipacaoValido,
+  prepararPessoasPrevistas, prepararParticipacao, prepararRemocao,
+} from '../lib/regrasPainelTemporal';
 import { formatarDataBR } from '@/shared/lib/datas/br';
 import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
@@ -45,10 +48,11 @@ export function PainelEquipeTemporal({
   const [remocao, setRemocao] = useState<IntegranteTemporal | null>(null);
   const [saidaRemocao, setSaidaRemocao] = useState('');
   const [erro, setErro] = useState('');
-  const [hoje, setHoje] = useState(() => hojeCivilSaoPaulo());
+  const hoje = useHojeOperacional();
   const [sucesso, setSucesso] = useState('');
 
   const verificarPermissao = useCallback(() => {
+    if (!canEdit) return false;
     if (podeEditar) return podeEditar();
     const perfil = useAuthStore.getState().usuario?.perfil?.nomePerfil;
     return canEdit && (perfil === 'Administrador' || perfil === 'Engenharia');
@@ -60,7 +64,7 @@ export function PainelEquipeTemporal({
   const consulta = useDisponibilidade(
     entrada,
     saida,
-    Boolean(p && equipe && canEdit && entrada && saida && entrada <= saida)
+    Boolean(p && equipe && canEdit && periodoParticipacaoValido(p, entrada, saida))
   );
 
   const opcoesInstaladores = useMemo<OpcaoCombobox[]>(() => {
@@ -105,10 +109,8 @@ export function PainelEquipeTemporal({
   }
 
   if (!equipe) return <FeedbackErro mensagem="Equipe temporal não informada pelo servidor." />;
-  const resumo = resumirEquipe(equipe, p.dataInicio, p.dataFim);
-  const diasFaltantes = diasComFaltaCobertura(equipe, p.dataInicio, p.dataFim);
-  const vinculoIniciado = remocao ? hoje >= remocao.dataEntrada : false;
-  const equipeCompleta = resumo.faltantes === 0 && resumo.minima >= equipe.pessoasPrevistas;
+  const { resumo, diasFaltantes, equipeCompleta } = resumirPainelTemporal(p);
+  const vinculoIniciado = remocao ? situacaoParticipacao(remocao, hoje).iniciada : false;
 
   async function salvar(alteracao: AlteracaoEquipeTemporal) {
     const sessao = capturarSessaoOperacional();
@@ -120,6 +122,11 @@ export function PainelEquipeTemporal({
     } catch (falha) {
       if (sessaoOperacionalVigente(sessao) && verificarPermissao()) { setErro(mensagemEquipe(falha, cliente)); void consulta.refetch(); }
     }
+  }
+
+  function enviarValidacao(resultado: ReturnType<typeof prepararPessoasPrevistas>) {
+    if (!resultado.ok) { setErro(resultado.mensagem); return; }
+    void salvar(resultado.alteracao);
   }
 
   const campoDataClass =
@@ -175,7 +182,7 @@ export function PainelEquipeTemporal({
     {equipe.integrantes.length === 0 ? <EmptyState titulo="Equipe sem integrantes" descricao="Complete a equipe quando os instaladores estiverem disponíveis." /> :
       <ul className="rounded-lg bg-surface-subtle border border-border-subtle divide-y divide-border-subtle">
         {equipe.integrantes.map(i => {
-          const encerrada = i.dataSaida < hoje;
+          const encerrada = situacaoParticipacao(i, hoje).encerrada;
           return (
           <li key={i.usuarioId} className={cn('px-3 py-2.5 flex items-center justify-between gap-3', encerrada && 'opacity-75')}>
             <div className="flex items-center gap-2.5 min-w-0">
@@ -218,7 +225,6 @@ export function PainelEquipeTemporal({
                   disabled={mutacao.isPending || mutacao.incerta}
                   onClick={() => {
                     if (!verificarPermissao()) return;
-                    setHoje(hojeCivilSaoPaulo());
                     setRemocao(i);
                     setSaidaRemocao('');
                     setErro('');
@@ -236,7 +242,7 @@ export function PainelEquipeTemporal({
       </ul>}
 
     {canEdit && <>
-      <form className="flex items-end gap-2 pt-1" onSubmit={e => { e.preventDefault(); if (Number.isSafeInteger(Number(previstas)) && Number(previstas) > 0) void salvar({ tipo: 'previstas', pessoasPrevistas: Number(previstas) }); }}>
+      <form className="flex items-end gap-2 pt-1" onSubmit={e => { e.preventDefault(); enviarValidacao(prepararPessoasPrevistas(previstas)); }}>
         <div className="flex-1 min-w-0">
           <label htmlFor={nome('previstas')} className="block text-[11px] font-medium text-muted-foreground mb-1">
             Pessoas previstas
@@ -256,13 +262,10 @@ export function PainelEquipeTemporal({
 
       <form className="space-y-2.5 border-t border-border-subtle pt-3" onSubmit={e => {
         e.preventDefault();
-        if (!entrada || !saida || entrada < p.dataInicio || saida > p.dataFim || entrada > saida || diasUteisCivis(entrada, saida) < 1) {
-          setErro(`Informe Entrada e Saída válidas (dd/mm/aaaa), com ao menos um dia útil entre ${formatarDataBR(p.dataInicio)} e ${formatarDataBR(p.dataFim)}.`);
-          return;
-        }
-        if (edicao) { void salvar({ tipo: 'datas', usuarioId: edicao.usuarioId, dataEntrada: entrada, dataSaida: saida }); return; }
-        if (!consulta.isSuccess || consulta.isFetching || !usuarioId) { setErro('Consulte a disponibilidade e escolha um instalador livre.'); return; }
-        void salvar({ tipo: 'incluir', usuarioId: Number(usuarioId), dataEntrada: entrada, dataSaida: saida });
+        enviarValidacao(prepararParticipacao({
+          programacao: p, entrada, saida, usuarioId, edicao,
+          disponibilidade: consulta.data, consultaConfirmada: consulta.isSuccess && !consulta.isFetching,
+        }));
       }}>
         <p className="text-xs font-semibold text-foreground">{edicao ? `Editar datas: ${edicao.nome}` : 'Incluir integrante'}</p>
         <div className="space-y-1">
@@ -341,13 +344,7 @@ export function PainelEquipeTemporal({
       confirmarBloqueado={mutacao.isPending || mutacao.incerta || (vinculoIniciado && !saidaRemocao)}
       onClose={() => { if (!mutacao.isPending) setRemocao(null); }}
       onConfirm={() => {
-        if (remocao && saidaRemocao && (saidaRemocao < remocao.dataEntrada || saidaRemocao > remocao.dataSaida)) {
-          setErro(`Informe uma saída entre ${formatarDataBR(remocao.dataEntrada)} e ${formatarDataBR(remocao.dataSaida)}.`);
-          return;
-        }
-        if (remocao && (!vinculoIniciado || saidaRemocao)) {
-          void salvar({ tipo: 'remover', usuarioId: remocao.usuarioId, dataSaida: saidaRemocao || undefined });
-        }
+        if (remocao) enviarValidacao(prepararRemocao(remocao, saidaRemocao, hoje));
       }}
       conteudo={
         <div className="space-y-2 text-left">

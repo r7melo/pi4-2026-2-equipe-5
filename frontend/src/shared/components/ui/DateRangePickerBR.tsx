@@ -1,3 +1,5 @@
+import { useSnapshotTemporal, useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { useEffect, useId, useRef, useState } from "react";
 import { ptBR } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
@@ -72,6 +74,9 @@ export function DateRangePickerBR({
   disabled = false,
   className,
 }: DateRangePickerBRProps) {
+  const snapshot = useSnapshotTemporal();
+  const relogio = useRelogioTemporal();
+  const hoje = snapshot.estado === "pronto" ? isoParaDateLocal(snapshot.hojeCivil) : undefined;
   const uid = useId();
   const [aberto, setAberto] = useState(false);
   const doisMeses = useDoisMeses();
@@ -82,7 +87,7 @@ export function DateRangePickerBR({
   const selecionado: DateRange | undefined =
     from || to ? { from: from ?? to, to } : undefined;
 
-  const [mesVisivel, setMesVisivel] = useState<Date>(() => from ?? to ?? new Date());
+  const [mesVisivel, setMesVisivel] = useState<Date | undefined>(() => from ?? to ?? hoje);
 
   const [prevInicio, setPrevInicio] = useState(dataInicial);
   const [textoInicio, setTextoInicio] = useState(() => isoParaDataBR(dataInicial));
@@ -98,6 +103,8 @@ export function DateRangePickerBR({
     setTextoFim(isoParaDataBR(dataFinal));
   }
 
+  const erroInicio = Boolean(textoInicio.trim() && !dataBRParaIso(textoInicio));
+  const erroFim = Boolean(textoFim.trim() && !dataBRParaIso(textoFim));
   const textoInicioValido = isoParaDataBR(dataInicial);
   const textoFimValido = isoParaDataBR(dataFinal);
   const temFiltroData = Boolean(dataInicial || dataFinal);
@@ -114,7 +121,7 @@ export function DateRangePickerBR({
   const handleOpenChange = (proximo: boolean) => {
     setAberto(proximo);
     if (proximo) {
-      setMesVisivel(from ?? to ?? new Date());
+      setMesVisivel(from ?? to ?? hoje);
     }
   };
 
@@ -178,25 +185,18 @@ export function DateRangePickerBR({
                 autoComplete="off"
                 maxLength={10}
                 placeholder="dd/mm/aaaa"
+                aria-invalid={erroInicio || undefined}
+                aria-describedby={erroInicio ? `${uid}-erro-inicio` : undefined}
                 value={textoInicio}
                 onChange={(e) => {
                   const mascarado = mascararDataBR(e.target.value);
                   setTextoInicio(mascarado);
-                  if (!mascarado.trim()) {
-                    onChange("", dataFinal);
-                  } else if (mascarado.length === 10) {
-                    const iso = dataBRParaIso(mascarado);
-                    if (iso) {
-                      onChange(iso, dataFinal);
-                      const dataLocal = isoParaDateLocal(iso);
-                      if (dataLocal) setMesVisivel(dataLocal);
-                      fimInputRef.current?.focus();
-                    }
-                  }
-                }}
-                onBlur={() => {
-                  if (textoInicio.trim() && !dataBRParaIso(textoInicio)) {
-                    setTextoInicio(isoParaDataBR(dataInicial));
+                  const iso = dataBRParaIso(mascarado) ?? "";
+                  setPrevInicio(iso);
+                  onChange(iso, dataFinal);
+                  if (iso) {
+                    setMesVisivel(isoParaDateLocal(iso));
+                    fimInputRef.current?.focus();
                   }
                 }}
                 onKeyDown={(e) => {
@@ -207,6 +207,7 @@ export function DateRangePickerBR({
                 }}
                 className={INPUT_POPOVER_CLASS}
               />
+              {erroInicio && <p id={`${uid}-erro-inicio`} role="alert" className="text-xs text-destructive">Informe uma data válida.</p>}
             </div>
 
             <div className="space-y-1">
@@ -224,27 +225,26 @@ export function DateRangePickerBR({
                 autoComplete="off"
                 maxLength={10}
                 placeholder="dd/mm/aaaa"
+                aria-invalid={erroFim || undefined}
+                aria-describedby={erroFim ? `${uid}-erro-fim` : undefined}
                 value={textoFim}
                 onChange={(e) => {
                   const mascarado = mascararDataBR(e.target.value);
                   setTextoFim(mascarado);
                   if (!mascarado.trim()) {
+                    setPrevFim("");
                     onChange(dataInicial, "");
                   } else if (mascarado.length === 10) {
                     const iso = dataBRParaIso(mascarado);
                     if (iso) {
+                      setPrevFim(iso);
                       if (dataInicial && iso < dataInicial) {
                         onChange(iso, dataInicial);
                       } else {
                         onChange(dataInicial, iso);
                       }
-                    }
-                  }
-                }}
-                onBlur={() => {
-                  if (textoFim.trim() && !dataBRParaIso(textoFim)) {
-                    setTextoFim(isoParaDataBR(dataFinal));
-                  }
+                    } else { setPrevFim(""); onChange(dataInicial, ""); }
+                  } else { setPrevFim(""); onChange(dataInicial, ""); }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -254,18 +254,22 @@ export function DateRangePickerBR({
                 }}
                 className={INPUT_POPOVER_CLASS}
               />
+              {erroFim && <p id={`${uid}-erro-fim`} role="alert" className="text-xs text-destructive">Informe uma data válida.</p>}
             </div>
           </div>
 
-          <Calendar
+          {snapshot.estado === "erro" ? <FeedbackErro mensagem={snapshot.erro.message} onTentarNovamente={relogio.atualizar} /> : <Calendar
             mode="range"
             locale={ptBR}
+            startMonth={isoParaDateLocal("0001-01-01")}
+            endMonth={isoParaDateLocal("9999-12-31")}
             numberOfMonths={doisMeses ? 2 : 1}
-            month={mesVisivel}
+            today={hoje}
+            month={mesVisivel ?? hoje}
             onMonthChange={setMesVisivel}
             selected={selecionado}
             onSelect={handleSelect}
-          />
+          />}
 
           <div className="flex items-center justify-end gap-1.5 border-t border-border-subtle px-3 py-2">
             {temFiltroData && onLimpar && (

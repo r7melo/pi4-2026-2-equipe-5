@@ -1,17 +1,37 @@
-import { dataCivilValida, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import { dataCivilValida, dateLocalParaIso, isoParaDateLocal, somarDiasCivisUTC } from "@/shared/lib/datas/civil";
+import type { GanttTask } from "../types/gantt";
+
+/** Converte o intervalo [início, fim) do DHTMLX para datas civis inclusivas. */
+export function obterPeriodoCivilGantt(tarefa: Pick<GanttTask, "start_date" | "end_date" | "dataFimInclusiva">) {
+  return {
+    dataInicio: tarefa.start_date instanceof Date
+      ? dataGanttParaCivil(tarefa.start_date)
+      : tarefa.start_date,
+    dataFim: tarefa.dataFimInclusiva ?? fimGanttParaCivilInclusivo(
+      tarefa.end_date instanceof Date ? tarefa.end_date : dataCivilParaGantt(tarefa.end_date),
+    ),
+  };
+}
+
+/** Cria cópias para a biblioteca nunca alterar as datas autoritativas do React. */
+export function obterDatasInstanciaGantt(tarefa: Pick<GanttTask, "start_date" | "end_date" | "dataFimInclusiva">) {
+  return {
+    start_date: tarefa.start_date instanceof Date
+      ? new Date(tarefa.start_date.getTime()) : dataCivilParaGantt(tarefa.start_date),
+    end_date: tarefa.dataFimInclusiva
+      ? fimCivilParaGanttExclusivo(tarefa.dataFimInclusiva)
+      : tarefa.end_date instanceof Date
+        ? new Date(tarefa.end_date.getTime()) : dataCivilParaGantt(tarefa.end_date),
+  };
+}
 
 export function dataCivilParaGantt(iso: string): Date {
-  if (!dataCivilValida(iso)) {
+  const data = isoParaDateLocal(iso);
+  if (!data) {
     throw new RangeError(`Data civil inválida: ${String(iso)}`);
   }
-  const [anoStr, mesStr, diaStr] = iso.split("-");
-  const ano = Number(anoStr);
-  const mes = Number(mesStr);
-  const dia = Number(diaStr);
-  const data = new Date(ano, mes - 1, dia, 0, 0, 0, 0);
-  if (ano < 100) {
-    data.setFullYear(ano);
-  }
+  // A grade posiciona os dias à meia-noite; calendários shared usam meio-dia.
+  data.setHours(0, 0, 0, 0);
   return data;
 }
 
@@ -20,12 +40,10 @@ export function dataGanttParaCivil(data: Date): string {
     throw new RangeError(`Data do Gantt inválida: ${String(data)}`);
   }
   const ano = data.getFullYear();
-  const mes = data.getMonth() + 1;
-  const dia = data.getDate();
   if (ano < 1 || ano > 9999) {
     throw new RangeError(`Ano fora do intervalo civil de 0001 a 9999: ${ano}`);
   }
-  const iso = `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+  const iso = dateLocalParaIso(data);
   if (!dataCivilValida(iso)) {
     throw new RangeError(`Data civil calculada inválida: ${String(iso)}`);
   }
@@ -110,6 +128,7 @@ export function dataJanelaParaGantt(iso: string): Date {
   const partes = /^(\d{4}|\+\d{6})-(\d{2})-(\d{2})$/.exec(iso);
   if (!partes) throw new RangeError(`Data da janela inválida: ${iso}`);
   const ano = Number(partes[1]);
+  if (ano >= 1 && ano <= 9999) return dataCivilParaGantt(iso);
   const mes = Number(partes[2]);
   const dia = Number(partes[3]);
   if (ano < 0 || ano > 10001 || mes < 1 || mes > 12 || dia < 1 || dia > 31) {
@@ -129,8 +148,8 @@ export function dataGanttParaJanela(data: Date): string {
   }
   const ano = data.getFullYear();
   if (ano < 0 || ano > 10001) throw new RangeError(`Ano da régua inválido: ${ano}`);
-  const anoISO = ano > 9999 ? `+${String(ano).padStart(6, "0")}` : String(ano).padStart(4, "0");
-  return `${anoISO}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+  const iso = dateLocalParaIso(data);
+  return ano > 9999 ? iso.replace(/^\d+/, `+${String(ano).padStart(6, "0")}`) : iso;
 }
 
 export function fimJanelaParaGanttExclusivo(iso: string): Date {

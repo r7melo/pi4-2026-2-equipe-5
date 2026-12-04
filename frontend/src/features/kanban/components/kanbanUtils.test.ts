@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  calcularDiasRestantes,
+  isObraConcluidaArquivada,
   agruparObrasPorStatus,
   calcularStatusGargalo,
   filtrarOrdenarObrasKanban,
@@ -37,13 +39,20 @@ const baseObras: ObraKanbanCard[] = [
 ];
 
 describe("kanbanUtils", () => {
+  it("trata hoje, atraso e fronteira de arquivamento como calendário civil", () => {
+    expect(calcularDiasRestantes("2026-12-04", "EmAndamento", "2026-12-04")).toEqual({ texto: "Hoje", urgente: true });
+    expect(calcularDiasRestantes("2026-12-03", "EmAndamento", "2026-12-04").texto).toBe("1d atraso");
+    expect(isObraConcluidaArquivada("2026-11-04", "2026-12-04")).toBe(false);
+    expect(isObraConcluidaArquivada("2026-11-03", "2026-12-04")).toBe(true);
+    expect(() => calcularDiasRestantes("2026-02-30", "EmAndamento", "2026-12-04")).toThrow();
+  });
   it("não atribui status logístico nem corresponde ao filtro Comprado quando não há materiais", () => {
     expect(calcularStatusGargalo([])).toBeUndefined();
     expect(calcularStatusGargalo()).toBeUndefined();
     expect(filtrarOrdenarObrasKanban(baseObras, {
       busca: "", categoriaFiltro: "", materialFiltro: "Comprado",
       mapaMateriais: new Map([[10, []]]), exibirArquivadas: false, somenteLeitura: false,
-    })).toEqual([]);
+    }, "2026-12-04")).toEqual([]);
   });
   it("agrupa obras por status respeitando todas as colunas", () => {
     const mapa = agruparObrasPorStatus(baseObras);
@@ -66,7 +75,7 @@ describe("kanbanUtils", () => {
       mapaMateriais: mats,
       exibirArquivadas: false,
       somenteLeitura: false,
-    });
+    }, "2026-12-04", new Map([[12, "2025-01-01"]]));
     expect(visiveisPadrao.map((o) => o.id)).toEqual([11, 10]);
 
     const apenasTransito = filtrarOrdenarObrasKanban(baseObras, {
@@ -76,7 +85,7 @@ describe("kanbanUtils", () => {
       mapaMateriais: mats,
       exibirArquivadas: false,
       somenteLeitura: false,
-    });
+    }, "2026-12-04", new Map([[12, "2025-01-01"]]));
     expect(apenasTransito.map((o) => o.id)).toEqual([10]);
   });
 
@@ -89,7 +98,7 @@ describe("kanbanUtils", () => {
   });
 
   it("aplica visão integral ordenada em modo somente leitura e calcula gargalo corretamente", () => {
-    expect(selecionarVisaoIntegral(baseObras).map((o) => o.id)).toEqual([11, 10]);
+    expect(selecionarVisaoIntegral(baseObras, "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)).toEqual([11, 10]);
     expect(
       calcularStatusGargalo([
         { id: 1, obraId: 1, produtoId: 1, produtoNome: "A", tipo: "A", quantidade: 1, statusLogistico: "Disponivel" },
@@ -137,7 +146,7 @@ describe("kanbanUtils", () => {
         mapaMateriais: new Map(),
         exibirArquivadas: false,
         somenteLeitura: false,
-      }).map((o) => o.id)
+      }, "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)
     ).toEqual([13, 11]);
 
     expect(
@@ -150,7 +159,7 @@ describe("kanbanUtils", () => {
         mapaMateriais: new Map(),
         exibirArquivadas: false,
         somenteLeitura: false,
-      }).map((o) => o.id)
+      }, "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)
     ).toEqual([13, 10]);
 
     expect(
@@ -163,7 +172,7 @@ describe("kanbanUtils", () => {
         mapaMateriais: new Map(),
         exibirArquivadas: false,
         somenteLeitura: false,
-      }).map((o) => o.id)
+      }, "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)
     ).toEqual([11]);
 
     expect(
@@ -182,7 +191,7 @@ describe("kanbanUtils", () => {
           exibirArquivadas: false,
           somenteLeitura: false,
         }
-      ).map((o) => o.id)
+      , "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)
     ).toEqual([21]);
 
     expect(
@@ -195,7 +204,7 @@ describe("kanbanUtils", () => {
         mapaMateriais: new Map(),
         exibirArquivadas: false,
         somenteLeitura: false,
-      }).map((o) => o.id)
+      }, "2026-12-04", new Map([[12, "2025-01-01"]])).map((o) => o.id)
     ).toEqual([11]);
   });
 });

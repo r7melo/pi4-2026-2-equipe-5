@@ -1,15 +1,18 @@
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { baixarArquivoBlob } from "@/shared/lib/arquivoBlob";
 import { capturarSessaoOperacional, deveExibirErroLocal, exigirSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
 import { contextoDemonstracao, contextoDemonstracaoVigente } from "@/shared/lib/contextoDemonstracao";
-import { hojeCivilSaoPaulo, periodoCivilValido } from "@/shared/lib/datas/civil";
+import { periodoCivilValido } from "@/shared/lib/datas/civil";
+import { hojeCivilOperacional } from "@/shared/lib/datas/instantes";
 import { useMutacaoSessao } from "@/shared/hooks/useMutacaoSessao";
 import { ApiErro } from "@/shared/api/api";
 import { exportarRelatorio } from "../services/relatorios";
 import type { FiltrosExportacaoRelatorio, FormatoRelatorio, PedidoExportacaoRelatorio } from "../types/relatorios";
 
 export function useExportacaoRelatorios(filtros: FiltrosExportacaoRelatorio) {
+  const relogio = useRelogioTemporal();
   const [formatoAtivo, setFormatoAtivo] = useState<FormatoRelatorio | null>(null);
   const montado = useRef(false);
   const ocupado = useRef(false);
@@ -34,6 +37,9 @@ export function useExportacaoRelatorios(filtros: FiltrosExportacaoRelatorio) {
       toast.error("Informe início e fim válidos, com o fim igual ou posterior ao início.");
       return;
     }
+    let dataNome: string;
+    try { dataNome = hojeCivilOperacional(relogio.agoraMs(), relogio.politica); }
+    catch (erro) { toast.error(erro instanceof Error ? erro.message : "Não foi possível obter a data do relatório."); return; }
     ocupado.current = true;
     const id = ++disparo.current;
     const origem = contextoDemonstracao();
@@ -45,7 +51,7 @@ export function useExportacaoRelatorios(filtros: FiltrosExportacaoRelatorio) {
     try {
       const blob = await mutacao.mutateAsync({ formato, filtros }, undefined, sessao);
       if (!vigente()) return;
-      download.current = baixarArquivoBlob(blob, `relatorio-zl-${hojeCivilSaoPaulo()}.${formato === "pdf" ? "pdf" : "xlsx"}`);
+      download.current = baixarArquivoBlob(blob, `relatorio-zl-${dataNome}.${formato === "pdf" ? "pdf" : "xlsx"}`);
       toast.success(`Relatório exportado em ${formato.toUpperCase()}`);
     } catch (erro) {
       if (vigente() && deveExibirErroLocal(erro)) toast.error(erro instanceof ApiErro ? erro.message : "Erro ao exportar relatório");

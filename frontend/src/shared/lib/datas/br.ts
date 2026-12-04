@@ -1,30 +1,42 @@
-import { dataCivilValida, hojeCivilSaoPaulo, instanteISOValido } from "./civil";
+import { dataCivilValida } from "./civil";
+import { dataCivilDoInstante, ErroTemporal, exigirInstanteISO } from "./instantes";
+import { POLITICA_TEMPORAL } from "@/shared/constants/tempo";
+import type { PoliticaTemporal } from "@/shared/types/tempo";
 
-/** Converte data civil ISO (`YYYY-MM-DD` ou prefixo de timestamp) para `dd/mm/aaaa`. */
+/** Converte somente data civil ISO para dd/mm/aaaa. */
 export function isoParaDataBR(iso?: string | null): string {
   if (!iso || typeof iso !== "string") return "";
-  const prefixo = iso.trim().split(/[T ]/)[0];
-  if (!dataCivilValida(prefixo)) return "";
-  const [ano, mes, dia] = prefixo.split("-");
+  if (!dataCivilValida(iso)) return "";
+  const [ano, mes, dia] = iso.split("-");
   return `${dia}/${mes}/${ano}`;
 }
 
-/** Formata data civil ISO ou timestamp para `dd/mm/aaaa`, retornando `"—"` se vazia ou inválida. */
+/** Ausência é um placeholder; dado presente inválido é erro de contrato. */
 export function formatarDataBR(iso?: string | null): string {
-  return isoParaDataBR(iso) || "—";
+  if (iso === undefined || iso === null || iso === "") return "—";
+  if (!dataCivilValida(iso)) throw new ErroTemporal("Foi recebida uma data civil inválida.");
+  return isoParaDataBR(iso);
 }
 
 /**
- * Formata instante ISO com fuso (`...Z` ou `±HH:MM`) para `dd/mm/aaaa` no fuso `America/Sao_Paulo`.
- * Se receber data civil pura (`YYYY-MM-DD`), preserva sem conversão de fuso; retorna `"—"` se inválida.
+ * Projeta um instante para o calendário operacional explícito. Nunca aceita uma data sem hora/zona.
  */
-export function formatarDataInstanteBR(valor?: string | null): string {
-  if (!valor || typeof valor !== "string") return "—";
-  const limpo = valor.trim();
-  if (instanteISOValido(limpo)) {
-    return isoParaDataBR(hojeCivilSaoPaulo(new Date(limpo))) || "—";
+export function formatarDataInstanteBR(valor?: string | null, politica: PoliticaTemporal = POLITICA_TEMPORAL): string {
+  if (valor === undefined || valor === null || valor === "") return "—";
+  return isoParaDataBR(dataCivilDoInstante(Date.parse(exigirInstanteISO(valor)), politica));
+}
+
+export function formatarDataHoraInstanteBR(valor?: string | null, politica: PoliticaTemporal = POLITICA_TEMPORAL): string {
+  if (valor === undefined || valor === null || valor === "") return "—";
+  const instante = exigirInstanteISO(valor);
+  try {
+    return new Intl.DateTimeFormat(politica.locale, {
+      timeZone: politica.fusoOperacional, day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short",
+    }).format(Date.parse(instante));
+  } catch (erro) {
+    throw new ErroTemporal("Não foi possível apresentar a data e hora no fuso configurado.", { cause: erro });
   }
-  return formatarDataBR(limpo);
 }
 
 /** Aplica máscara numérica incremental `dd/mm/aaaa` (máximo 8 dígitos). */

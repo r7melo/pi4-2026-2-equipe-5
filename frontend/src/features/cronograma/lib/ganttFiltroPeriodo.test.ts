@@ -1,3 +1,5 @@
+import { TempoContext } from "@/shared/contexts/TempoContext";
+import { criarRelogioTemporal } from "@/shared/lib/relogio";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -8,11 +10,11 @@ import {
 
 function renderizar(props: Partial<GanttFiltroPeriodoProps> = {}) {
   return renderToStaticMarkup(
-    createElement(GanttFiltroPeriodo, {
+    createElement(TempoContext, { value: criarRelogioTemporal() }, createElement(GanttFiltroPeriodo, {
       onDataInicialChange: () => {},
       onDataFinalChange: () => {},
       ...props,
-    }),
+    })),
   );
 }
 

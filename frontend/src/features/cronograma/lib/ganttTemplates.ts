@@ -1,4 +1,4 @@
-import { gantt as ganttPadrao } from "dhtmlx-gantt";
+import type { GanttStatic } from "dhtmlx-gantt";
 import type { GanttTask } from "@/features/cronograma/types/gantt";
 import {
   dataGanttParaCivil,
@@ -10,6 +10,7 @@ import {
 } from "@/features/cronograma/lib/ganttConfiguracao";
 import { diasUteisCivis } from "@/shared/lib/datas/civil";
 import { formatarDataBR } from "@/shared/lib/datas/br";
+import { calcularPercentualDecorridoCivil } from "@/features/cronograma/lib/reordenacaoVerticalGantt";
 
 const TOOLTIP_STATUS_META: Record<
   string,
@@ -24,7 +25,7 @@ const TOOLTIP_STATUS_META: Record<
 };
 
 export function configurarTemplatesGantt(
-  ganttInstance: typeof ganttPadrao = ganttPadrao,
+  ganttInstance: GanttStatic,
   obterHojeCivil?: () => string | undefined,
 ): void {
   const gantt = ganttInstance;
@@ -84,20 +85,26 @@ export function configurarTemplatesGantt(
       if (task.type === "project") {
         return `<strong>${escaparHtml(task.text || "")}</strong>`;
       }
-      const rotuloBarra = task.nomeCliente || task.text || "";
       const dataIni = start instanceof Date ? dataGanttParaCivil(start) : "";
       const dataFim =
-        task.dataFimInclusiva ??
-        (end instanceof Date ? fimGanttParaCivilInclusivo(end) : "");
-      const iniCurto = dataIni ? formatarDataBR(dataIni).slice(0, 5) : "";
-      const fimCurto = dataFim ? formatarDataBR(dataFim).slice(0, 5) : "";
-      const janelaCurta =
-        iniCurto && fimCurto ? `${iniCurto}–${fimCurto}` : iniCurto || fimCurto;
-      const metaTexto = task.equipeRotulo
-        ? `${task.equipeRotulo}${(task.pessoasFaltantes ?? 0) > 0 ? ` · Faltam ${task.pessoasFaltantes ?? 0}` : ""}`
-        : janelaCurta;
+        end instanceof Date
+          ? fimGanttParaCivilInclusivo(end)
+          : (task.dataFimInclusiva ?? "");
+      const hoje = obterHojeCivil?.();
+      const pct = hoje ? calcularPercentualDecorridoCivil(dataIni, dataFim, hoje) : 0;
 
-      return `<span class="gantt-bar-main"><span class="gantt-bar-accent" aria-hidden="true"></span><span class="gantt-bar-title">${escaparHtml(rotuloBarra)}</span></span>${metaTexto ? `<span class="gantt-bar-meta">${escaparHtml(metaTexto)}</span>` : ""}`;
+      return `<span class="gantt-bar-fill-clip" aria-hidden="true">${pct > 0 ? `<span class="gantt-bar-elapsed" style="width:${pct}%"></span>` : ""}</span>`;
+    };
+
+    gantt.templates.rightside_text = (_start: Date, _end: Date, rawTask: unknown) => {
+      const task = rawTask as GanttTask;
+      if (task.type === "project") {
+        return "";
+      }
+      const rotuloBarra = task.nomeCliente || task.text || "";
+      return rotuloBarra
+        ? `<span class="gantt-bar-outside-label">${escaparHtml(rotuloBarra)}</span>`
+        : "";
     };
 
     // Tooltip dinâmico no padrão P04 com faixa semântica à esquerda
@@ -105,7 +112,9 @@ export function configurarTemplatesGantt(
       const task = rawTask as GanttTask;
       const dataIniCivil = dataGanttParaCivil(start);
       const dataFimCivil =
-        task.dataFimInclusiva ?? fimGanttParaCivilInclusivo(end);
+        end instanceof Date
+          ? fimGanttParaCivilInclusivo(end)
+          : (task.dataFimInclusiva ?? "");
       const dataIni = formatarDataBR(dataIniCivil);
       const dataFim = formatarDataBR(dataFimCivil);
 

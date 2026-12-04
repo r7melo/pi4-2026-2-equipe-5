@@ -1,5 +1,7 @@
+import type { DataCivil } from "@/shared/types/tempo";
+
 /** Datas civis do contrato, sem conversão pelo fuso do navegador. */
-export function dataCivilValida(valor: unknown): valor is string {
+export function dataCivilValida(valor: unknown): valor is DataCivil {
   if (typeof valor !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(valor) || valor.startsWith("0000-")) return false;
   const data = new Date(valor + "T12:00:00Z");
   return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === valor;
@@ -10,12 +12,17 @@ export function periodoCivilValido(inicio: unknown, fim: unknown): inicio is str
 }
 
 export function somarDiasCivisUTC(valor: string, dias: number): string {
+  validarDataCivilOuErro(valor, "Data");
+  if (!Number.isSafeInteger(dias)) throw new RangeError("Deslocamento civil inválido.");
   const data = new Date(valor + "T12:00:00Z");
   data.setUTCDate(data.getUTCDate() + dias);
-  return data.toISOString().split("T")[0];
+  const resultado = data.toISOString().split("T")[0];
+  validarDataCivilOuErro(resultado, "Resultado");
+  return resultado;
 }
 
 export function diaUtilCivil(valor: string): boolean {
+  validarDataCivilOuErro(valor, "Data");
   const dia = new Date(valor + "T12:00:00Z").getUTCDay();
   return dia !== 0 && dia !== 6;
 }
@@ -32,14 +39,6 @@ export function diasUteisCivis(inicio: string, fim: string): number {
     if (dia !== 0 && dia !== 6) uteis++;
   }
   return uteis;
-}
-
-export function instanteISOValido(valor: unknown): valor is string {
-  return typeof valor === "string" &&
-    /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,7})?(?:Z|[+-][0-9]{2}:[0-9]{2})$/.test(valor) &&
-    dataCivilValida(valor.slice(0, 10)) && Number(valor.slice(11, 13)) < 24 &&
-    Number(valor.slice(14, 16)) < 60 && Number(valor.slice(17, 19)) < 60 &&
-    Number.isFinite(Date.parse(valor));
 }
 
 function validarDataCivilOuErro(valor: unknown, rotulo: string): string {
@@ -155,28 +154,36 @@ export function dataFimDiasUteisCivil(inicio: string, dias: number): string {
   return deslocarDiasUteisCivil(inicio, dias - 1);
 }
 
-const formatadorDataSaoPaulo = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** Retorna a data civil atual (`yyyy-MM-dd`) no fuso operacional da empresa (`America/Sao_Paulo`). */
-export function hojeCivilSaoPaulo(agora: Date = new Date()): string {
-  try {
-    const partes = formatadorDataSaoPaulo.formatToParts(agora);
-    const ano = partes.find((p) => p.type === "year")?.value;
-    const mes = partes.find((p) => p.type === "month")?.value;
-    const dia = partes.find((p) => p.type === "day")?.value;
-    const iso = ano && mes && dia ? `${ano.padStart(4, "0")}-${mes}-${dia}` : "";
-    if (dataCivilValida(iso)) return iso;
-  } catch {
-    // Fallback fixo em UTC-3 caso o runtime não disponha de dados IANA completos
-  }
-  return new Date(agora.getTime() - 3 * 3_600_000).toISOString().slice(0, 10);
+/** Deslocamento civil assinado, independente de horas locais e transições de fuso. */
+export function diferencaDiasCivis(inicio: string, fim: string): number {
+  validarDataCivilOuErro(inicio, "Data inicial");
+  validarDataCivilOuErro(fim, "Data final");
+  return (Date.parse(`${fim}T12:00:00Z`) - Date.parse(`${inicio}T12:00:00Z`)) / 86_400_000;
 }
 
+/** Mesmo dia no mês de destino, limitado ao último dia existente. */
+export function somarMesesCivis(valor: string, meses: number): DataCivil {
+  validarDataCivilOuErro(valor, "Data");
+  if (!Number.isSafeInteger(meses)) throw new RangeError("Deslocamento em meses inválido.");
+  const [ano, mes, dia] = valor.split("-").map(Number);
+  const total = ano * 12 + mes - 1 + meses;
+  const anoDestino = Math.floor(total / 12);
+  const mesDestino = ((total % 12) + 12) % 12;
+  if (anoDestino < 1 || anoDestino > 9999) throw new RangeError("Mês fora do calendário civil.");
+  const ultimo = new Date(0);
+  ultimo.setUTCFullYear(anoDestino, mesDestino + 1, 0);
+  const resultado = `${String(anoDestino).padStart(4, "0")}-${String(mesDestino + 1).padStart(2, "0")}-${String(Math.min(dia, ultimo.getUTCDate())).padStart(2, "0")}`;
+  if (!dataCivilValida(resultado)) throw new RangeError("Mês civil inválido.");
+  return resultado;
+}
+
+export function periodoMesCivil(valor: string): { dataInicio: string; dataFim: string } {
+  validarDataCivilOuErro(valor, "Data");
+  const [ano, mes] = valor.split("-").map(Number);
+  const ultimo = new Date(0);
+  ultimo.setUTCFullYear(ano, mes, 0);
+  return { dataInicio: `${valor.slice(0, 7)}-01`, dataFim: `${valor.slice(0, 7)}-${ultimo.getUTCDate()}` };
+}
 /** Converte um Date do calendário local para string ISO civil `YYYY-MM-DD` (ou `""` se inválido). */
 export function dateLocalParaIso(data?: Date): string {
   if (!(data instanceof Date) || !Number.isFinite(data.getTime())) return "";

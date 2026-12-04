@@ -1,10 +1,10 @@
+import { rotuloPeriodo } from "./formatacaoFinanceira";
 import { CORES_EXPORTACAO, FONTES_EXPORTACAO } from '@/shared/lib/exportacao/identidade';
 import { corArgb, codificarTextoXlsx, empacotarXlsx } from '@/shared/lib/exportacao/xlsx';
 import type { ObraFinanceiraEntrada, ApuracaoFinanceiraEntrada, ContextoFinanceiro } from './contratosFinanceiros';
 import { prepararFinanceiro, FalhaRelatorioFinanceiro } from './prepararFinanceiro';
-const date = (v: string): string => v.split('-').reverse().join('/');
 const dataExcel = (v: string): number => {
-  if (v < '1900-01-01') throw new FalhaRelatorioFinanceiro('EXPORT_DATE_LIMIT', 'O Excel exige término a partir de 01/01/1900 para exportar datas tipadas.');
+  if (v < '1900-01-01') throw new FalhaRelatorioFinanceiro('EXPORT_DATE_LIMIT', 'O Excel exige início a partir de 01/01/1900 para exportar datas tipadas.');
   const serial = (Date.parse(v + 'T00:00:00Z') - Date.UTC(1899, 11, 30)) / 86400000;
   return v < '1900-03-01' ? serial - 1 : serial;
 };
@@ -56,8 +56,8 @@ export function gerarExcelRelatorio(obras: ObraFinanceiraEntrada[], relatorios: 
   const resumo = d.totais, c = (v: string | number, style = 0) => ({ v, style });
   const info = [
     [c('Relatório financeiro — ZL Engenharia', 7)],
-    [c('Período', 2), c(d.inicio && d.fim ? date(d.inicio) + ' a ' + date(d.fim) : 'Sem restrição de período')], [c('Cliente', 2), c(d.cliente)],
-    [c('Emissão', 2), c(d.emissao)], [c('Critério do período', 2), c('Término real da obra ou, na ausência, estimado; datas inclusivas.')],
+    [c('Período', 2), c(rotuloPeriodo(d.inicio, d.fim))], [c('Cliente', 2), c(d.cliente)],
+    [c('Emissão', 2), c(d.emissao)], [c('Critério do período', 2), c('Início real da obra ou, na ausência, estimado; datas inclusivas.')],
     [c('Obras no recorte', 2), c(d.obras.length, 8)], [c('Obras com apuração', 2), c(resumo.apuradas, 8)],
     [c('Receita apurada', 2), c(resumo.receita ?? 'Não informado', resumo.receita == null ? 0 : 3)],
     [c('Custo apurado', 2), c(resumo.custo ?? 'Não informado', resumo.custo == null ? 0 : 3)],
@@ -66,7 +66,7 @@ export function gerarExcelRelatorio(obras: ObraFinanceiraEntrada[], relatorios: 
     [c('Dados fictícios', 2), c('Cenário de demonstração. Somente valores de apurações disponíveis.')],
     [c('Obra', 2), c(obraFiltroId ? `#${obraFiltroId}` : 'Todas as obras do recorte')],
   ];
-  const rowWorks = [['Obra', 'Cliente', 'Situação', 'Painéis', 'Término', 'Apuração', 'Receita', 'Custo', 'Resultado'].map(v => c(v, 1)), ...d.obras.map((o, i) => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis, dataExcel(o.termino), o.relatorio ? (o.relatorio.itens.length ? 'Apurada' : 'Apurada \u2014 sem detalhamento de custos') : 'Sem dados financeiros', o.relatorio?.receita ?? 'Não informado', o.relatorio?.custoTotal ?? 'Não informado', o.relatorio?.lucro ?? 'Não informado'].map((v, j) => c(v, j === 4 ? (i % 2 ? 11 : 10) : typeof v === 'number' && j < 6 ? (i % 2 ? 9 : 8) : typeof v === 'number' && j >= 6 ? (i % 2 ? 6 : 3) : i % 2 ? 4 : 0)))];
+  const rowWorks = [['Obra', 'Cliente', 'Situação', 'Painéis', 'Início', 'Apuração', 'Receita', 'Custo', 'Resultado'].map(v => c(v, 1)), ...d.obras.map((o, i) => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis, o.inicioObra ? dataExcel(o.inicioObra) : 'Não informado', o.relatorio ? (o.relatorio.itens.length ? 'Apurada' : 'Apurada \u2014 sem detalhamento de custos') : 'Sem dados financeiros', o.relatorio?.receita ?? 'Não informado', o.relatorio?.custoTotal ?? 'Não informado', o.relatorio?.lucro ?? 'Não informado'].map((v, j) => c(v, j === 4 ? (i % 2 ? 11 : 10) : typeof v === 'number' && j < 6 ? (i % 2 ? 9 : 8) : typeof v === 'number' && j >= 6 ? (i % 2 ? 6 : 3) : i % 2 ? 4 : 0)))];
   const costs = [['Obra', 'Cliente', 'Item', 'Descrição do custo', 'Valor'].map(v => c(v, 1))];
   for (const o of d.obras) o.relatorio?.itens.forEach((item, i) => costs.push([c(o.id), c(o.clienteNome), c(i + 1), c(item.descricao), c(item.valor, 3)]));
   const definitions = [

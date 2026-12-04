@@ -1,5 +1,6 @@
+import { dataCivilParaGantt } from "../lib/datasGantt";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating } from '@tanstack/react-query';
 import { Plus, Share2 } from 'lucide-react';
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { PageHeader } from '@/shared/components/ui/PageHeader';
@@ -14,14 +15,14 @@ import { BotaoModoDisplay } from '@/shared/components/display/BotaoModoDisplay';
 import { podeVerModo } from '@/shared/lib/podeVerModo';
 import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
 import { temVinculosParciais } from '@/shared/lib/equipeTemporal';
-import { useSessaoCronograma, confirmarConsultaTemporal, mensagemEquipe } from '../hooks/useEquipeTemporal';
-import { useOperacoesTemporais } from '../stores/useOperacoesTemporais';
+import { useSessaoCronograma } from '../hooks/useEquipeTemporal';
 import { useProgramacoes, useReordenarProgramacao } from '../hooks/useProgramacoes';
 import { useGanttStore } from '../stores/useGanttStore';
 import { useGanttFiltros } from '../hooks/useGanttFiltros';
 import { useEquipesOverlays } from '../hooks/useEquipesOverlays';
-import { transformarTarefasGantt } from '../lib/transformarTarefasGantt';
-import { calcularJanelaProgramacoes } from '../lib/janelaProgramacoes';
+import { ErroRevisaoReagendamento } from '../lib/revisaoReagendamento';
+import { projetarCronograma } from '../lib/projecaoCronograma';
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import { criarArmazenamentoEstadoVisual } from '../lib/estadoVisualGantt';
 import { GanttDhtmlxWrapper } from '../components/GanttDhtmlxWrapper';
 import { GanttToolbar } from '../components/GanttToolbar';
@@ -42,10 +43,6 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const modo = useModoDisplay();
   const epoch = modo.lerEpoch();
   const sessao = useSessaoCronograma();
-  const cliente = useQueryClient();
-  const temporalBloqueado = useOperacoesTemporais(s => s.sessao === sessao && Object.values(s.fases).some(f => f !== 'livre'));
-  const temporalIncerta = useOperacoesTemporais(s => s.sessao === sessao && Object.values(s.fases).includes('incerta'));
-  const [erroRecuperacao, setErroRecuperacao] = useState('');
   const perfil = useAuthStore(s => s.usuario?.perfil.nomePerfil);
   const canEdit = perfil === 'Administrador' || perfil === 'Engenharia';
   const montado = useRef(true);
@@ -94,28 +91,32 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const zoom = useGanttStore(s => s.nivelZoom);
   const setZoom = useGanttStore(s => s.setNivelZoom);
   const salvarFiltros = useGanttStore(s => s.salvarFiltros);
-  const overlays = useEquipesOverlays(epoch, sessao);
-  const filtros = useGanttFiltros({ programacoes: consulta.data, obras, podeUsarInterface: podeInteragir });
+  const overlays = useEquipesOverlays(epoch, sessao, podeInteragir);
+  const filtros = useGanttFiltros({ podeUsarInterface: podeInteragir });
   const armazenamento = useMemo(() => criarArmazenamentoEstadoVisual(sessao), [sessao]);
   const mutacoesAtivas = useIsMutating({ mutationKey: ["programacoes"] });
-  const mutacaoEmVoo = reagendamento.bloqueado || mutacoesAtivas > 0 || temporalBloqueado;
+  const mutacaoEmVoo = reagendamento.bloqueado || mutacoesAtivas > 0;
   const podeEditar = useCallback(() => canEdit && !reagendamento.bloqueado && podeInteragir(), [canEdit, reagendamento.bloqueado, podeInteragir]);
-  const janela = useMemo(() => consulta.data?.length ? calcularJanelaProgramacoes(consulta.data) : undefined, [consulta.data]);
-  const linhas = useMemo(() => transformarTarefasGantt({ programacoesVisiveis: modo.ativo ? consulta.data : filtros.programacoesFiltradas, obras, homologacoesMap: mapaHomologacoes }), [consulta.data, filtros.programacoesFiltradas, obras, mapaHomologacoes, modo.ativo]);
-  const instaladores = useMemo(() => [...new Map((consulta.data ?? []).flatMap(p => p.equipe?.integrantes ?? []).map(i => [i.usuarioId, { id: i.usuarioId, nome: i.nome }])).values()], [consulta.data]);
-  const selecionada = consulta.data?.find(p => p.id === overlays.tarefaSelecionadaId);
-  const aptas = (obras ?? []).filter(o => ['Separado', 'EmAndamento', 'Assistencia'].includes(o.status ?? '') && (o.quantidadePaineis ?? 0) > 0);
+  const hojeCivil = useHojeOperacional();
+  const projecao = useMemo(() => projetarCronograma({
+    programacoes: consulta.data, obras, homologacoesMap: mapaHomologacoes,
+    filtros: filtros.filtros, hojeCivil, modoApresentacao: modo.ativo,
+  }), [consulta.data, obras, mapaHomologacoes, filtros.filtros, hojeCivil, modo.ativo]);
+  const overlayAtivo = overlays.ativo;
+  const selecionada = overlayAtivo.tipo === 'programacao'
+    ? consulta.data?.find(p => p.id === overlayAtivo.id)
+    : undefined;
   const parcial = (id: number) => temVinculosParciais(consulta.data ?? [], id);
   const aoReordenar = (id: number, inicio: string) => {
-    if (!podeEditar() || mutacoesAtivas || temporalBloqueado) return;
+    if (!podeEditar() || mutacoesAtivas) return;
     if (parcial(id)) { setAviso('Há participações parciais nesta cadeia. Abra a programação para revisar as datas antes de reagendar.'); return; }
-    setAviso(''); reagendamento.mutate({ id, novaDataInicio: inicio });
+    setAviso(''); reagendamento.mutate({ id, novaDataInicio: inicio, confirmacao: { podeEnviar: () => canEdit && podeInteragir() } });
   };
-  const aoReagendar = async (id: number, inicio: string) => {
-    if (!podeEditar() || mutacoesAtivas || temporalBloqueado) return null;
+  const aoReagendar = async (id: number, inicio: string, assinaturaRevisada?: string) => {
+    if (!podeEditar() || mutacoesAtivas) return null;
     const origem = capturarSessaoOperacional();
-    try { const resposta = await reagendamento.mutateAsync({ id, novaDataInicio: inicio }); return sessaoOperacionalVigente(origem) && resposta ? true : null; }
-    catch { return sessaoOperacionalVigente(origem) ? false : null; }
+    try { const resposta = await reagendamento.mutateAsync({ id, novaDataInicio: inicio, confirmacao: { assinaturaRevisada, podeEnviar: () => canEdit && podeInteragir() } }); return sessaoOperacionalVigente(origem) && resposta ? true : null; }
+    catch (erro) { if (erro instanceof ErroRevisaoReagendamento && sessaoOperacionalVigente(origem)) throw erro; return sessaoOperacionalVigente(origem) ? false : null; }
   };
   const alternadorVisao = (compactoMobile = false) => (
     <SegmentedControl
@@ -170,7 +171,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
         <TooltipTexto texto="Compartilhar cronograma">
           <button
             type="button"
-            onClick={() => overlays.setModalCompartilharAberto(true)}
+            onClick={() => overlays.abrir({ tipo: 'compartilhar' })}
             aria-label="Compartilhar cronograma"
             className="controle-compacto w-7 h-7 inline-flex items-center justify-center rounded-md border border-border-strong bg-surface hover:bg-surface-subtle text-foreground-muted cursor-pointer shrink-0 transition-colors"
           >
@@ -182,7 +183,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
         <button
           type="button"
           disabled={mutacaoEmVoo}
-          onClick={() => { if (podeEditar()) overlays.setModalNovaAlocacaoAberto(true); }}
+          onClick={() => { if (podeEditar()) overlays.abrir({ tipo: 'programar' }); }}
           className="controle-compacto h-7 px-2.5 inline-flex items-center gap-1 rounded-md bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-medium cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-50 transition-colors"
         >
           <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -190,17 +191,12 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
         </button>
       )}
     </PageHeader>
-    {!modo.ativo && temporalIncerta && <div role="alert" className="px-3 py-2 bg-warning-light text-warning text-sm">
-      Uma alteração pode ter sido processada. Consulte o cronograma para liberar novas escritas.
-      <button type="button" className="min-h-12 px-3 underline" onClick={() => { const origem = sessao; void confirmarConsultaTemporal(cliente, origem).then(() => setErroRecuperacao('')).catch(f => { if (sessaoOperacionalVigente(origem)) setErroRecuperacao(mensagemEquipe(f, cliente)); }); }}>Consultar cronograma novamente</button>
-      {erroRecuperacao && <p>{erroRecuperacao}</p>}
-    </div>}
     {visao === 'gantt' && Boolean(consulta.data?.length) && (
       <GanttToolbar
         variante="subbar"
         nivelAtual={zoom}
         onMudarNivel={setZoom}
-        onHoje={() => setDataFoco(new Date())}
+        onHoje={() => setDataFoco(dataCivilParaGantt(hojeCivil))}
         mostrarGrade={mostrarGrade}
         onToggleGrade={() => setMostrarGrade(v => !v)}
         dataFiltroInicio={filtros.filtros.dataInicioDe ?? ''}
@@ -220,8 +216,8 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
             ? () => filtros.atualizarFiltros(f => ({ ...f, dataInicioDe: undefined, dataFimAte: undefined }))
             : undefined
         }
-        onAbrirFiltros={() => overlays.setDrawerFiltrosAberto(true)}
-        totalFiltrosAtivos={filtros.totalFiltrosAtivos}
+        onAbrirFiltros={() => overlays.abrir({ tipo: 'filtros' })}
+        totalFiltrosAtivos={projecao.totalFiltrosAtivos}
         modoAtivo={modo.ativo}
       />
     )}
@@ -229,17 +225,17 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       {(aviso || reagendamento.aviso) && <div role="alert" className="px-3 py-2 text-warning bg-warning-light text-sm">{aviso || reagendamento.aviso}{reagendamento.aviso && <button type="button" className="min-h-12 px-3 underline" onClick={() => void reagendamento.recuperar()}>Consultar novamente</button>}</div>}
       {consulta.isLoading || carregandoObras ? <FeedbackLoading mensagem="Carregando cronograma..." /> : consulta.isError ? <FeedbackErro mensagem={consulta.error.message} onTentarNovamente={() => void consulta.refetch()} /> : !consulta.data?.length ? <EmptyState titulo="Nenhuma programação encontrada" descricao="Programe uma obra apta para iniciar o cronograma." /> :
         <div className="flex-1 min-h-0 p-2 relative">
-          {!linhas.length ? <EmptyState titulo="Nenhuma alocação encontrada para os filtros aplicados" acao={{ label: 'Limpar filtros', onClick: () => filtros.atualizarFiltros({}) }} /> :
-            <GanttDhtmlxWrapper key={modo.ativo ? 'display' : 'operacao'} tarefas={linhas} hojeCivil={modo.ativo ? undefined : filtros.hojeISO} canDrag={canEdit && !modo.ativo && !mutacaoEmVoo} janelaDatas={modo.ativo ? undefined : (janela ?? undefined)} nivelZoom={zoom} focarData={dataFoco} mostrarGrade={mostrarGrade}
-              modoAtivo={modo.ativo} epochInteracao={epoch} onReorder={aoReordenar} onSelectTask={modo.ativo ? undefined : id => { if (podeInteragir()) { setAviso(''); overlays.setTarefaSelecionadaId(id); } }} obterEstadoVisual={armazenamento.obterEstadoVisual} salvarEstadoVisual={armazenamento.salvarEstadoVisual} />}
+          {!projecao.tarefas.length ? <EmptyState titulo="Nenhuma alocação encontrada para os filtros aplicados" acao={{ label: 'Limpar filtros', onClick: () => filtros.atualizarFiltros({}) }} /> :
+            <GanttDhtmlxWrapper key={modo.ativo ? 'display' : 'operacao'} tarefas={projecao.tarefas} hojeCivil={hojeCivil} canDrag={canEdit && !modo.ativo && !mutacaoEmVoo} janelaDatas={modo.ativo ? undefined : (projecao.janela ?? undefined)} nivelZoom={zoom} focarData={dataFoco} mostrarGrade={mostrarGrade}
+              modo={modo.ativo ? 'apresentacao' : 'operacao'} epochInteracao={epoch} onReorder={aoReordenar} onSelectTask={modo.ativo ? undefined : id => { if (podeInteragir()) { setAviso(''); overlays.abrir({ tipo: 'programacao', id }); } }} obterEstadoVisual={armazenamento.obterEstadoVisual} salvarEstadoVisual={armazenamento.salvarEstadoVisual} />}
         </div>}
     </>}
     {!modo.ativo && <>
-      {canEdit && overlays.modalNovaAlocacaoAberto && <ProgramarObraModal key={sessao} obras={aptas} podeEditar={podeEditar} onClose={() => overlays.setModalNovaAlocacaoAberto(false)} />}
+      {canEdit && overlayAtivo.tipo === 'programar' && <ProgramarObraModal key={sessao} obras={projecao.obrasAptas} podeEditar={podeEditar} onClose={overlays.fechar} />}
       {selecionada && <ProgramacaoDrawer key={`${sessao}-${selecionada.id}`} programacao={selecionada} programacoes={consulta.data ?? []} obra={obras?.find(o => Number(o.id) === selecionada.obraId)} homologacao={mapaHomologacoes?.[selecionada.obraId]}
-        canEdit={canEdit} podeEditar={podeEditar} onClose={() => overlays.setTarefaSelecionadaId(null)} onReagendar={aoReagendar} bloqueado={mutacaoEmVoo} fase={reagendamento.fase} aviso={reagendamento.aviso} renderizarAcoesObra={renderizarAcoesObra} />}
-      {canEdit && <GanttCompartilharModal isOpen={overlays.modalCompartilharAberto} podeInteragir={podeEditar} onClose={() => overlays.setModalCompartilharAberto(false)} />}
-      <GanttFilterDrawer aberto={overlays.drawerFiltrosAberto} onFechar={() => overlays.setDrawerFiltrosAberto(false)} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} instaladoresDisponiveis={instaladores} onSalvarVisaoFavorita={salvarFiltros} />
+        canEdit={canEdit} podeEditar={podeEditar} onClose={overlays.fechar} onReagendar={aoReagendar} bloqueado={mutacaoEmVoo} fase={reagendamento.fase} aviso={reagendamento.aviso} renderizarAcoesObra={renderizarAcoesObra} />}
+      {canEdit && <GanttCompartilharModal isOpen={overlayAtivo.tipo === 'compartilhar'} podeInteragir={podeEditar} onClose={overlays.fechar} />}
+      <GanttFilterDrawer aberto={overlayAtivo.tipo === 'filtros'} onFechar={overlays.fechar} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} instaladoresDisponiveis={projecao.instaladoresDisponiveis} onSalvarVisaoFavorita={salvarFiltros} />
     </>}
   </div>;
 }

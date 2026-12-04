@@ -8,7 +8,7 @@ export interface ObraCard {
   clienteNome: string;
   categoria: CategoriaObra;
   quantidadePaineis: number;
-  dataFimEstimada: string;
+  dataFimEstimada: string | null;
   dataFimReal?: string;
   nome?: string;
   cidade?: string;
@@ -42,8 +42,8 @@ export interface ObraDetalhe {
   valorObra?: number;
   id: number;
   status: StatusObra;
-  dataInicioEstimada: string;
-  dataFimEstimada: string;
+  dataInicioEstimada: string | null;
+  dataFimEstimada: string | null;
   dataInicioReal?: string | null;
   dataFimReal?: string | null;
   cliente: {
@@ -65,7 +65,7 @@ export interface ObraDetalhe {
 }
 
 export interface HistoricoObra {
-  tipoAcao?: string;
+  tipoAcao: string;
   id: number;
   obraId: number;
   statusAnterior: string | null;
@@ -92,7 +92,7 @@ export interface EditarObraPayload {
   quantidadeInversores?: number;
   endereco?: string;
   descricao?: string;
-  dataInicioEstimada?: string;
+  dataInicioEstimada?: string | null;
   dataFimEstimada?: string;
   pagamento?: {
     prazoContratualDias?: number;

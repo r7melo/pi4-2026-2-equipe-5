@@ -1,3 +1,4 @@
+import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
 /* oxlint-disable react/set-state-in-effect */
 import {
@@ -104,10 +105,12 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
 
     // Listeners de ciclo de vida
     conn.onreconnecting(() => {
+      invalidarConclusoes();
       if (!isCancelledRef.current) setStatus("reconnecting");
     });
 
     conn.onreconnected(() => {
+      invalidarConclusoes();
       if (!isCancelledRef.current) {
         setStatus("connected");
         // Ressincroniza dados perdidos durante o período de oscilação/reconexão
@@ -117,6 +120,7 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
     });
 
     conn.onclose(() => {
+      invalidarConclusoes();
       if (!isCancelledRef.current) {
         setStatus("disconnected");
         // Reinicia a repescagem caso as tentativas nativas de reconexão tenham se esgotado
@@ -135,6 +139,7 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
 
     // RN-07: Mapeamento de Tópicos Canônicos da ZL Engenharia
     conn.on("ObraAtualizada", () => {
+      invalidarConclusoes();
       invalidarObrasDebounced();
     });
 
@@ -168,6 +173,7 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
         await conn.start();
         if (!isCancelledRef.current) {
           setStatus("connected");
+          invalidarConclusoes();
           // Se conectou, cancela o timer de repescagem de handshake
           if (retryTimerRef.current) {
             clearInterval(retryTimerRef.current);

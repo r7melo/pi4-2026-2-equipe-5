@@ -1,3 +1,4 @@
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import { Sun, Calendar } from "lucide-react";
 import type { StatusLogistico } from "@/shared/types/materiais";
 import { obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
@@ -23,7 +24,8 @@ export interface KanbanCardVisualProps {
 }
 
 export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCardVisualProps) {
-  const prazoRestante = calcularDiasRestantes(card.dataFimEstimada, card.status);
+  const hojeCivil = useHojeOperacional();
+  const prazoRestante = calcularDiasRestantes(card.dataFimEstimada, card.status, hojeCivil);
   const iniciaisAutor = getIniciaisNome(card.atualizadoPor || "Carlos Administrador");
   const metaStatusMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
 
@@ -78,7 +80,7 @@ export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCa
                 ? "text-destructive font-semibold"
                 : "text-muted-foreground"
             )}
-            title={`Prazo: ${card.prazoContratualDias || 30}d`}
+            title={card.prazoContratualDias == null ? "Prazo contratual não informado" : `Prazo: ${card.prazoContratualDias}d`}
           >
             <Calendar className="w-3 h-3 text-subtle-foreground shrink-0" aria-hidden="true" />
             {prazoRestante.texto}

@@ -1,3 +1,5 @@
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import { formatarDataHoraInstanteBR } from "@/shared/lib/datas/br";
 import { useId, useRef, useState } from "react";
 import { Navigation, MapPin, CheckCircle2, MessageSquare } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
@@ -9,21 +11,6 @@ import { extrairMensagemErroInstalador } from "../services/instalador";
 import type { ManutencaoInstalador, ComentarioManutencaoResposta } from "@/shared/types/instalador";
 const COMENTARIOS_VAZIOS: ComentarioManutencaoResposta[] = [];
 
-function formatarDataHoraBR(iso?: string | null): string {
-  if (!iso) return "";
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return "";
-  const data = new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(dt);
-  const hora = new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
-  return `${data} às ${hora}`;
-}
 
 interface CartaoManutencaoProps {
   manutencao: ManutencaoInstalador;
@@ -38,6 +25,7 @@ export function CartaoManutencao({
   onComentarioRegistrado,
   onConcluidaSucesso,
 }: CartaoManutencaoProps) {
+  const { politica } = useRelogioTemporal();
   const [painelAtivo, setPainelAtivo] = useState<"nenhum" | "concluir" | "comentar">("nenhum");
   const [servicoExecutado, setServicoExecutado] = useState("");
   const [erroConcluir, setErroConcluir] = useState<string | null>(null);
@@ -56,7 +44,7 @@ export function CartaoManutencao({
   const comentarioErroId = `${baseId}-comentario-erro`;
 
   const concluida = manutencao.status === "Concluida";
-  const dataConclusaoFormatada = formatarDataHoraBR(manutencao.dataConclusao);
+  const dataConclusaoFormatada = formatarDataHoraInstanteBR(manutencao.dataConclusao, politica);
 
   const handleConcluir = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,7 +148,7 @@ export function CartaoManutencao({
           </p>
           <ul className="space-y-1">
             {comentariosSessao.map((c) => {
-              const dataRegistro = formatarDataHoraBR(c.dataRegistro);
+              const dataRegistro = formatarDataHoraInstanteBR(c.dataRegistro, politica);
               return (
                 <li key={c.id} className="text-xs text-foreground-secondary leading-snug">
                   • {c.descricao}

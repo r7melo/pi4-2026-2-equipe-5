@@ -7,7 +7,7 @@ import { listarInstalacoes, obterDetalhesInstalacao } from "./instalador";
 
 let mock: MockAdapter;
 beforeEach(() => {
-  useAuthStore.getState().login("teste-instalador", { id: 4, nome: "Instalador", email: "teste@example.invalid", perfil: { id: 4, nomePerfil: "InstaladorCampo", permissoes: [] } });
+  useAuthStore.getState().login("teste-instalador", { id: 4, nome: "Instalador", email: "teste@example.invalid", perfil: { id: 4, nomePerfil: "InstaladorCampo", permissoes: [] } }, "2099-01-01T00:00:00Z");
   mock = new MockAdapter(api);
 });
 afterEach(() => { mock.restore(); useAuthStore.getState().logout(); });

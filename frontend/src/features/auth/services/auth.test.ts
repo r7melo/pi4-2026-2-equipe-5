@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarUsuarioLogado, mapearRespostaParaUsuario } from "./auth";
+import { fazerLogin, buscarUsuarioLogado, mapearRespostaParaUsuario } from "./auth";
 import MockAdapter from "axios-mock-adapter";
 import { api } from "@/shared/api/api";
 import type { NomePerfil } from "@/shared/types/autorizacao";
@@ -10,6 +10,21 @@ function resposta(perfil: NomePerfil): LoginResposta["usuario"] {
 }
 
 describe("adaptação de perfis do login", () => {
+  it.each([undefined, null, "", "2026-02-30T00:00:00Z", "2026-12-04", "2026-12-04T10:00:00"])("recusa expiração inválida %j sem criar validade local", async expiresAt => {
+    const mock = new MockAdapter(api);
+    try {
+      mock.onPost("/auth/login").reply(200, { token: "teste", usuario: resposta("Administrador"), expiresAt });
+      await expect(fazerLogin("teste@example.invalid", "senha")).rejects.toMatchObject({ codigo: "EXPIRACAO_INVALIDA" });
+    } finally { mock.restore(); }
+  });
+  it("preserva a expiração recebida com offset e precisão do backend", async () => {
+    const mock = new MockAdapter(api);
+    const expiresAt = "2099-12-04T23:00:00.1234567-03:00";
+    try {
+      mock.onPost("/auth/login").reply(200, { token: "teste", usuario: resposta("Administrador"), expiresAt });
+      expect((await fazerLogin("teste@example.invalid", "senha")).expiresAt).toBe(expiresAt);
+    } finally { mock.restore(); }
+  });
   it.each<{ perfil: NomePerfil; id: number; permissoes: string[] }>([
     { perfil: "Administrador", id: 1, permissoes: ["*"] },
     { perfil: "Engenharia", id: 2, permissoes: ["obras:criar", "obras:mover", "programacoes:editar"] },

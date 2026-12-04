@@ -1,55 +1,44 @@
 import { useState } from "react";
-import type { EquipesOverlaysRetorno } from "@/features/cronograma/types/visaoCronograma";
+import type { EquipesOverlaysRetorno, OverlayCronograma } from "../types/visaoCronograma";
+
+interface EstadoOverlays {
+  epoch: number;
+  sessao: number;
+  ativo: OverlayCronograma;
+}
 
 /**
- * Hook customizado para centralizar a abertura e fechamento dos 5 overlays do Gantt
- * (Drawer de Filtros, Modal de Nova Alocação, Modal de Nova Equipe, Modal de Compartilhamento e Drawer de Tarefa),
- * preservando estritamente os protocolos reativos de descarte em tempo de render:
- * - epochRender: fecha incondicionalmente todos os 5 overlays e reseta tarefaSelecionadaId = null.
- * - sessaoRender: fecha exclusivamente o modalCompartilharAberto, sem afetar os outros 4 overlays.
+ * Um overlay da tela por vez. Sessão e epoch descartam o estado antes do commit.
+ * Cada callback pertence ao estado que o criou: respostas tardias não podem
+ * reabrir um overlay descartado nem fechar o que o substituiu.
  */
 export function useEquipesOverlays(
-  epochRender: number,
-  sessaoRender: number
+  epoch: number,
+  sessao: number,
+  podeUsarInterface?: () => boolean,
 ): EquipesOverlaysRetorno {
-  const [drawerFiltrosAberto, setDrawerFiltrosAberto] = useState(false);
-  const [modalNovaAlocacaoAberto, setModalNovaAlocacaoAberto] = useState(false);
-  const [modalNovaEquipeAberto, setModalNovaEquipeAberto] = useState(false);
-  const [modalCompartilharAberto, setModalCompartilharAberto] = useState(false);
-  const [tarefaSelecionadaId, setTarefaSelecionadaId] = useState<number | null>(null);
-  const [sessaoCompartilhamento, setSessaoCompartilhamento] = useState(sessaoRender);
+  const [estado, setEstado] = useState<EstadoOverlays>(() => ({
+    epoch, sessao, ativo: { tipo: "nenhum" },
+  }));
 
-  if (sessaoCompartilhamento !== sessaoRender) {
-    setSessaoCompartilhamento(sessaoRender);
-    setModalCompartilharAberto(false);
-    setDrawerFiltrosAberto(false);
-    setModalNovaAlocacaoAberto(false);
-    setModalNovaEquipeAberto(false);
-    setTarefaSelecionadaId(null);
+  if (estado.epoch !== epoch || estado.sessao !== sessao) {
+    setEstado({ epoch, sessao, ativo: { tipo: "nenhum" } });
   }
 
-  const [epochOverlays, setEpochOverlays] = useState(epochRender);
-
-  if (epochOverlays !== epochRender) {
-    setEpochOverlays(epochRender);
-    setDrawerFiltrosAberto(false);
-    setModalNovaAlocacaoAberto(false);
-    setModalNovaEquipeAberto(false);
-    setModalCompartilharAberto(false);
-    setTarefaSelecionadaId(null);
-  }
-
-
+  const contextoVigente = estado.epoch === epoch && estado.sessao === sessao;
   return {
-    drawerFiltrosAberto,
-    setDrawerFiltrosAberto,
-    modalNovaAlocacaoAberto,
-    setModalNovaAlocacaoAberto,
-    modalNovaEquipeAberto,
-    setModalNovaEquipeAberto,
-    modalCompartilharAberto,
-    setModalCompartilharAberto,
-    tarefaSelecionadaId,
-    setTarefaSelecionadaId,
+    ativo: estado.ativo,
+    abrir(destino) {
+      if (!contextoVigente || podeUsarInterface?.() === false) return;
+      setEstado(atual => atual === estado
+        ? { epoch, sessao, ativo: destino }
+        : atual);
+    },
+    fechar() {
+      if (!contextoVigente) return;
+      setEstado(atual => atual === estado && atual.ativo.tipo !== "nenhum"
+        ? { epoch, sessao, ativo: { tipo: "nenhum" } }
+        : atual);
+    },
   };
 }

@@ -1,4 +1,6 @@
-import { useState, type Ref } from "react";
+import { useSnapshotTemporal, useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
+import { useId, useState, type Ref } from "react";
 import { ptBR } from "date-fns/locale";
 import { Calendar as CalendarIcon, X } from "lucide-react";
 import { Calendar } from "@/shared/components/shadcn/calendar";
@@ -47,6 +49,10 @@ export function DatePickerBR({
   className,
   desabilitarFinsDeSemana = false,
 }: DatePickerBRProps) {
+  const erroId = useId();
+  const snapshot = useSnapshotTemporal();
+  const relogio = useRelogioTemporal();
+  const hoje = snapshot.estado === "pronto" ? isoParaDateLocal(snapshot.hojeCivil) : undefined;
   const [aberto, setAberto] = useState(false);
   const [prevValor, setPrevValor] = useState(valor);
   const [texto, setTexto] = useState(() => isoParaDataBR(valor));
@@ -58,12 +64,13 @@ export function DatePickerBR({
 
   const selecionada = isoParaDateLocal(valor);
   const temData = Boolean(texto || selecionada);
+  const erroRascunho = Boolean(texto.trim() && !dataBRParaIso(texto));
 
   return (
     <div
       className={cn(
         "inline-flex items-center w-full h-9 rounded-lg border bg-surface text-xs transition-colors focus-within:border-info focus-within:ring-2 focus-within:ring-info/20",
-        invalido ? "border-destructive" : "border-border-strong",
+        invalido || erroRascunho ? "border-destructive" : "border-border-strong",
         disabled && "bg-muted text-muted-foreground opacity-60",
         className,
       )}
@@ -79,27 +86,20 @@ export function DatePickerBR({
         value={texto}
         disabled={disabled}
         aria-label={ariaLabel}
-        aria-invalid={invalido || undefined}
-        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalido || erroRascunho || undefined}
+        aria-describedby={[ariaDescribedBy, erroRascunho ? erroId : undefined].filter(Boolean).join(" ") || undefined}
         onChange={(e) => {
           const mascarado = mascararDataBR(e.target.value);
           setTexto(mascarado);
-          if (!mascarado.trim()) {
-            onChange("");
-          } else if (mascarado.length === 10) {
-            const iso = dataBRParaIso(mascarado);
-            if (iso) {
-              onChange(iso);
-            }
-          }
-        }}
-        onBlur={() => {
-          if (texto.trim() && !dataBRParaIso(texto)) {
-            setTexto(isoParaDataBR(valor));
-          }
+          // O texto incompleto permanece no campo; o formulário recebe ausência e valida o dado.
+          const iso = dataBRParaIso(mascarado) ?? "";
+          setPrevValor(iso);
+          onChange(iso);
         }}
         className="controle-compacto flex-1 min-w-0 h-full bg-transparent border-0 px-2.5 text-inherit font-medium text-foreground tabular-nums placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none focus:shadow-none focus-visible:shadow-none disabled:cursor-not-allowed"
       />
+
+      {erroRascunho && <span id={erroId} role="alert" className="sr-only">Informe uma data válida em dd/mm/aaaa.</span>}
 
       {temData && onLimpar && !disabled && (
         <TooltipTexto texto="Limpar data">
@@ -129,11 +129,14 @@ export function DatePickerBR({
           </PopoverTrigger>
         </TooltipTexto>
         <PopoverContent align={align} className="w-auto p-0">
-          <Calendar
+          {snapshot.estado === "erro" ? <FeedbackErro mensagem={snapshot.erro.message} onTentarNovamente={relogio.atualizar} /> : <Calendar
             mode="single"
             locale={ptBR}
+            startMonth={isoParaDateLocal("0001-01-01")}
+            endMonth={isoParaDateLocal("9999-12-31")}
             numberOfMonths={1}
-            defaultMonth={selecionada}
+            today={hoje}
+            defaultMonth={selecionada ?? hoje}
             selected={selecionada}
             disabled={desabilitarFinsDeSemana ? { dayOfWeek: [0, 6] } : undefined}
             onSelect={(data) => {
@@ -147,7 +150,7 @@ export function DatePickerBR({
               onChange(iso);
               setAberto(false);
             }}
-          />
+          />}
         </PopoverContent>
       </Popover>
     </div>

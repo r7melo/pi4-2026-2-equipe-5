@@ -10,8 +10,8 @@ export interface ObraDetalheKanban {
   id: number;
   status: StatusObra;
   clienteNome?: string;
-  dataInicioEstimada?: string;
-  dataFimEstimada: string;
+  dataInicioEstimada?: string | null;
+  dataFimEstimada: string | null;
   dataInicioReal?: string | null;
   dataFimReal?: string | null;
   endereco?: string;
@@ -24,7 +24,7 @@ export interface ObraDetalheKanban {
 }
 
 export interface HistoricoItemKanban {
-  tipoAcao?: string;
+  tipoAcao: string;
   id: number;
   dataAlteracao: string;
   usuarioNome: string;

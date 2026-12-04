@@ -1,4 +1,4 @@
-import { gantt } from "dhtmlx-gantt";
+import type { GanttStatic } from "dhtmlx-gantt";
 import type { NivelZoom, GanttTask } from "@/features/cronograma/types/gantt";
 import {
   ehLinhaProjeto,
@@ -6,27 +6,20 @@ import {
   CLASSE_BOTAO_EQUIPE,
 } from "@/features/cronograma/types/gantt";
 import {
-  dataGanttParaCivil,
   dataCivilParaGantt,
-  fimGanttParaCivilInclusivo,
+  obterPeriodoCivilGantt,
 } from "@/features/cronograma/lib/datasGantt";
 import { formatarDataBR } from "@/shared/lib/datas/br";
 
 export function ehCelulaHoje(
-  ganttInstance: typeof gantt,
+  ganttInstance: GanttStatic,
   date: Date,
   unidade: string,
   hojeCivil?: string,
 ): boolean {
-  const hoje = hojeCivil ? dataCivilParaGantt(hojeCivil) : new Date();
-  if (hojeCivil) {
-    return date <= hoje && hoje < ganttInstance.date.add(date, 1, unidade);
-  }
-  return (
-    date.getDate() === hoje.getDate() &&
-    date.getMonth() === hoje.getMonth() &&
-    date.getFullYear() === hoje.getFullYear()
-  );
+  if (!hojeCivil) return false;
+  const hoje = dataCivilParaGantt(hojeCivil);
+  return date <= hoje && hoje < ganttInstance.date.add(date, 1, unidade);
 }
 
 export function escaparHtml(valor: string | number): string {
@@ -64,8 +57,8 @@ export function obterColunasGantt(temOnSelectTask?: VerificadorOnSelectTask) {
     {
       name: "text",
       label: "Obra / Janela",
-      width: 216,
-      min_width: 156,
+      width: 268,
+      min_width: 180,
       tree: true,
       resize: true,
       template: (rawTask: unknown) => {
@@ -83,18 +76,7 @@ export function obterColunasGantt(temOnSelectTask?: VerificadorOnSelectTask) {
           return `<button type="button" class="${CLASSE_BOTAO_EQUIPE}" data-task-id="${escaparHtml(task.id)}" aria-expanded="${estaAberto ? "true" : "false"}" aria-label="${escaparHtml(rotuloEquipe)}"><span class="gantt-btn-rotulo">${escaparHtml(rotuloEquipe)}</span></button>`;
         }
 
-        const dataIni = task.start_date
-          ? task.start_date instanceof Date
-            ? dataGanttParaCivil(task.start_date)
-            : String(task.start_date)
-          : "";
-        const dataFim =
-          task.dataFimInclusiva ??
-          (task.end_date
-            ? task.end_date instanceof Date
-              ? fimGanttParaCivilInclusivo(task.end_date)
-              : fimGanttParaCivilInclusivo(dataCivilParaGantt(String(task.end_date)))
-            : "");
+        const { dataInicio: dataIni, dataFim } = obterPeriodoCivilGantt(task);
 
         const iniBR = dataIni ? formatarDataBR(dataIni) : "";
         const fimBR = dataFim ? formatarDataBR(dataFim) : "";
@@ -117,7 +99,7 @@ export function obterColunasGantt(temOnSelectTask?: VerificadorOnSelectTask) {
         const rotuloVisivel =
           texto ||
           (task.nomeCliente ? String(task.nomeCliente) : `Obra ${task.id}`);
-        const conteudoOpcaoA = `<span class="gantt-opcaoa-texto"><span class="gantt-btn-rotulo">${escaparHtml(rotuloVisivel)}</span>${metaPartes ? `<span class="gantt-opcaoa-meta">${escaparHtml(metaPartes)}</span>` : ""}</span>${cobHtml}`;
+        const conteudoOpcaoA = `<span class="gantt-opcaoa-texto"><span class="gantt-btn-rotulo">${escaparHtml(rotuloVisivel)}</span>${janelaTexto ? `<span class="gantt-opcaoa-meta">${escaparHtml(janelaTexto)}</span>` : ""}</span>${cobHtml}`;
 
         if (!interativo) {
           return `<div class="gantt-opcaoa-readonly">${conteudoOpcaoA}</div>`;
@@ -144,7 +126,7 @@ export interface ConfiguracaoBaseGanttOpcoes {
 }
 
 export function configurarDhtmlxBase(
-  ganttInstance: typeof gantt,
+  ganttInstance: GanttStatic,
   opcoes: ConfiguracaoBaseGanttOpcoes
 ): void {
   ganttInstance.plugins({ tooltip: true });
@@ -157,8 +139,8 @@ export function configurarDhtmlxBase(
   ganttInstance.config.show_links = false;
   ganttInstance.config.show_progress = false;
   ganttInstance.config.date_format = "%Y-%m-%d";
-  ganttInstance.config.row_height = resolverTemOnSelectTask(opcoes.temOnSelectTask) ? 44 : 40;
-  ganttInstance.config.bar_height = 24;
+  ganttInstance.config.row_height = 32;
+  ganttInstance.config.bar_height = 18;
 
   // Configuração de Anti-Reparenting: impede arraste vertical entre equipes
   ganttInstance.config.order_branch = false;
@@ -179,7 +161,7 @@ export function configurarDhtmlxBase(
 const INICIAIS_SEMANA = ["D", "S", "T", "Q", "Q", "S", "S"];
 
 export function aplicarConfiguracaoZoom(
-  ganttInstance: typeof gantt,
+  ganttInstance: GanttStatic,
   nivelZoom: NivelZoom,
   obterHojeCivil?: () => string | undefined,
 ): void {

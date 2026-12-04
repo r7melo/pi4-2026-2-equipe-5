@@ -24,7 +24,7 @@ import { useMateriaisObras } from "@/features/materiais/hooks/useMateriaisObras"
 import { PainelMateriaisObra } from "@/features/materiais/components/PainelMateriaisObra";
 import { PainelEquipeTemporal } from "@/features/cronograma/components/PainelEquipeTemporal";
 import KanbanTaskDrawer from "@/features/kanban/components/KanbanTaskDrawer";
-import { obterHojeLocalISO } from "@/features/kanban/components/kanbanUtils";
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import type {
   DrawerKanbanSlotProps,
   ObraDetalheKanban,
@@ -48,6 +48,7 @@ function KanbanDrawerConcreto({
   onMoverCard,
   renderizarAcoesObra,
 }: DrawerKanbanSlotProps & { obras: ObraKanbanCard[] }) {
+  const hojeCivil = useHojeOperacional();
   const cardEfetivo = useMemo(() => {
     if (!card) return null;
     return obras.find((o) => Number(o.id) === Number(card.id)) ?? card;
@@ -97,13 +98,13 @@ function KanbanDrawerConcreto({
 
   const temAlocacaoAtiva = useMemo(() => {
     if (!obraId || !programacoes) return false;
-    const hojeStr = obterHojeLocalISO();
+
     return programacoes.some((p) => {
       if (Number(p.obraId) !== obraId) return false;
-      const fimStr = p.dataFim ? String(p.dataFim).split("T")[0] : "";
-      return fimStr >= hojeStr;
+      const fimStr = p.dataFim ?? "";
+      return fimStr >= hojeCivil;
     });
-  }, [obraId, programacoes]);
+  }, [obraId, programacoes, hojeCivil]);
 
   const detalheMapeado: ObraDetalheKanban | undefined = useMemo(() => {
     if (!detalhe) return undefined;
@@ -246,6 +247,7 @@ function KanbanDrawerConcreto({
 }
 
 export function Kanban() {
+  const hojeCivil = useHojeOperacional();
   const { data: obrasData, isLoading: loadingObras, isError: erroObras, refetch: refetchObras } = useObras();
   const { data: programacoes } = useProgramacoes();
   const excluirObraMutacao = useExcluirObra();
@@ -280,17 +282,17 @@ export function Kanban() {
 
   const alocacoesAtivasSet = useMemo(() => {
     if (!programacoes) return new Set<number>();
-    const hojeStr = obterHojeLocalISO();
+
     const set = new Set<number>();
     for (const p of programacoes) {
       if (!p.obraId) continue;
-      const fimStr = p.dataFim ? String(p.dataFim).split("T")[0] : "";
-      if (fimStr >= hojeStr) {
+      const fimStr = p.dataFim ?? "";
+      if (fimStr >= hojeCivil) {
         set.add(Number(p.obraId));
       }
     }
     return set;
-  }, [programacoes]);
+  }, [programacoes, hojeCivil]);
 
   const handleExcluirObra = useCallback(
     async (obraId: number) => {

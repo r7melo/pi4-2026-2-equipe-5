@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { gerarDadosCenario } from "./gerarCenario";
 import { cenarioSchema } from "../core/contratosCenario";
 import { validarProgramacoes } from "@/shared/lib/validarProgramacoes";
-import { programacoesPublicasValidas } from "@/features/cronograma/lib/compartilhamento";
 import { buscarProdutoPorIdMock } from "./produtos";
 
 describe("cenário sem equipes fixas", () => {
@@ -29,14 +28,5 @@ describe("cenário sem equipes fixas", () => {
     for (const usuario of [...gestao.novos, ...Object.values(gestao.contas)]) {
       expect(usuario).not.toHaveProperty("equipeId");
     }
-  });
-
-  it("aceita apenas contagens temporais no contrato público, sem integrantes ou equipe fixa", () => {
-    const p = { id: 1, obraId: 301, dataInicio: "2026-12-01", dataFim: "2026-12-04", prioridade: 1 };
-    const equipe = { pessoasPrevistas: 2, pessoasAlocadas: 1, pessoasFaltantes: 1, pessoaDia: 4 };
-    expect(programacoesPublicasValidas([{ ...p, equipe }])).toBe(true);
-    expect(programacoesPublicasValidas([{ ...p, equipeId: 1 }])).toBe(false);
-    expect(programacoesPublicasValidas([{ ...p, equipe, equipeId: 1 }])).toBe(false);
-    expect(programacoesPublicasValidas([{ ...p, equipe: { ...equipe, integrantes: [] } }])).toBe(false);
   });
 });

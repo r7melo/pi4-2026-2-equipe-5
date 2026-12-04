@@ -1,6 +1,5 @@
 import type { SetStateAction } from "react";
 import type { GanttFiltrosAvancados, CategoriaObraGantt } from "@/features/cronograma/types/gantt";
-import type { Programacao } from "@/shared/types/programacoes";
 
 export type { CategoriaObraGantt };
 
@@ -16,7 +15,7 @@ export interface ObraGanttResumo {
   status?: string;
   atualizadoPor?: string;
   quantidadePaineis?: number;
-  dataFimEstimada?: string;
+  dataFimEstimada?: string | null;
 }
 
 /**
@@ -34,20 +33,9 @@ export interface HomologacaoGanttResumo {
 export type MapaHomologacoesGantt = Record<number, HomologacaoGanttResumo | undefined>;
 
 /**
- * Parâmetros para transformação de dados brutos nas tarefas hierárquicas do Gantt.
- */
-export interface TransformarTarefasGanttParams {
-  programacoesVisiveis: Programacao[] | null | undefined;
-  obras: ObraGanttResumo[] | null | undefined;
-  homologacoesMap?: MapaHomologacoesGantt | null;
-}
-
-/**
  * Parâmetros de entrada do hook useGanttFiltros.
  */
 export interface UseGanttFiltrosParams {
-  programacoes?: Programacao[];
-  obras?: ObraGanttResumo[];
   podeUsarInterface?: () => boolean;
 }
 
@@ -55,26 +43,20 @@ export interface UseGanttFiltrosParams {
  * Interface de retorno do hook useGanttFiltros.
  */
 export interface UseGanttFiltrosRetorno {
-  hojeISO: string;
   filtros: GanttFiltrosAvancados;
   setFiltros: (atualizacao: SetStateAction<GanttFiltrosAvancados>) => void;
   atualizarFiltros: (atualizacao: SetStateAction<GanttFiltrosAvancados>) => void;
-  totalFiltrosAtivos: number;
-  programacoesFiltradas: Programacao[];
 }
 
-/**
- * Interface de retorno do hook useEquipesOverlays.
- */
+export type OverlayCronograma =
+  | { tipo: "nenhum" }
+  | { tipo: "filtros" }
+  | { tipo: "programar" }
+  | { tipo: "compartilhar" }
+  | { tipo: "programacao"; id: number };
+
 export interface EquipesOverlaysRetorno {
-  drawerFiltrosAberto: boolean;
-  setDrawerFiltrosAberto: (aberto: boolean) => void;
-  modalNovaAlocacaoAberto: boolean;
-  setModalNovaAlocacaoAberto: (aberto: boolean) => void;
-  modalNovaEquipeAberto: boolean;
-  setModalNovaEquipeAberto: (aberto: boolean) => void;
-  modalCompartilharAberto: boolean;
-  setModalCompartilharAberto: (aberto: boolean) => void;
-  tarefaSelecionadaId: number | null;
-  setTarefaSelecionadaId: (id: number | null) => void;
+  ativo: OverlayCronograma;
+  abrir: (destino: Exclude<OverlayCronograma, { tipo: "nenhum" }>) => void;
+  fechar: () => void;
 }

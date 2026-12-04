@@ -1,3 +1,4 @@
+import { exigirInstanteISO, instanteISOValido } from "@/shared/lib/datas/instantes";
 import { CHAVE_AUTH_ATUAL } from "@/shared/lib/modoApi";
 import { tokenDemonstracaoVigente } from "@/shared/lib/contextoDemonstracao";
 import { create } from "zustand";
@@ -5,10 +6,6 @@ import { invalidarSessaoOperacional, sincronizarSessaoOperacional } from "@/shar
 import { useHistoricoNavegacaoStore } from "@/shared/stores/useHistoricoNavegacaoStore";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AuthState } from "@/shared/types/autorizacao";
-
-function calcularFallback480Min(): string {
-  return new Date(Date.now() + 480 * 60 * 1000).toISOString();
-}
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -18,10 +15,7 @@ export const useAuthStore = create<AuthState>()(
       expiresAt: null,
       login: (token, usuario, expiresAt) => {
         if (!tokenDemonstracaoVigente(token)) return;
-        const expiracaoValida =
-          expiresAt && !Number.isNaN(new Date(expiresAt).getTime())
-            ? expiresAt
-            : calcularFallback480Min();
+        const expiracaoValida = exigirInstanteISO(expiresAt);
 
         invalidarSessaoOperacional();
         useHistoricoNavegacaoStore.getState().limpar();
@@ -37,6 +31,13 @@ export const useAuthStore = create<AuthState>()(
     {
       name: CHAVE_AUTH_ATUAL,
       storage: createJSONStorage(() => localStorage),
+      merge: (persistido, atual) => {
+        const salvo = persistido as Partial<AuthState> | undefined;
+        if (!salvo?.token || !salvo.usuario || !instanteISOValido(salvo.expiresAt)) {
+          return { ...atual, token: null, usuario: null, expiresAt: null };
+        }
+        return { ...atual, token: salvo.token, usuario: salvo.usuario, expiresAt: salvo.expiresAt };
+      },
       partialize: (state) => ({
         token: state.token,
         usuario: state.usuario,

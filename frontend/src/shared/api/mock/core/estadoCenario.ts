@@ -1,3 +1,4 @@
+import { hojeCivilOperacional } from "@/shared/lib/datas/instantes";
 import { cenarioSchema, type Cenario } from "./contratosCenario";
 import { gerarDadosCenario } from "../dados/gerarCenario";
 import { registrarEfeitoDemonstracao, registrarContextoDemonstracao } from "@/shared/lib/contextoDemonstracao";
@@ -56,8 +57,7 @@ function mensagemLegado(): string | undefined {
   }
 }
 export function dataLocalCenario(): string {
-  const hoje = new Date();
-  return [hoje.getFullYear(), String(hoje.getMonth() + 1).padStart(2, "0"), String(hoje.getDate()).padStart(2, "0")].join("-");
+  return hojeCivilOperacional();
 }
 function novoCenario(): Cenario {
   const dataBase = dataLocalCenario();

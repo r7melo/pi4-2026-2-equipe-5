@@ -34,6 +34,7 @@ export type ChaveConfigGantt = (typeof CONFIGURACOES_GANTT)[number];
 
 export const TEMPLATES_GANTT = [
   "grid_row_class",
+  "rightside_text",
   "scale_cell_class",
   "task_class",
   "task_text",

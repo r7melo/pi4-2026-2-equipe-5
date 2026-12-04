@@ -8,14 +8,38 @@ import {
   fimCivilParaGanttExclusivo,
   fimGanttParaCivilInclusivo,
   fimJanelaParaGanttExclusivo,
+  obterDatasInstanciaGantt,
+  obterPeriodoCivilGantt,
 } from "./datasGantt";
 
 describe("datasGantt", () => {
+  it("normaliza datas de tarefas sem compartilhar Date mutável com a biblioteca", () => {
+    const tarefa = {
+      start_date: dataCivilParaGantt("0050-01-03"),
+      end_date: fimCivilParaGanttExclusivo("0050-01-05"),
+    };
+    const datas = obterDatasInstanciaGantt(tarefa);
+    expect(obterPeriodoCivilGantt(datas)).toEqual({ dataInicio: "0050-01-03", dataFim: "0050-01-05" });
+    expect(datas.start_date).not.toBe(tarefa.start_date);
+    expect(datas.end_date).not.toBe(tarefa.end_date);
+    datas.start_date.setFullYear(2026);
+    expect(tarefa.start_date.getFullYear()).toBe(50);
+  });
+
+  it("prioriza o fim civil autoritativo e suporta a sentinela exclusiva do ano 10000", () => {
+    const tarefa = { start_date: "9999-12-30", end_date: "9999-12-31", dataFimInclusiva: "9999-12-31" };
+    const datas = obterDatasInstanciaGantt(tarefa);
+    expect(datas.end_date.getFullYear()).toBe(10000);
+    expect(obterPeriodoCivilGantt(datas)).toEqual({ dataInicio: "9999-12-30", dataFim: "9999-12-31" });
+    expect(obterPeriodoCivilGantt(tarefa).dataFim).toBe("9999-12-31");
+  });
+
   it("converte ida e volta entre ISO civil e Date local do Gantt, inclusive anos < 100", () => {
     const dt = dataCivilParaGantt("2026-10-05");
     expect(dt.getFullYear()).toBe(2026);
     expect(dt.getMonth()).toBe(9);
     expect(dt.getDate()).toBe(5);
+    expect(dt.getHours()).toBe(0);
     expect(dataGanttParaCivil(dt)).toBe("2026-10-05");
 
     const anoAntigo = dataCivilParaGantt("0050-01-03");
@@ -24,6 +48,11 @@ describe("datasGantt", () => {
 
     expect(() => dataCivilParaGantt("2026-02-29")).toThrow(RangeError);
     expect(() => dataGanttParaCivil(new Date(Number.NaN))).toThrow(RangeError);
+    for (const ano of [0, 10000]) {
+      const foraDoContrato = new Date(2000, 0, 1);
+      foraDoContrato.setFullYear(ano);
+      expect(() => dataGanttParaCivil(foraDoContrato)).toThrow(RangeError);
+    }
   });
 
   it("converte fim inclusivo [] para exclusivo [) do DHTMLX e vice-versa, incluindo fronteira 9999-12-31", () => {
@@ -47,6 +76,7 @@ describe("datasGantt", () => {
   it("suporta datas de janela/régua com buffers de ano 0000 e +010000", () => {
     const inicioBuffer = dataJanelaParaGantt("0000-12-31");
     expect(dataGanttParaJanela(inicioBuffer)).toBe("0000-12-31");
+    expect(dataGanttParaJanela(dataCivilParaGantt("0050-01-03"))).toBe("0050-01-03");
 
     const fimBuffer = dataJanelaParaGantt("+010000-01-01");
     expect(dataGanttParaJanela(fimBuffer)).toBe("+010000-01-01");

@@ -1,3 +1,4 @@
+import { exigirInstanteISO, compararInstantes } from "@/shared/lib/datas/instantes";
 import type { ComentarioObra, HistoricoObra } from "../types/obras";
 
 export interface DescricaoEventoHistorico {
@@ -9,21 +10,16 @@ export type ItemTimelineObra =
   | {
       tipo: "comentario";
       id: string;
-      timestamp: number;
+      timestamp: string;
       comentario: ComentarioObra;
     }
   | {
       tipo: "historico";
       id: string;
-      timestamp: number;
+      timestamp: string;
       historico: HistoricoObra;
     };
 
-function converterTimestamp(iso?: string | null): number {
-  if (!iso) return 0;
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? 0 : ms;
-}
 
 export function descreverEventoHistorico(
   h: HistoricoObra
@@ -43,7 +39,7 @@ export function descreverEventoHistorico(
   if (h.tipoAcao === "AlteracaoFinanceira") {
     return { titulo: "Lançamento financeiro atualizado" };
   }
-  if (h.statusNovo) {
+  if (h.tipoAcao === "MudancaStatus" && h.statusNovo) {
     return {
       titulo: `Status alterado de ${h.statusAnterior || "Início"} para`,
       destaque: h.statusNovo,
@@ -59,16 +55,16 @@ export function montarTimelineCronologica(
   const itensComentarios: ItemTimelineObra[] = (comentarios ?? []).map((comentario) => ({
     tipo: "comentario",
     id: `c-${comentario.id}`,
-    timestamp: converterTimestamp(comentario.dataRegistro),
+    timestamp: exigirInstanteISO(comentario.dataRegistro),
     comentario,
   }));
 
   const itensHistorico: ItemTimelineObra[] = (historico ?? []).map((item) => ({
     tipo: "historico",
     id: `h-${item.id}`,
-    timestamp: converterTimestamp(item.dataAlteracao),
+    timestamp: exigirInstanteISO(item.dataAlteracao),
     historico: item,
   }));
 
-  return [...itensHistorico, ...itensComentarios].sort((a, b) => a.timestamp - b.timestamp);
+  return [...itensHistorico, ...itensComentarios].sort((a, b) => compararInstantes(a.timestamp, b.timestamp) || a.id.localeCompare(b.id));
 }

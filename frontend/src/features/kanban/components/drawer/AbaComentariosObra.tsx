@@ -1,3 +1,4 @@
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
@@ -10,7 +11,7 @@ import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
-import { formatarDataInstanteBR } from "@/shared/lib/datas/br";
+import { formatarDataHoraInstanteBR } from "@/shared/lib/datas/br";
 import { cn } from "@/shared/lib/utils";
 import { TIPOS_COMENTARIO, ROTULOS_COMENTARIO, type TipoComentario } from "../../types/comentarios";
 import type { ComentarioItemKanban, ComentariosObraProps } from "../../types/gavetaKanban";
@@ -20,6 +21,7 @@ const COMENTARIOS_VAZIOS: ComentarioItemKanban[] = [];
 export function AbaComentariosObra({ obraId, comentarios = COMENTARIOS_VAZIOS, carregandoComentarios = false,
   onAdicionarComentario, onEditarComentario, onExcluirComentario, isEnviandoComentario = false,
   erroComentarios, onRecarregarComentarios }: ComentariosObraProps) {
+  const { politica } = useRelogioTemporal();
   const id = useId();
   const perfil = useAuthStore(s => s.usuario?.perfil.nomePerfil);
   const administrador = perfil === "Administrador";
@@ -126,7 +128,7 @@ export function AbaComentariosObra({ obraId, comentarios = COMENTARIOS_VAZIOS, c
               </span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-              <time dateTime={c.dataHora} className="text-[11px] text-muted-foreground tabular-nums mr-1">{formatarDataInstanteBR(c.dataHora)}</time>
+              <time dateTime={c.dataHora} className="text-[11px] text-muted-foreground tabular-nums mr-1">{formatarDataHoraInstanteBR(c.dataHora, politica)}</time>
               {administrador && !edicao && <>
                 {onEditarComentario && (
                   <IconActionButton

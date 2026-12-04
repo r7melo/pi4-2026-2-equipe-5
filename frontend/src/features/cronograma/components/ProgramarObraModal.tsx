@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { formatarDataBR } from '@/shared/lib/datas/br';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/shared/components/ui/Modal';
@@ -7,10 +7,9 @@ import { Button } from '@/shared/components/ui/Button';
 import { DatePickerBR } from '@/shared/components/ui/DatePickerBR';
 import { ComboboxPesquisavel, type OpcaoCombobox } from '@/shared/components/ui/ComboboxPesquisavel';
 import { dataCivilValida, diaUtilCivil, dataFimDiasUteisCivil } from '@/shared/lib/datas/civil';
-import { capturarSessaoOperacional, sessaoOperacionalVigente, deveExibirErroLocal } from '@/shared/lib/sessaoOperacao';
-import { useCriarProgramacao } from '../hooks/useProgramacoes';
-import { mensagemEquipe, useDisponibilidade, useSessaoCronograma, confirmarConsultaTemporal } from '../hooks/useEquipeTemporal';
-import { useOperacoesTemporais } from '../stores/useOperacoesTemporais';
+import { deveExibirErroLocal, statusHttp } from '@/shared/lib/sessaoOperacao';
+import { mensagemEquipe, useDisponibilidade } from '../hooks/useEquipeTemporal';
+import { useEscritasCronograma } from '../hooks/useEscritasCronograma';
 import { DisponibilidadeEquipe } from './DisponibilidadeEquipe';
 import type { ObraGanttResumo } from '../types/visaoCronograma';
 
@@ -22,12 +21,9 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
   const [integrantes, setIntegrantes] = useState<number[]>([]);
   const [erro, setErro] = useState('');
   const cliente = useQueryClient();
-  const sessaoAtual = useSessaoCronograma();
-  const incerta = useOperacoesTemporais(s => s.sessao === sessaoAtual && s.fases.nova === 'incerta');
-  const [executando, setExecutando] = useState(false);
-  const trava = useRef(false);
-  const enviou = useRef(false);
-  const mutacao = useCriarProgramacao();
+  const escritas = useEscritasCronograma();
+  const incerta = escritas.emRecuperacao;
+  const executando = escritas.bloqueado && !incerta;
 
   const opcoesObras = useMemo<OpcaoCombobox[]>(() =>
     obras.map(o => ({
@@ -50,35 +46,32 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
   return <Modal tamanho="lg" isOpen onClose={onClose} fecharBloqueado={executando} titulo="Programar obra" subtitulo="Defina a quantidade de pessoas e complete a equipe agora ou depois.">
     <form className="p-5 space-y-4 text-xs" onSubmit={e => {
       e.preventDefault();
-      if (trava.current || incerta || !podeEditar()) return;
+      if (escritas.bloqueado || !podeEditar()) return;
       if (!obra?.quantidadePaineis || !fim || !Number.isSafeInteger(Number(previstas)) || Number(previstas) < 1) { setErro('Confira obra com painéis, início em dia útil (dd/mm/aaaa) e pessoas previstas.'); return; }
-      const sessao = capturarSessaoOperacional();
-      const operacoes = useOperacoesTemporais.getState();
-      if (!operacoes.reservar(sessao, 'nova')) return;
-      trava.current = true; setExecutando(true);
-      void (async () => {
-        let confirmouCriacao = false;
-        try {
-          setErro('');
-          if (integrantes.length) {
-            const resultado = await disponibilidade.refetch();
-            if (!resultado.isSuccess || integrantes.some(id => !resultado.data?.some(i => i.usuarioId === id && !i.ocupado))) throw new Error('A disponibilidade mudou. Confira os instaladores antes de confirmar.');
-          }
-          if (!podeEditar() || !sessaoOperacionalVigente(sessao)) return;
-          enviou.current = true;
-          await mutacao.mutateAsync({ obraId: Number(obraId), dataInicio: inicio, pessoasPrevistas: Number(previstas), integrantesIds: integrantes });
-          confirmouCriacao = true;
-          await confirmarConsultaTemporal(cliente, sessao);
-          if (sessaoOperacionalVigente(sessao) && podeEditar()) onClose();
-        } catch (falha) {
-          if (!sessaoOperacionalVigente(sessao)) return;
-          const status = (falha as { response?: { status?: number } }).response?.status;
-          operacoes.marcar(sessao, 'nova', confirmouCriacao || (enviou.current && (!status || status >= 500)) ? 'incerta' : 'livre');
+      setErro('');
+      void escritas
+        .programarObra(
+          { obraId: Number(obraId), dataInicio: inicio, pessoasPrevistas: Number(previstas), integrantesIds: integrantes },
+          async () => {
+            if (integrantes.length) {
+              const resultado = await disponibilidade.refetch();
+              if (!resultado.isSuccess || integrantes.some(id => !resultado.data?.some(i => i.usuarioId === id && !i.ocupado))) {
+                throw new Error('A disponibilidade mudou. Confira os instaladores antes de confirmar.');
+              }
+            }
+            if (!podeEditar()) {
+              throw new Error('Edição indisponível neste contexto.');
+            }
+          },
+        )
+        .then(criada => {
+          if (criada && podeEditar()) onClose();
+        })
+        .catch(falha => {
           if (!deveExibirErroLocal(falha)) return;
           setErro(mensagemEquipe(falha, cliente));
-          if (status === 409) void disponibilidade.refetch();
-        } finally { if (!enviou.current) operacoes.marcar(sessao, 'nova', 'livre'); trava.current = false; enviou.current = false; if (sessaoOperacionalVigente(sessao)) setExecutando(false); }
-      })();
+          if (statusHttp(falha) === 409) void disponibilidade.refetch();
+        });
     }}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:h-[312px]">
         <div className="space-y-3 min-w-0">
@@ -203,7 +196,7 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
             <button
               type="button"
               className="underline font-medium cursor-pointer"
-              onClick={() => { void confirmarConsultaTemporal(cliente, sessaoAtual).catch(f => setErro(mensagemEquipe(f, cliente))); }}
+              onClick={() => { void escritas.reconciliar(); }}
             >
               Consultar cronograma novamente
             </button>

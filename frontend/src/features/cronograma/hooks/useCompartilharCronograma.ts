@@ -1,3 +1,4 @@
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,6 +9,7 @@ import { gerarLinkCompartilhado } from "@/features/cronograma/services/cronogram
 import { validarLinkRecebido, mensagemFalhaGeracao } from "@/features/cronograma/lib/compartilhamento";
 
 export function useCompartilharCronograma(podeInteragir: () => boolean) {
+  const relogio = useRelogioTemporal();
   const [origem] = useState(capturarSessaoOperacional);
   const montado = useRef(false);
   const enviando = useRef(false);
@@ -22,13 +24,13 @@ export function useCompartilharCronograma(podeInteragir: () => boolean) {
     mutationFn: async ({ periodo, sessao }: VariaveisGeracaoLink) => {
       const resposta = await gerarLinkCompartilhado(periodo, sessao);
       exigirSessaoOperacional(sessao);
-      return validarLinkRecebido(resposta, window.location.origin);
+      return validarLinkRecebido(resposta, window.location.origin, relogio.agoraMs());
     },
     retry: false,
     networkMode: "always",
     onSuccess: (resultado, variaveis) => {
       if (!sessaoOperacionalVigente(variaveis.sessao)) return;
-      if (Date.now() >= Date.parse(resultado.expiraEm)) {
+      if (relogio.agoraMs() >= Date.parse(resultado.expiraEm)) {
         toast.error("O link recebido já expirou. Gere outro link.");
       } else {
         toast.success("Link do cronograma gerado.");

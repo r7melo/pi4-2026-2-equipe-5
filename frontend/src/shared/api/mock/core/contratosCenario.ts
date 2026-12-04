@@ -1,18 +1,24 @@
+import { historicoObraSchema } from "@/shared/lib/historicoObra";
+import { VALIDADE_LINK_CRONOGRAMA_MS } from "@/shared/constants/compartilhamentoCronograma";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import { equipeTemporalSchema } from "@/shared/lib/equipeTemporal";
 import { z } from "zod";
 const id = z.number().int().positive().refine(Number.isSafeInteger);
 const registro = z.object({ id }).passthrough();
 const status = z.enum(["MaterialComprado", "NoDeposito", "Separado", "EmAndamento", "Concluido", "Assistencia"]);
-const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const data = z.string().refine((v): boolean => dataCivilValida(v));
+const instante = z.string().refine((v): boolean => instanteISOValido(v));
+const dataOpcional = data.nullish();
 const autor = z.object({ id, nome: z.string().min(1) });
-const obra = registro.extend({ clienteNome: z.string().min(1), status, categoria: z.string(), quantidadePaineis: z.number().nonnegative(), dataFimEstimada: data });
-const detalhe = registro.extend({ status, cliente: registro.extend({ nome: z.string().min(1) }), pagamento: registro.extend({ prazoContratualDias: z.number().nonnegative() }), dataInicioEstimada: data, dataFimEstimada: data });
+const obra = registro.extend({ clienteNome: z.string().min(1), status, categoria: z.string(), quantidadePaineis: z.number().nonnegative(), dataFimEstimada: dataOpcional, dataFimReal: dataOpcional });
+const detalhe = registro.extend({ status, cliente: registro.extend({ nome: z.string().min(1) }), pagamento: registro.extend({ prazoContratualDias: z.number().nonnegative(), dataConfirmacao: dataOpcional }), dataInicioReal: dataOpcional, dataInicioEstimada: dataOpcional, dataFimEstimada: dataOpcional, dataFimReal: dataOpcional });
 const programa = registro.extend({ obraId: id, equipe: equipeTemporalSchema, dataInicio: data, dataFim: data, prioridade: z.number(), duracaoEstimadaDias: z.number().positive() });
 const material = registro.extend({ obraId: id, produtoId: id, produtoNome: z.string().trim().min(1), tipo: z.string().optional(), quantidade: z.number().nonnegative(), statusLogistico: z.enum(["EmSolicitacao", "Comprado", "EmTransito", "Disponivel", "Utilizado"]) });
-const historico = registro.extend({ obraId: id, tipoAcao: z.string().optional(), statusAnterior: z.string().nullable(), statusNovo: z.string().nullable(), dataAlteracao: z.string(), usuario: autor });
-const comentario = registro.extend({ obraId: id, tipo: z.enum(["Cartao", "Manutencao", "Timeline"]).optional(), descricao: z.string(), dataRegistro: z.string(), usuario: autor });
+const historico = historicoObraSchema;
+const comentario = registro.extend({ obraId: id, tipo: z.enum(["Cartao", "Manutencao", "Timeline"]).optional(), descricao: z.string(), dataRegistro: instante, usuario: autor });
 const relatorio = z.object({ obraId: id, receita: z.number(), custoTotal: z.number(), lucro: z.number(), itens: z.array(z.object({ descricao: z.string(), valor: z.number() })) }).passthrough();
-const itemCusto = z.object({ custoMaoObra: z.number().nullable().optional(), custoInsumos: z.number().nullable().optional(), valorObra: z.number().nullable().optional() });
+const itemCusto = z.object({ custoMaoObra: z.number().nullable().optional(), custoInsumos: z.number().nullable().optional(), valorObra: z.number().nullable().optional(), dataConfirmacaoPagamento: dataOpcional });
 const gestao = z.object({ versao: z.literal(1), novos: z.array(registro), contas: z.record(z.string(), registro), revisoes: z.record(z.string(), z.string()), acessos: z.record(z.string(), z.number()) }).strict();
 const formatos: Record<string, z.ZodType> = {
   mock_obras_v3: z.array(obra), mock_detalhes_v1: z.record(z.string(), detalhe),
@@ -22,10 +28,10 @@ const formatos: Record<string, z.ZodType> = {
   mock_relatorios_v1: z.record(z.string(), relatorio), mock_homologacoes_v1: z.record(z.string(), z.object({ obraId: id, parecerAcesso: z.enum(["Pendente", "EmAnalise", "Aprovado", "Reprovado"]) }).passthrough()),
   mock_custos_obras_v1: z.record(z.string(), itemCusto),
   mock_gestao_usuarios_v1: gestao,
-  mock_links_cronograma_v1: z.array(z.object({ token: z.string(), usuarioId: id, dataInicio: data, dataFim: data, expiraEm: z.string(), criadoEm: z.number() })),
+  mock_links_cronograma_v1: z.array(z.object({ token: z.string(), usuarioId: id, dataInicio: data, dataFim: data, expiraEm: instante, criadoEm: z.number().finite().positive().refine(v => Number.isFinite(new Date(v).getTime())) }).refine(link => Date.parse(link.expiraEm) === link.criadoEm + VALIDADE_LINK_CRONOGRAMA_MS)),
   mock_seguranca_senhas_v1: z.object({ versao: z.literal(1), contas: z.record(z.string(), z.unknown()), links: z.record(z.string(), z.unknown()) }).strict(),
   mock_tentativas_v1: z.record(z.string(), z.number().int().nonnegative()),
-  mock_excluidas_v1: z.record(z.string(), z.object({ obra, detalhe, excluidaEm: z.string() })),
+  mock_excluidas_v1: z.record(z.string(), z.object({ obra, detalhe, excluidaEm: instante })),
 };
 export const cenarioSchema = z.object({
   versao: z.literal(1), massa: z.literal(3), geracao: z.string().uuid(), dataBase: data,

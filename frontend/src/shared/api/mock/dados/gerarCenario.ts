@@ -112,7 +112,7 @@ export function gerarDadosCenario(base: string): Record<string, string> {
     const ultimoDia = status === "Assistencia" ? dia(-2) : fimReal ?? inicioReal ?? dia(-1);
     for (let etapa = 0; etapa <= ultima; etapa++) {
       const dataAlteracao = etapa === 3 && inicioReal ? inicioReal : etapa === 4 && fimReal ? fimReal : etapa === ultima ? ultimoDia : somarDiasCivisUTC(pagamentoEm, etapa + 1);
-      historico.push({ id: 9001 + historico.length, obraId: id, statusAnterior: etapa === 0 ? "Criado" : caminho[etapa - 1], statusNovo: caminho[etapa], dataAlteracao: dataAlteracao + "T09:00:00Z", usuario: { id: 2, nome: "Ana Souza" }, observacao: etapa === ultima ? "Etapa registrada no cenário de demonstração." : "Avanço da instalação." });
+      historico.push({ id: 9001 + historico.length, obraId: id, tipoAcao: etapa === 0 ? "Cadastro" : "MudancaStatus", statusAnterior: etapa === 0 ? "Criado" : caminho[etapa - 1], statusNovo: caminho[etapa], dataAlteracao: dataAlteracao + "T09:00:00Z", usuario: { id: 2, nome: "Ana Souza" }, observacao: etapa === ultima ? "Etapa registrada no cenário de demonstração." : "Avanço da instalação." });
     }
     if (i % 4 !== 0) comentarios.push({ id: 701 + comentarios.length, obraId: id, descricao: i % 2 ? "Acesso e local de descarga confirmados com o cliente." : "Conferir fixação e proteção durante a visita técnica.", dataRegistro: somarDiasCivisUTC(ultimoDia, -1) + "T14:00:00Z", usuario: { id: 2, nome: "Ana Souza" } });
     homologacoes[id] = { obraId: id, parecerAcesso: ["Concluido", "Assistencia", "EmAndamento"].includes(status) ? "Aprovado" : i % 2 ? "Pendente" : "EmAnalise", artTrt: parcial ? undefined : `ART-DEMO-${id}` };

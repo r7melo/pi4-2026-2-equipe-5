@@ -1,3 +1,4 @@
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import {
@@ -31,6 +32,7 @@ import {
   isObraConcluidaArquivada,
   selecionarVisaoIntegral,
 } from "./kanbanUtils";
+import { useConclusoesKanban } from "../hooks/useConclusoesKanban";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { cn } from "@/shared/lib/utils";
@@ -63,6 +65,8 @@ export default function KanbanBoard({
   erroMateriais = false,
   onRecarregarMateriais,
 }: KanbanBoardProps) {
+  const hojeCivil = useHojeOperacional();
+  const { conclusoes, falhas: falhasConclusoes, tentarNovamente } = useConclusoesKanban(obras);
   const busca = useKanbanFilterStore((s) => s.busca);
   const categoriaFiltro = useKanbanFilterStore((s) => s.categoriaFiltro);
   const statusFiltro = useKanbanFilterStore((s) => s.statusFiltro);
@@ -114,9 +118,9 @@ export default function KanbanBoard({
   const totalArquivadasConcluidas = useMemo(() => {
     return obras.filter((o) => {
       if (o.status !== "Concluido") return false;
-      return isObraConcluidaArquivada(o.dataFimReal || o.dataFimEstimada);
+      return isObraConcluidaArquivada(conclusoes.get(o.id), hojeCivil);
     }).length;
-  }, [obras]);
+  }, [obras, hojeCivil, conclusoes]);
 
   const obrasFiltradas = useMemo(
     () =>
@@ -133,7 +137,7 @@ export default function KanbanBoard({
         mapaMateriais,
         exibirArquivadas,
         somenteLeitura,
-      }),
+      }, hojeCivil, conclusoes),
     [
       obras,
       busca,
@@ -148,6 +152,8 @@ export default function KanbanBoard({
       mapaMateriais,
       exibirArquivadas,
       somenteLeitura,
+      hojeCivil,
+      conclusoes,
     ]
   );
 
@@ -167,9 +173,9 @@ export default function KanbanBoard({
     if (!montadoRef.current) return;
     const selecao = podeInteragir()
       ? selecaoAtualRef.current
-      : selecionarVisaoIntegral(obrasAtuaisRef.current);
+      : selecionarVisaoIntegral(obrasAtuaisRef.current, hojeCivil, conclusoes);
     setItensColunas(agruparObrasPorStatus(selecao));
-  }, [podeInteragir]);
+  }, [podeInteragir, hojeCivil, conclusoes]);
 
   // Flag anti-flicker: impede que activeCard === null reverta itensColunas antes do cache otimista resolver
   const isDroppingRef = useRef(false);
@@ -396,6 +402,7 @@ export default function KanbanBoard({
       onDragCancel={handleDragCancel}
     >
       <div className="w-full space-y-4">
+        {falhasConclusoes && <FeedbackErro mensagem="Não foi possível confirmar a conclusão de algumas obras. Elas permanecem visíveis." onTentarNovamente={tentarNovamente} />}
         {erroMateriais && <FeedbackErro mensagem="Não foi possível carregar os materiais de algumas obras." onTentarNovamente={() => onRecarregarMateriais?.()} />}
         {/* Seletor de Colunas para Telas Mobile */}
         <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2 custom-scrollbar">

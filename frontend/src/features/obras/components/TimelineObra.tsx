@@ -1,3 +1,5 @@
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import { formatarDataHoraInstanteBR } from "@/shared/lib/datas/br";
 import { Clock, MessageSquare, Pencil, Trash2, Check, X, Send } from "lucide-react";
 import { Button } from "@/shared/components/ui/Button";
 import { Badge } from "@/shared/components/ui/Badge";
@@ -11,21 +13,6 @@ import type { ComentarioObra, HistoricoObra } from "@/shared/types/obras";
 import { descreverEventoHistorico, montarTimelineCronologica } from "../lib/timelineObra";
 import { useGestaoComentariosObra } from "../hooks/useComentariosObra";
 
-function formatarDataHoraEvento(iso?: string | null): string {
-  if (!iso) return "—";
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return "—";
-  const data = new Intl.DateTimeFormat("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(dt);
-  const hora = new Intl.DateTimeFormat("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
-  return `${data} às ${hora}`;
-}
 
 interface TimelineObraProps {
   obraId: number; historico?: HistoricoObra[]; comentarios?: ComentarioObra[];
@@ -39,6 +26,7 @@ export function TimelineObra({ obraId, historico, comentarios, carregando, podeG
     handleComentar, iniciarEdicaoComentario, salvarEdicaoComentario,
     cancelarEdicaoComentario, confirmarExclusaoComentario,
   } = useGestaoComentariosObra(obraId);
+  const { politica } = useRelogioTemporal();
   const eventosTimeline = montarTimelineCronologica(comentarios, historico);
   return <>
           <div className="lg:col-span-2 space-y-6">
@@ -87,7 +75,7 @@ export function TimelineObra({ obraId, historico, comentarios, carregando, podeG
                               </div>
                               <div className="flex items-center gap-2">
                                 <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
-                                  {formatarDataHoraEvento(c.dataRegistro)}
+                                  {formatarDataHoraInstanteBR(c.dataRegistro, politica)}
                                 </span>
                                 {podeGerenciarComentarios && !editandoEste && (
                                   <div className="inline-flex items-center gap-1">
@@ -178,7 +166,7 @@ export function TimelineObra({ obraId, historico, comentarios, carregando, podeG
                               </Badge>
                             </div>
                             <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
-                              {formatarDataHoraEvento(h.dataAlteracao)}
+                              {formatarDataHoraInstanteBR(h.dataAlteracao, politica)}
                             </span>
                           </div>
                           <p className="text-xs text-foreground-secondary">

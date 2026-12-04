@@ -98,12 +98,21 @@ describe("novaObraSchema com cliente existente e contrato atual", () => {
 });
 
 describe("mapearValoresFormularioObra e editarObraFormSchema", () => {
-  it("mapeia os 9 campos iniciais com datas normalizadas e preserva quantidadeInversores=0", () => {
+  it("não inventa prazo ao editar detalhe incompleto e exige preenchimento humano", () => {
+    const obra: ObraDetalhe = { id: 1, status: "MaterialComprado", cliente: { id: 1, nome: "Teste", cidade: "Itu" }, endereco: "Rua Teste", categoria: "Residencial", quantidadePaineis: 9, quantidadeInversores: 1, dataInicioEstimada: null, dataFimEstimada: null, pagamento: { id: 1, prazoContratualDias: 30 } };
+    Reflect.deleteProperty(obra.pagamento, "prazoContratualDias");
+    const valores = mapearValoresFormularioObra(obra);
+    expect(valores.prazoContratualDias).toBeUndefined();
+    expect(editarObraFormSchema.safeParse(valores).success).toBe(false);
+    expect(editarObraFormSchema.safeParse({ ...valores, prazoContratualDias: 45 }).success).toBe(true);
+  });
+
+  it("mapeia os 9 campos iniciais com datas civis exatas e preserva quantidadeInversores=0", () => {
     const obra: ObraDetalhe = {
       id: 301,
       status: "MaterialComprado",
-      dataInicioEstimada: "2026-11-10T00:00:00Z",
-      dataFimEstimada: "2026-11-25T12:30:00Z",
+      dataInicioEstimada: "2026-11-10",
+      dataFimEstimada: "2026-11-25",
       cliente: { id: 1, nome: "Cliente Alfa", cidade: "Campinas" },
       pagamento: { id: 1301, prazoContratualDias: 45, dataConfirmacao: "2026-11-01" },
       categoria: "Comercial",
@@ -113,6 +122,7 @@ describe("mapearValoresFormularioObra e editarObraFormSchema", () => {
       quantidadeInversores: 0,
     };
 
+    expect(() => mapearValoresFormularioObra({ ...obra, dataInicioEstimada: "2026-11-10T00:00:00Z" })).toThrow();
     expect(mapearValoresFormularioObra(obra)).toEqual({
       cidade: "Campinas",
       endereco: "Rua das Flores, 50",
@@ -418,6 +428,7 @@ describe("isRotaAutorizadaParaPerfil e obterELimparRotaRetorno", () => {
         {
           id: 2,
           obraId: 301,
+          tipoAcao: "MudancaStatus",
           statusAnterior: "MaterialComprado",
           statusNovo: "NoDeposito",
           dataAlteracao: "2026-10-03T09:00:00Z",
@@ -426,6 +437,7 @@ describe("isRotaAutorizadaParaPerfil e obterELimparRotaRetorno", () => {
         {
           id: 1,
           obraId: 301,
+          tipoAcao: "Cadastro",
           statusAnterior: "",
           statusNovo: "MaterialComprado",
           dataAlteracao: "2026-10-01T08:00:00Z",

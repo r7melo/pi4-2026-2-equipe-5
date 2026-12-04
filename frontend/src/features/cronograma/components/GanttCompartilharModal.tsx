@@ -1,3 +1,4 @@
+import { useHojeOperacional, useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
 import { contextoDemonstracao, executarEfeitoDemonstracao } from "@/shared/lib/contextoDemonstracao";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Copy, Check } from "lucide-react";
@@ -8,7 +9,7 @@ import { Modal } from "@/shared/components/ui/Modal";
 import { Button } from "@/shared/components/ui/Button";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { periodoCivilValido } from "@/shared/lib/datas/civil";
-import { formatarDataBR } from "@/shared/lib/datas/br";
+import { formatarDataBR, formatarDataHoraInstanteBR } from "@/shared/lib/datas/br";
 import { useCompartilharCronograma } from "@/features/cronograma/hooks/useCompartilharCronograma";
 import { periodoMesAtual } from "@/features/cronograma/lib/compartilhamento";
 
@@ -21,11 +22,13 @@ export function GanttCompartilharModal(props: GanttCompartilharModalProps) {
 
 function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloqueada }: GanttCompartilharModalProps) {
   const id = useId();
-  const [periodo, setPeriodo] = useState<PeriodoCompartilhado>(periodoMesAtual);
+  const hojeCivil = useHojeOperacional();
+  const relogio = useRelogioTemporal();
+  const [periodo, setPeriodo] = useState<PeriodoCompartilhado>(() => periodoMesAtual(hojeCivil));
   const [validacao, setValidacao] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [avisoManual, setAvisoManual] = useState("");
-  const [agora, atualizarRelogio] = useState(Date.now);
+  const [agora, atualizarRelogio] = useState(relogio.agoraMs);
   const campoLink = useRef<HTMLInputElement>(null);
   const copiando = useRef(false);
   const geracao = useCompartilharCronograma(podeInteragir);
@@ -39,15 +42,24 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
     if (!resultado) return;
     let timer: ReturnType<typeof setTimeout>;
     const agendar = () => {
-      const restante = Date.parse(resultado.expiraEm) - Date.now();
-      timer = setTimeout(() => {
-        atualizarRelogio(Date.now());
-        if (Date.now() < Date.parse(resultado.expiraEm)) agendar();
-      }, Math.min(Math.max(restante, 0), 2147483647));
+      clearTimeout(timer);
+      const agoraAtual = relogio.agoraMs();
+      atualizarRelogio(agoraAtual);
+      const restante = Date.parse(resultado.expiraEm) - agoraAtual;
+      if (restante > 0) timer = setTimeout(agendar, Math.min(restante, 2147483647));
     };
+    const tornarVisivel = () => { if (document.visibilityState === "visible") agendar(); };
+    window.addEventListener("focus", agendar);
+    window.addEventListener("pageshow", agendar);
+    document.addEventListener("visibilitychange", tornarVisivel);
     agendar();
-    return () => clearTimeout(timer);
-  }, [resultado]);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", agendar);
+      window.removeEventListener("pageshow", agendar);
+      document.removeEventListener("visibilitychange", tornarVisivel);
+    };
+  }, [resultado, relogio]);
 
   const fechar = () => {
     if (!geracao.estaEnviando() && geracao.podeAgir()) onClose();
@@ -77,7 +89,7 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
   }
   function podeUsarLink() {
     return geracao.podeAgir() && !geracao.estaEnviando() && resultado && resultado === linkAtual.current &&
-      Date.now() < Date.parse(resultado.expiraEm);
+      relogio.agoraMs() < Date.parse(resultado.expiraEm);
   }
   async function copiar() {
     if (!podeUsarLink() || !resultado || copiando.current) return;
@@ -147,7 +159,7 @@ function FormularioCompartilhamento({ onClose, podeInteragir = interacaoBloquead
               ) : (
                 <span>
                   Período: {formatarDataBR(periodo.dataInicio)} a {formatarDataBR(periodo.dataFim)} · Válido até{" "}
-                  {new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(resultado.expiraEm))}
+                  {formatarDataHoraInstanteBR(resultado.expiraEm, relogio.politica)}
                 </span>
               )
             ) : (

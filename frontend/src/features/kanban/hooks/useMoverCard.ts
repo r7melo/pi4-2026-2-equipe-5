@@ -1,3 +1,4 @@
+import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
 import { useLayoutEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao";
@@ -31,6 +32,7 @@ export function useMoverCard() {
       return moverStatusObra(Number(cardId), novoStatus, observacao, sessao);
     },
     onMutate: async ({ cardId, novoStatus, epochInicio }, _contexto, sessao) => {
+      invalidarConclusoes();
       const epochOperacao = epochInicio ?? lerEpoch();
       // Cancela queries ativas para evitar sobrescrever a atualização otimista
       await queryClient.cancelQueries({ queryKey: ["obras"] });
@@ -58,6 +60,7 @@ export function useMoverCard() {
       }
       console.error("Falha ao mover card:", err);
       if (!deveExibirErroLocal(err)) return;
+      invalidarConclusoes();
       const epochOperacao = context?.epochOperacao ?? variables.epochInicio;
       toast.error("Falha ao mover o card. A posição foi restaurada.", {
         action: epochOperacao !== undefined && montadoRef.current && podeInteragir(epochOperacao) ? {
@@ -70,6 +73,7 @@ export function useMoverCard() {
       });
     },
     onSettled: (data) => {
+      invalidarConclusoes();
       // Revalida tanto obras quanto programações (sincronização Kanban <-> Gantt RF-10)
       void queryClient.invalidateQueries({ queryKey: ["obras"] });
       void queryClient.invalidateQueries({ queryKey: ["obra"] });

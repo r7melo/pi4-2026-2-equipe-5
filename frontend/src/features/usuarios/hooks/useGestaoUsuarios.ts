@@ -1,3 +1,5 @@
+import { useHojeOperacional, useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
+import { dataCivilDoInstante } from "@/shared/lib/datas/instantes";
 import { ApiErro } from "@/shared/api/api";
 import { useQuery } from "@tanstack/react-query";
 import { exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
@@ -38,9 +40,11 @@ export function useConsultaUsuario(id: number) {
 }
 
 export function useParticipacoesFuturasInstalador(usuarioId: number, habilitada: boolean) {
+  const hojeCivil = useHojeOperacional();
+  const relogio = useRelogioTemporal();
   const sessao = useSessaoUsuarios();
   return useQuery({
-    queryKey: ["usuarioParticipacoesFuturas", sessao, usuarioId],
+    queryKey: ["usuarioParticipacoesFuturas", sessao, usuarioId, hojeCivil, relogio.politica.fusoOperacional],
     enabled: habilitada && usuarioId > 0,
     retry: false,
     staleTime: 0,
@@ -48,8 +52,13 @@ export function useParticipacoesFuturasInstalador(usuarioId: number, habilitada:
     networkMode: "always",
     queryFn: async ({ signal }) => {
       exigirSessaoOperacional(sessao);
-      const r = await listarParticipacoesFuturasInstalador(usuarioId, sessao, signal);
+      const r = await listarParticipacoesFuturasInstalador(usuarioId, sessao, hojeCivil, signal);
       exigirSessaoOperacional(sessao);
+      exigirSessaoOperacional(sessao);
+      if (dataCivilDoInstante(relogio.agoraMs(), relogio.politica) !== hojeCivil) {
+        relogio.atualizar();
+        throw new ApiErro(409, "DIA_ALTERADO", "O dia mudou. Consulte novamente as participações.");
+      }
       return r;
     },
   });

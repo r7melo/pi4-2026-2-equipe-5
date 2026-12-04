@@ -4,8 +4,8 @@ import { dataBRParaIso, formatarDataBR, formatarDataInstanteBR, isoParaDataBR, m
 describe("datas/br", () => {
   it("converte ida e volta entre ISO civil e formato dd/mm/aaaa", () => {
     expect(isoParaDataBR("2026-11-26")).toBe("26/11/2026");
-    expect(isoParaDataBR("2026-11-26T14:30:00Z")).toBe("26/11/2026");
-    expect(isoParaDataBR("2026-11-26 14:30:00")).toBe("26/11/2026");
+    expect(isoParaDataBR("2026-11-26T14:30:00Z")).toBe("");
+    expect(isoParaDataBR("2026-11-26 14:30:00")).toBe("");
     expect(isoParaDataBR("")).toBe("");
     expect(dataBRParaIso("26/11/2026")).toBe("2026-11-26");
   });
@@ -26,11 +26,11 @@ describe("datas/br", () => {
 
   it("formata para exibição com fallback '—' em entradas vazias ou inválidas", () => {
     expect(formatarDataBR("2026-10-02")).toBe("02/10/2026");
-    expect(formatarDataBR(" 2026-10-02T15:30:00Z ")).toBe("02/10/2026");
-    expect(formatarDataBR("2026-10-02 15:30:00")).toBe("02/10/2026");
-    expect(formatarDataBR("2026-02-29")).toBe("—");
-    expect(formatarDataBR("2026-02-31")).toBe("—");
-    expect(formatarDataBR("invalida")).toBe("—");
+    expect(() => formatarDataBR(" 2026-10-02T15:30:00Z ")).toThrow();
+    expect(() => formatarDataBR("2026-10-02 15:30:00")).toThrow();
+    expect(() => formatarDataBR("2026-02-29")).toThrow();
+    expect(() => formatarDataBR("2026-02-31")).toThrow();
+    expect(() => formatarDataBR("invalida")).toThrow();
     expect(formatarDataBR("")).toBe("—");
     expect(formatarDataBR(null)).toBe("—");
     expect(formatarDataBR(undefined)).toBe("—");
@@ -39,10 +39,10 @@ describe("datas/br", () => {
   it("converte instantes ISO UTC para o dia civil de America/Sao_Paulo e preserva datas civis puras", () => {
     expect(formatarDataInstanteBR("2026-12-02T01:30:00Z")).toBe("01/12/2026");
     expect(formatarDataInstanteBR("2026-12-02T03:00:00Z")).toBe("02/12/2026");
-    expect(formatarDataInstanteBR("2026-11-23")).toBe("23/11/2026");
+    expect(() => formatarDataInstanteBR("2026-11-23")).toThrow();
     expect(formatarDataInstanteBR("")).toBe("—");
     expect(formatarDataInstanteBR(null)).toBe("—");
     expect(formatarDataInstanteBR(undefined)).toBe("—");
-    expect(formatarDataInstanteBR("invalida")).toBe("—");
+    expect(() => formatarDataInstanteBR("invalida")).toThrow();
   });
 });

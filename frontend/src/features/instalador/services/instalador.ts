@@ -1,3 +1,4 @@
+import { exigirInstanteISO } from "@/shared/lib/datas/instantes";
 import axios from "axios";
 import { api } from "@/shared/api/api";
 import { capturarSessaoOperacional, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
@@ -66,6 +67,7 @@ export function listarManutencoesInstalador(
       suprimirToast403: true,
       signal,
     });
+    data.forEach(item => { if (item.dataConclusao != null) exigirInstanteISO(item.dataConclusao); });
     return data;
   });
 }
@@ -86,6 +88,7 @@ export function concluirManutencao(
         suprimirToast403: true,
       }
     );
+    exigirInstanteISO(data.dataConclusao);
     return data;
   });
 }
@@ -106,6 +109,7 @@ export function comentarManutencao(
         suprimirToast403: true,
       }
     );
+    exigirInstanteISO(data.dataRegistro);
     return data;
   });
 }

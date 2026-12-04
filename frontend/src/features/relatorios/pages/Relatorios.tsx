@@ -1,29 +1,28 @@
+import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import { useState, type ReactNode } from "react";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import { EmptyState } from "@/shared/components/feedback/EmptyState";
 import { PageHeader } from "@/shared/components/ui/PageHeader";
 import { Badge } from "@/shared/components/ui/Badge";
 import { Button } from "@/shared/components/ui/Button";
+import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { DateRangePickerBR } from "@/shared/components/ui/DateRangePickerBR";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
-import { dateLocalParaIso, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
-import { Loader2, Download, BarChart3, TrendingUp, FileText } from "lucide-react";
+import { somarMesesCivis } from "@/shared/lib/datas/civil";
+import { Loader2, FileSpreadsheet, BarChart3, TrendingUp, FileText } from "lucide-react";
 import { varianteStatusObra, rotuloStatusObra } from "@/shared/lib/statusObra";
 import { resumirObras } from "../lib/resumoObras";
 import { useCatalogoObras } from "@/shared/hooks/useCatalogoObras";
 import { useExportacaoRelatorios } from "../hooks/useExportacaoRelatorios";
 
-export default function Relatorios({ acaoCompartilhar }: { acaoCompartilhar?: ReactNode }) {
+export default function Relatorios({ acaoCompartilhar, permiteExportarCronograma = true }: { acaoCompartilhar?: ReactNode; permiteExportarCronograma?: boolean }) {
+  const hojeCivil = useHojeOperacional();
   const { data: listaObras, isLoading: loadingObras, isError: erroObras, refetch: refetchObras } = useCatalogoObras();
   const [clienteSelecionado, setClienteSelecionado] = useState<string>("todos");
   const [obraSelecionada, setObraSelecionada] = useState<string>("todas");
   const [tipoRelatorio, setTipoRelatorio] = useState<"financeiro" | "cronograma">("financeiro");
-  const [periodoInicio, setPeriodoInicio] = useState(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - 1);
-    return dateLocalParaIso(d);
-  });
-  const [periodoFim, setPeriodoFim] = useState(() => hojeCivilSaoPaulo());
+  const [periodoInicio, setPeriodoInicio] = useState<string>(() => somarMesesCivis(hojeCivil, -1));
+  const [periodoFim, setPeriodoFim] = useState<string>(() => hojeCivil);
 
   const clientes = ["todos", ...new Set((listaObras?.itens ?? []).map(obra => obra.clienteNome))];
   const resumo = resumirObras(listaObras?.itens ?? [], clienteSelecionado, obraSelecionada);
@@ -39,24 +38,32 @@ export default function Relatorios({ acaoCompartilhar }: { acaoCompartilhar?: Re
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
       <PageHeader title="Relatórios e Exportação">
-        <Button
-          variant="outline"
-          onClick={() => exportacao.exportar("excel")}
-          disabled={exportando}
-          className="controle-compacto h-7 px-2.5 text-xs font-medium border-border-strong text-foreground-secondary shadow-none"
-        >
-          {exportandoExcel ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5 text-success" />}
-          Exportar Excel
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => exportacao.exportar("pdf")}
-          disabled={exportando}
-          className="controle-compacto h-7 px-2.5 text-xs font-medium border-border-strong text-foreground-secondary shadow-none"
-        >
-          {exportandoPdf ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5 text-destructive" />}
-          Exportar PDF
-        </Button>
+        <TooltipTexto texto="Exportar Excel" side="bottom">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Exportar Excel"
+            aria-busy={exportandoExcel}
+            onClick={() => exportacao.exportar("excel")}
+            disabled={exportando}
+            className="controle-compacto h-7 w-7 p-0 border-border-strong text-foreground-secondary shadow-none [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+          >
+            {exportandoExcel ? <Loader2 aria-hidden="true" className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <FileSpreadsheet aria-hidden="true" className="w-3.5 h-3.5 text-success" />}
+          </Button>
+        </TooltipTexto>
+        <TooltipTexto texto="Exportar PDF" side="bottom">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Exportar PDF"
+            aria-busy={exportandoPdf}
+            onClick={() => exportacao.exportar("pdf")}
+            disabled={exportando}
+            className="controle-compacto h-7 w-7 p-0 border-border-strong text-foreground-secondary shadow-none [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+          >
+            {exportandoPdf ? <Loader2 aria-hidden="true" className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <FileText aria-hidden="true" className="w-3.5 h-3.5 text-destructive" />}
+          </Button>
+        </TooltipTexto>
         {acaoCompartilhar}
       </PageHeader>
 
@@ -129,14 +136,16 @@ export default function Relatorios({ acaoCompartilhar }: { acaoCompartilhar?: Re
               </label>
               <SelectCampo<"financeiro" | "cronograma">
                 id="relatorio-tipo"
+                ariaDescribedBy={!permiteExportarCronograma ? "relatorio-limite-cronograma" : undefined}
                 valor={tipoRelatorio}
                 onChange={setTipoRelatorio}
                 opcoes={[
                   { valor: "financeiro", rotulo: "Financeiro e Custos" },
-                  { valor: "cronograma", rotulo: "Cronograma e Execução" },
+                  { valor: "cronograma", rotulo: "Cronograma e Execução", desabilitada: !permiteExportarCronograma },
                 ]}
                 className="rounded-lg border-border-strong bg-surface"
               />
+              {!permiteExportarCronograma && <p id="relatorio-limite-cronograma" className="text-xs text-muted-foreground">A exportação de cronograma ainda não está disponível no modo de demonstração.</p>}
             </div>
           </div>
           {loadingObras ? (

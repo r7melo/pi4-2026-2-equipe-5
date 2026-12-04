@@ -1,3 +1,5 @@
+import { normalizarDataCivilOpcional } from "@/shared/lib/datas/ausencia";
+import { historicoObraSchema } from "@/shared/lib/historicoObra";
 import { api } from "@/shared/api/api";
 import { criarObraPayloadSchema } from "@/shared/types/obrasCadastro";
 import type {
@@ -17,7 +19,7 @@ export async function listarObras(params?: {
   pageSize?: number;
 }): Promise<ListaObras> {
   const { data } = await api.get<ListaObras>("/obras", { params });
-  return data;
+  return { ...data, itens: data.itens.map(obra => Object.assign({}, obra, { dataFimEstimada: normalizarDataCivilOpcional(obra.dataFimEstimada, `previsão da obra #${obra.id}`) })) };
 }
 
 /** DELETE /api/obras/{id} — Rota #16 do Contrato Oficial */
@@ -35,7 +37,7 @@ export async function criarObra(payload: CriarObraPayload, sessao403?: number): 
 /** GET /api/obras/{id} — Rota #14 do Contrato Oficial 07-api */
 export async function buscarObra(id: number): Promise<ObraDetalhe> {
   const { data } = await api.get<ObraDetalhe>(`/obras/${id}`);
-  return data;
+  return { ...data, dataInicioEstimada: normalizarDataCivilOpcional(data.dataInicioEstimada, "data inicial estimada"), dataFimEstimada: normalizarDataCivilOpcional(data.dataFimEstimada, "data final estimada") };
 }
 
 /** PUT /api/obras/{id} — Rota #15 do Contrato Oficial 07-api (UC-17) */
@@ -46,8 +48,8 @@ export async function atualizarObra(id: number, payload: EditarObraPayload, sess
 
 /** GET /api/obras/{id}/historico — Rota #21 do Contrato Oficial 07-api */
 export async function listarHistorico(obraId: number): Promise<HistoricoObra[]> {
-  const { data } = await api.get<HistoricoObra[]>(`/obras/${obraId}/historico`);
-  return data;
+  const { data } = await api.get<unknown>(`/obras/${obraId}/historico`);
+  return historicoObraSchema.array().parse(data);
 }
 
 /** GET /api/obras/{id}/homologacao — Rota de Homologação (RF-17) */

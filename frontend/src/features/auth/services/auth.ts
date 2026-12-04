@@ -1,3 +1,4 @@
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import axios, { type AxiosRequestConfig } from "axios";
 import { api, ApiErro } from "@/shared/api/api";
 import type { NomePerfil, Usuario } from "@/shared/types/autorizacao";
@@ -38,8 +39,10 @@ export function mapearRespostaParaUsuario(dados: LoginResposta["usuario"]): Usua
 export async function fazerLogin(email: string, senha: string): Promise<LoginResposta> {
   try {
     const { data } = await api.post<LoginResposta>("/auth/login", { email, senha });
+    if (!instanteISOValido(data.expiresAt)) throw new ApiErro(502, "EXPIRACAO_INVALIDA", "O servidor retornou uma expiração de sessão inválida.");
     return data;
   } catch (error) {
+    if (error instanceof ApiErro) throw error;
     if (axios.isAxiosError(error) && error.response) {
       const status = error.response.status;
       const erroData = error.response.data as { error?: { code?: string; message?: string } } | undefined;

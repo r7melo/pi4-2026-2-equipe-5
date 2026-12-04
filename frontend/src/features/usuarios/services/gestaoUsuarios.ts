@@ -1,7 +1,7 @@
 import axios from "axios";
 import { z } from "zod";
 import { api, ApiErro } from "@/shared/api/api";
-import { dataCivilValida, hojeCivilSaoPaulo } from "@/shared/lib/datas/civil";
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import { herdarContexto403 } from "@/shared/lib/sessaoOperacao";
 import { usuarioItemSchema, usuariosRespostaSchema, erroGestaoSchema, statusRespostaSchema } from "../types/gestaoUsuarios";
 import type { FiltrosUsuarios, EditarUsuario, StatusUsuario } from "../types/gestaoUsuarios";
@@ -102,10 +102,11 @@ export function atualizarStatus(id: number, dados: StatusUsuario, sessao: number
 export async function listarParticipacoesFuturasInstalador(
   usuarioId: number,
   sessao: number,
+  hoje: string,
   signal?: AbortSignal,
 ): Promise<ParticipacaoFuturaInstalador[]> {
   return executar(async () => {
-    const hoje = hojeCivilSaoPaulo();
+
     const respostaProgramacoes = await api.get("/programacoes", {
       params: { instaladorId: usuarioId },
       signal,

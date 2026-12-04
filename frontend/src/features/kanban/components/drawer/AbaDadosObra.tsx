@@ -40,7 +40,7 @@ export function AbaDadosObra({
     quantidadePaineis: detalhe?.quantidadePaineis ?? card.quantidadePaineis ?? 0,
     quantidadeInversores:
       detalhe?.quantidadeInversores !== undefined ? String(detalhe.quantidadeInversores) : "",
-    previsaoFim: (detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "").slice(0, 10),
+    previsaoFim: detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "",
     observacoes: detalhe?.descricao ?? detalhe?.observacoes ?? card.observacoes ?? "",
   });
 

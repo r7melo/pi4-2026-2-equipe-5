@@ -1,3 +1,5 @@
+import type { Programacao } from "@/shared/types/programacoes";
+
 /**
  * Fase do ciclo de submissão do reagendamento via gaveta.
  */
@@ -10,8 +12,9 @@ export interface FormularioReagendamentoProps {
   tarefaId: number;
   dataInicio: string;
   canEdit: boolean;
-  onCancelar: () => void;
-  onReagendar?: (id: number, novaDataInicio: string) => Promise<boolean | null>;
+  programacoes: Programacao[];
+  podeEditar?: () => boolean;
+  onReagendar?: (id: number, novaDataInicio: string, assinaturaRevisada?: string) => Promise<boolean | null>;
   reagendamentoBloqueado?: boolean;
   reagendamentoFase?: FaseReagendamento;
   avisoReagendamento?: string | null;

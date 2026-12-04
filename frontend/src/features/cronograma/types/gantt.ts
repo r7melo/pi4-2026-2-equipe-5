@@ -49,6 +49,7 @@ export interface GanttTask {
   equipeRotulo?: string;
   pessoasFaltantes?: number;
   integrantesNomes?: string[];
+  integrantesIds?: number[];
   id: string | number;
   parent?: string | number;
   type?: "project" | "task";

@@ -2,7 +2,7 @@ import { armazenamentoCenario } from "../core/estadoCenario";
 import { lerDadosCenario } from "../core/estadoCenario";
 // ─── HISTÓRICO E COMENTÁRIOS (RF-11/12) ───
 export interface HistoricoObra {
-  tipoAcao?: string;
+  tipoAcao: string;
   id: number;
   obraId: number;
   statusAnterior: string | null;

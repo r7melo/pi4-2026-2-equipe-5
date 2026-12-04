@@ -1,3 +1,4 @@
+import { dataCivilValida } from "@/shared/lib/datas/civil";
 import type MockAdapter from "axios-mock-adapter";
 import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import { obterObrasArmazenadas } from "../dados/obras";
@@ -31,6 +32,7 @@ export function registrarInstalacao(mock: MockAdapter): void {
     const materiaisObra = obterMateriaisArmazenados().filter((m) => Number(m.obraId) === obraId);
     const programacoesObra = obterProgramacoesArmazenadas().filter((p) => Number(p.obraId) === obraId);
   
+    if (programacoesObra.some(p => !dataCivilValida(p.dataInicio) || !dataCivilValida(p.dataFim))) return [422, { error: { code: "INVALID_DATE", message: "A programação contém uma data inválida." } }];
     const dados = {
       obraId: obra.id,
       tituloObra: `Obra #${obra.id} - ${obra.clienteNome}`,
@@ -46,8 +48,8 @@ export function registrarInstalacao(mock: MockAdapter): void {
       programacoes: programacoesObra.map((p) => ({
         id: p.id,
         nomeEquipe: `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas`,
-        dataInicio: p.dataInicio ? String(p.dataInicio).split("T")[0] : "",
-        dataFim: p.dataFim ? String(p.dataFim).split("T")[0] : "",
+        dataInicio: p.dataInicio,
+        dataFim: p.dataFim,
       })),
     };
   

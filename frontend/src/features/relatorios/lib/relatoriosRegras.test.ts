@@ -61,7 +61,7 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
     } finally { mock.restore(); }
   });
 
-  it("permite exportar relatório com tipo=cronograma e rejeita tipo inválido com 400", async () => {
+  it("informa indisponibilidade do cronograma mock e rejeita tipo inválido com 400", async () => {
     const cliente = axios.create({ validateStatus: () => true });
     const mock = new MockAdapter(cliente);
     registrarFinanceiro(mock);
@@ -69,7 +69,8 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
       const config = { headers: { Authorization: "Financeiro" } };
       expect(
         (await cliente.get("/relatorios/export?formato=pdf&tipo=cronograma", config)).status
-      ).toBe(200);
+      ).toBe(501);
+      expect(dados.pdf).not.toHaveBeenCalled();
       expect(
         (await cliente.get("/relatorios/export?formato=pdf&tipo=inexistente", config)).status
       ).toBe(400);
@@ -119,7 +120,7 @@ describe("Regras reais do cliente financeiro e do handler mock", () => {
         periodoInicio: "2026-10-01",
         periodoFim: "2026-10-31",
 
-        tipo: "cronograma",
+        tipo: "financeiro",
 
       });
       const res = await cliente.get("/relatorios/export", {

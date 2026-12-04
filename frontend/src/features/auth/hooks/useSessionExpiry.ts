@@ -1,3 +1,5 @@
+import { instanteISOValido } from "@/shared/lib/datas/instantes";
+import { useRelogioTemporal } from "@/shared/hooks/useHojeOperacional";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,10 +12,10 @@ import {
 
 export const TRES_MINUTOS_MS = 3 * 60 * 1000;
 export const INTERVALO_CHECAGEM_MS = 15 * 1000;
-const FALLBACK_SESSAO_MS = 480 * 60 * 1000;
 
 export interface OpcoesMonitoramentoExpiracao {
   expiresAt: string | null;
+  estaVigente?: () => boolean;
   agoraMs?: () => number;
   obterRotaAtual?: () => string | null;
   salvarRotaRetorno: (rota: string) => void;
@@ -29,12 +31,7 @@ export interface OpcoesMonitoramentoExpiracao {
 
 export function iniciarMonitoramentoExpiracao(opcoes: OpcoesMonitoramentoExpiracao): () => void {
   const agoraFn = opcoes.agoraMs ?? (() => Date.now());
-  const expiracaoEfetiva =
-    opcoes.expiresAt && !Number.isNaN(new Date(opcoes.expiresAt).getTime())
-      ? opcoes.expiresAt
-      : new Date(agoraFn() + FALLBACK_SESSAO_MS).toISOString();
-
-  const expTime = new Date(expiracaoEfetiva).getTime();
+  const expTime = instanteISOValido(opcoes.expiresAt) ? Date.parse(opcoes.expiresAt) : -Infinity;
   let avisoDisparado = Boolean(opcoes.avisoDisparadoInicial);
   let encerrada = false;
   let intervalId: ReturnType<typeof globalThis.setInterval> | undefined;
@@ -57,10 +54,11 @@ export function iniciarMonitoramentoExpiracao(opcoes: OpcoesMonitoramentoExpirac
 
   const checarExpiracao = () => {
     if (encerrada) return;
+    if (opcoes.estaVigente && !opcoes.estaVigente()) { parar(); return; }
     const deltaT = expTime - agoraFn();
 
     // 1. Sessão Expirada (deltaT <= 0): encerra monitoramento e listeners imediatamente
-    if (deltaT <= 0) {
+    if (!Number.isFinite(deltaT) || deltaT <= 0) {
       parar();
       const rota = opcoes.obterRotaAtual?.();
       if (rota) {
@@ -103,6 +101,7 @@ export function iniciarMonitoramentoExpiracao(opcoes: OpcoesMonitoramentoExpirac
 }
 
 export function useSessionExpiry(): void {
+  const relogio = useRelogioTemporal();
   const token = useAuthStore((s) => s.token);
   const expiresAt = useAuthStore((s) => s.expiresAt);
   const navigate = useNavigate();
@@ -123,13 +122,15 @@ export function useSessionExpiry(): void {
 
     return iniciarMonitoramentoExpiracao({
       expiresAt,
+      agoraMs: relogio.agoraMs,
+      estaVigente: () => useAuthStore.getState().token === token && useAuthStore.getState().expiresAt === expiresAt,
       avisoDisparadoInicial: avisoDisparadoRef.current,
       obterRotaAtual: () =>
         typeof window !== "undefined" ? window.location.pathname + window.location.search : null,
       salvarRotaRetorno,
       onLogout: () => useAuthStore.getState().logout(),
       onExpirada: () => {
-        toast.error("Sua sessão expirou por inatividade. Faça login novamente para continuar.", {
+        toast.error("Sua sessão expirou. Faça login novamente para continuar.", {
           id: TOAST_ID_SESSAO_EXPIRADA,
         });
         void navigate("/login", { replace: true });
@@ -141,5 +142,5 @@ export function useSessionExpiry(): void {
         });
       },
     });
-  }, [token, expiresAt, navigate]);
+  }, [token, expiresAt, navigate, relogio]);
 }
