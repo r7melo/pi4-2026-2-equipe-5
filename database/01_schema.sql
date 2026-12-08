@@ -13,11 +13,14 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- Tipos usados nas validações do banco.
 CREATE TYPE status_obra_enum AS ENUM ('MaterialComprado', 'NoDeposito', 'Separado', 'EmAndamento', 'Concluido', 'Assistencia');
+CREATE TYPE substatus_pos_conclusao_enum AS ENUM ('AssistenciaTecnica', 'AssistenciaTecnicaConcluida');
 CREATE TYPE status_logistico_enum AS ENUM ('Comprado', 'EmTransito', 'Disponivel', 'Utilizado');
 CREATE TYPE nome_perfil_enum AS ENUM ('Administrador', 'Engenharia', 'Financeiro', 'VisualizadorLeitor', 'InstaladorCampo');
 CREATE TYPE tipo_comentario_enum AS ENUM ('Cartao', 'Manutencao', 'Timeline');
 CREATE TYPE tipo_acao_historico_enum AS ENUM ('Cadastro', 'MudancaStatus', 'Comentario', 'ManutencaoConcluida', 'AlteracaoFinanceira');
 CREATE TYPE status_manutencao_enum AS ENUM ('Pendente', 'Concluida');
+CREATE TYPE coluna_financeira_enum AS ENUM ('ObraAvulsa', 'ObraComPagamentoEntrada', 'ObraComPagamentoAposInstalacao', 'PagamentoAposInstalacao');
+CREATE TYPE tag_financeira_enum AS ENUM ('ContratoAssinado', 'AnaliseCredito', 'AgEmissaoNF', 'RegUCLibParecer', 'AgLiberacaoPagamento', 'Definitivo');
 
 -- Perfis e equipes.
 CREATE TABLE perfil_acesso (
@@ -76,9 +79,9 @@ CREATE TABLE obra (
     id SERIAL PRIMARY KEY,
     status status_obra_enum NOT NULL DEFAULT 'MaterialComprado',
     categoria VARCHAR(50),
-    quantidade_paineis INT NOT NULL CHECK (quantidade_paineis > 0),
+    quantidade_paineis INT CHECK (quantidade_paineis > 0),
     quantidade_inversores INT CHECK (quantidade_inversores >= 0),
-    endereco VARCHAR(255) NOT NULL CHECK (btrim(endereco) <> ''),
+    endereco VARCHAR(255) CHECK (btrim(endereco) <> ''),
     descricao TEXT,
     projeto_arquivo VARCHAR(500),
     instrucoes TEXT,
@@ -88,6 +91,8 @@ CREATE TABLE obra (
     data_inicio_real DATE,
     data_fim_real DATE,
     id_cliente INT NOT NULL REFERENCES cliente(id) ON DELETE RESTRICT,
+    substatus_pos_conclusao substatus_pos_conclusao_enum NULL,
+    CONSTRAINT ck_obra_substatus_pos_conclusao CHECK (substatus_pos_conclusao IS NULL OR status = 'Concluido'),
     CONSTRAINT ck_obra_categoria CHECK (categoria IS NULL OR categoria = 'Residencial' OR categoria = 'Comercial'),
     CONSTRAINT ck_obra_datas_estimadas CHECK (data_fim_estimada IS NULL OR data_inicio_estimada IS NULL OR data_fim_estimada >= data_inicio_estimada),
     CONSTRAINT ck_obra_datas_reais CHECK (data_fim_real IS NULL OR data_inicio_real IS NULL OR data_fim_real >= data_inicio_real)
@@ -96,8 +101,17 @@ CREATE TABLE obra (
 CREATE TABLE pagamento (
     id SERIAL PRIMARY KEY,
     data_confirmacao DATE,
-    prazo_contratual_dias INT NOT NULL CHECK (prazo_contratual_dias > 0),
-    id_obra INT NOT NULL UNIQUE REFERENCES obra(id) ON DELETE CASCADE
+    prazo_contratual_dias INT CHECK (prazo_contratual_dias > 0),
+    id_obra INT NOT NULL UNIQUE REFERENCES obra(id) ON DELETE CASCADE,
+    coluna_financeira coluna_financeira_enum NOT NULL DEFAULT 'ObraAvulsa',
+    liberada_para_obra BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE pagamento_tag (
+    id_pagamento INT NOT NULL REFERENCES pagamento(id) ON DELETE CASCADE,
+    tag tag_financeira_enum NOT NULL,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (id_pagamento, tag)
 );
 
 -- Materiais, comentários e histórico da obra.
@@ -140,9 +154,7 @@ CREATE TABLE programacao_obra (
     duracao_estimada_dias DECIMAL(5,1),
     id_obra INT NOT NULL REFERENCES obra(id) ON DELETE CASCADE,
     id_equipe INT NOT NULL REFERENCES equipe(id) ON DELETE RESTRICT,
-    CONSTRAINT ck_programacao_datas CHECK (data_fim >= data_inicio),
-    CONSTRAINT ex_programacao_equipe_periodo EXCLUDE USING gist
-        (id_equipe WITH =, daterange(data_inicio, data_fim, '[]') WITH &&)
+    CONSTRAINT ck_programacao_datas CHECK (data_fim >= data_inicio)
 );
 
 -- Custos e manutenção.
@@ -206,6 +218,7 @@ CREATE TRIGGER trg_audit_somente_insert BEFORE UPDATE OR DELETE ON audit_log
 
 -- Índices usados pelos filtros e relacionamentos consultados pelas rotas.
 CREATE INDEX idx_obra_ativas_status ON obra(status) WHERE excluida_em IS NULL;
+CREATE INDEX idx_obra_ativas_substatus ON obra(substatus_pos_conclusao) WHERE excluida_em IS NULL AND substatus_pos_conclusao IS NOT NULL;
 CREATE INDEX idx_obra_ativas_categoria_status ON obra(categoria, status) WHERE excluida_em IS NULL;
 CREATE INDEX idx_obra_cliente ON obra(id_cliente);
 CREATE INDEX idx_material_obra ON material(id_obra);
@@ -222,3 +235,7 @@ CREATE INDEX idx_manutencao_obra_status ON manutencao(id_obra, status);
 CREATE INDEX idx_manutencao_equipe_status ON manutencao(id_equipe, status);
 CREATE INDEX idx_audit_entidade ON audit_log(entidade, entidade_id);
 CREATE INDEX idx_cronograma_expira_em ON cronograma_compartilhado(expira_em);
+
+CREATE INDEX idx_pagamento_coluna_financeira ON pagamento(coluna_financeira);
+CREATE INDEX idx_pagamento_liberada_para_obra ON pagamento(liberada_para_obra) WHERE NOT liberada_para_obra;
+CREATE INDEX idx_pagamento_tag_tag ON pagamento_tag(tag);

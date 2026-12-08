@@ -25,6 +25,8 @@
     <EmbeddedResource Include="../../database/migrations/20261122_04_equipes_temporais.sql" LogicalName="Backend.Api.Migrations.20261122_04_equipes_temporais.sql" />
     <EmbeddedResource Include="../../database/migrations/20261122_05_redefinicao_senha.sql" LogicalName="Backend.Api.Migrations.20261122_05_redefinicao_senha.sql" />
     <EmbeddedResource Include="../../database/migrations/20261201_01_ajustes_finais_banco.sql" LogicalName="Backend.Api.Migrations.20261201_01_ajustes_finais_banco.sql" />
+    <EmbeddedResource Include="../../database/migrations/20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql" LogicalName="Backend.Api.Migrations.20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql" />
+    <EmbeddedResource Include="../../database/migrations/20261208_01_fluxo_financeiro_e_tags.sql" LogicalName="Backend.Api.Migrations.20261208_01_fluxo_financeiro_e_tags.sql" />
     <EmbeddedResource Include="../../database/04_catalogo_demonstracao.sql" LogicalName="Backend.Api.Migrations.04_catalogo_demonstracao.sql" />
   </ItemGroup>
 

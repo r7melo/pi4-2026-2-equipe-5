@@ -1,100 +1,154 @@
 # Backend 1: índices e testes de integridade
 
-Mapeamento das expressões consultadas na DAL e dos índices existentes em
-`01_schema.sql`. A existência de um índice não comprova que o PostgreSQL o
-utilizará: isso depende da consulta, seletividade, estatísticas e volume.
-Este levantamento não executa `EXPLAIN` nem apresenta medição de desempenho.
+**2º mapeamento — dezembro/2026 | PostgreSQL 16 | Entrega 3**
 
-## Consultas e índices existentes
+Inventário do estado final: `01_schema.sql` mais migrations até `20261208_01_fluxo_financeiro_e_tags.sql`. A existência de índice não comprova uso pelo PostgreSQL: consulta, seletividade, estatísticas e volume determinam o plano. Esta revisão não executa EXPLAIN nem mede desempenho.
 
-| Operação da DAL | Expressão de filtro/ordenação | Índice existente e limite do mapeamento |
-| :--- | :--- | :--- |
-| Login e busca de usuário por e-mail | `lower(usuario.email) = lower(@email)` | `idx_usuario_email_busca`, único sobre a mesma expressão |
-| Busca de usuário por ID; estado/falhas de login | `usuario.id = @id` | `usuario_pkey` |
-| Listagem dos quatro perfis de cadastro | `perfil_acesso.nome_perfil::text = ANY(@perfis)`, `ORDER BY id` | `perfil_acesso_pkey` e `perfil_acesso_nome_perfil_key` existem; o cast para `text` não é a chave do índice único. Tabela pequena; sem afirmar uso para esse filtro |
-| Obras ativas por status | `excluida_em IS NULL`, `status = CAST(@status AS status_obra_enum)` | `idx_obra_ativas_status`, parcial com o mesmo predicado de atividade |
-| Obras ativas por categoria | `lower(obra.categoria) = lower(@categoria)` e, opcionalmente, status | `idx_obra_ativas_categoria_status` indexa **`categoria, status` sem `lower`**. Não corresponde à expressão de categoria usada por `ListarObras`; não afirmar cobertura integral nem criar índice sem avaliar o plano |
-| Obras por nome do cliente | `cliente.nome ILIKE @nome`, com `%termo%` e escape de curingas | `idx_cliente_nome_busca`, GIN com `gin_trgm_ops`; termos curtos e seletividade afetam o plano |
-| Join de obras ao cliente | `obra.id_cliente = cliente.id` | `idx_obra_cliente` e `cliente_pkey` |
-| Busca/alteração de obra por ID | `obra.id = @id AND excluida_em IS NULL` | `obra_pkey`; exclusão lógica é filtro adicional |
-| Cliente por ID ou documento | `cliente.id = @id` / `cpf_cnpj = @cpf` | `cliente_pkey` / `cliente_cpf_cnpj_key` |
-| Listagem de clientes, incluindo a DAL nova | `nome ILIKE @nome`, `ORDER BY id`, paginação | `idx_cliente_nome_busca` e `cliente_pkey`; nenhum deles garante sozinho filtro e ordenação de toda combinação |
-| Pagamento/custos de uma obra | `pagamento.id_obra = @obra` / `relatorio_custo.id_obra = @obra` | `pagamento_id_obra_key` / `relatorio_custo_id_obra_key`, índices das respectivas UNIQUEs |
-| Materiais/kit de uma obra | `material.id_obra = @obra ORDER BY id` | `idx_material_obra`; a ordenação por `id` não integra esse índice |
-| Comentários da obra | `comentario.id_obra = @obra`, tipo opcional, `ORDER BY data_registro, id` | `idx_comentario_obra`; não inclui tipo nem a ordenação |
-| Comentário por ID | `comentario.id = @id` | `comentario_pkey` |
-| Comentários vinculados à manutenção | `comentario.id_manutencao` | `idx_comentario_manutencao`, parcial para valores não nulos; relacionamento disponível no schema, sem consulta de listagem específica neste pacote |
-| Histórico da obra | `id_obra = @obra ORDER BY data_alteracao DESC, id DESC` | `idx_historico_obra_data`, mesmas colunas e ordem |
-| Programações por obra; verificação de acesso da equipe | `id_obra = @obra`, com `id_equipe = @equipe` quando necessário | `idx_programacao_obra`; a equipe é filtro adicional |
-| Programações por equipe/data inicial | `id_equipe = @equipe`, `data_inicio >= @inicio`, `ORDER BY data_inicio, prioridade, id` | `idx_programacao_equipe_inicio`; prioridade e ID não integram esse índice |
-| Listagem de programações com intervalo | `data_fim >= @inicio`, `data_inicio <= @fim`, equipe opcional | `idx_programacao_datas` e `idx_programacao_equipe_inicio` existem; desigualdades em duas datas não implicam cobertura integral |
-| Rejeição de sobreposição na agenda | `id_equipe` e `daterange(data_inicio, data_fim, '[]')` | `ex_programacao_equipe_periodo`, índice GiST criado pela exclusion constraint; proteção de integridade, não promessa de acelerar os filtros por datas isoladas |
-| Equipe e seus integrantes | `equipe.id` / `equipe_instalador.id_equipe` | `equipe_pkey` / `pk_equipe_instalador(id_equipe, id_usuario)` |
-| Vínculo por usuário e cadastro de equipe | `equipe_instalador.id_usuario = ANY(@ids)` / `usuario.id = ANY(@ids)` | `idx_equipe_instalador_usuario` / `usuario_pkey`; bloqueios da transação não são índices novos |
-| Instalações da equipe | `programacao_obra.id_equipe = @equipe`, obras ativas, `ORDER BY data_inicio, p.id` | `idx_programacao_equipe_inicio`, `obra_pkey`, `cliente_pkey`; `p.id` é ordenação adicional |
-| Detalhe da instalação | Obra ativa por ID + `EXISTS` programação da mesma obra/equipe | `obra_pkey` e `idx_programacao_obra`; não há índice composto específico obra/equipe |
-| Manutenções por equipe/status | `manutencao.id_equipe = @equipe`, status opcional, obra ativa, `ORDER BY m.id` | `idx_manutencao_equipe_status`; consulta atual compara `m.status::text`, enquanto o índice guarda o enum. Não afirmar uso da segunda coluna para esse cast; ID é ordenação adicional |
-| Manutenção por ID e equipe | `manutencao.id = @id AND id_equipe = @equipe`, obra ativa | `manutencao_pkey`; equipe e atividade são filtros adicionais |
-| Auditoria por entidade/registro | `audit_log.entidade, entidade_id` | `idx_audit_entidade` existe para esse acesso; a DAL atual somente insere auditoria, sem método de consulta por esse par |
+## Índices explícitos do schema final
 
-Outros índices do schema, sem consulta própria nos novos métodos:
-`idx_manutencao_obra_status` (manutenção por obra/status) e
-`idx_cronograma_expira_em` (expiração de compartilhamento). Permanecem
-inventariados sem afirmar que já atendem a rotas implementadas.
+B-tree e não único, salvo indicação diferente. Predicados parciais devem ser considerados na consulta.
 
-Não foram acrescentados índices nem alterado o schema nesta revisão. Os pontos
-de expressão/ordenação acima são candidatos a análise de plano quando houver
-volume representativo e necessidade observada.
+| Índice | Tabela / chave ou expressão | Método / particularidade |
+| --- | --- | --- |
+| `idx_obra_ativas_status` | obra(status) | Parcial: excluida_em IS NULL |
+| `idx_obra_ativas_substatus` | obra(substatus_pos_conclusao) | Parcial: excluida_em IS NULL AND substatus_pos_conclusao IS NOT NULL |
+| `idx_obra_ativas_categoria_status` | obra(categoria, status) | Parcial: excluida_em IS NULL |
+| `idx_obra_cliente` | obra(id_cliente) | B-tree |
+| `idx_material_obra` | material(id_obra) | B-tree |
+| `idx_material_produto` | material(id_produto) | B-tree; criado pela fase catálogo |
+| `idx_comentario_obra` | comentario(id_obra) | B-tree |
+| `idx_comentario_manutencao` | comentario(id_manutencao) | Parcial: id_manutencao IS NOT NULL |
+| `idx_programacao_obra` | programacao_obra(id_obra) | B-tree |
+| `idx_programacao_equipe_inicio` | programacao_obra(id_equipe, data_inicio) | Equipe fixa legada, opcional |
+| `idx_programacao_datas` | programacao_obra(data_inicio, data_fim) | B-tree |
+| `idx_historico_obra_data` | historico_obra(id_obra, data_alteracao DESC, id DESC) | Mesma ordem da consulta de histórico |
+| `idx_cliente_nome_busca` | cliente(nome gin_trgm_ops) | GIN, extensão pg_trgm |
+| `idx_usuario_email_busca` | usuario(lower(email)) | **UNIQUE**, funcional |
+| `idx_equipe_instalador_usuario` | equipe_instalador(id_usuario) | B-tree |
+| `idx_equipe_integrante_usuario` | equipe_integrante(id_usuario) | B-tree |
+| `idx_equipe_integrante_programacao` | equipe_integrante(id_programacao) | B-tree |
+| `idx_equipe_integrante_usuario_periodo` | equipe_integrante(id_usuario, daterange(data_entrada, data_saida, '[]')) | **GiST não exclusivo**, parcial: reserva_agenda; extensão btree_gist para a chave inteira |
+| `idx_manutencao_obra_status` | manutencao(id_obra, status) | B-tree |
+| `idx_manutencao_equipe_status` | manutencao(id_equipe, status) | B-tree |
+| `idx_audit_entidade` | audit_log(entidade, entidade_id) | B-tree |
+| `idx_cronograma_expira_em` | cronograma_compartilhado(expira_em) | B-tree |
+| `idx_token_redefinicao_usuario` | token_redefinicao_senha(id_usuario) | B-tree |
+| `idx_token_redefinicao_expiracao` | token_redefinicao_senha(expira_em) | B-tree |
+| `idx_pagamento_coluna_financeira` | pagamento(coluna_financeira) | B-tree |
+| `idx_pagamento_liberada_para_obra` | pagamento(liberada_para_obra) | Parcial: NOT liberada_para_obra |
+| `idx_pagamento_tag_tag` | pagamento_tag(tag) | B-tree; busca inversa da associação |
 
-## Cobertura automatizada da integridade
+São **27 índices explícitos**, incluindo o único funcional, além dos índices de PK/UNIQUE abaixo. `ex_programacao_equipe_periodo` e `ex_instalador_periodo` foram removidas, com seus índices de exclusão, pela migration de 07/12. Não integram o inventário final. O GiST não exclusivo permite consultar sobreposições para **avisos**; não bloqueia alocações concorrentes e não gera 23P01 por conflito de agenda. A ordem das datas, a contenção do intervalo do integrante, as FKs e a equipe temporal obrigatória continuam sendo validadas.
 
-`tests/database/testes_integridade.sql` deve rodar em banco **descartável**,
-preparado com o schema e o seed do repositório. O script contém
-`\set ON_ERROR_STOP on`: asserção reprovada faz o `psql` terminar com erro.
+## Índices de chaves primárias e UNIQUEs
 
-Cada caso provoca uma operação inválida e exige **SQLSTATE, nome da constraint
-ou índice e tabela** esperados. Assim, uma FK sobreposta não pode passar como
-prova de outra. A suíte confronta os casos aprovados com o catálogo `public`:
+Os 21 índices de PK são B-tree únicos; os nomes abaixo são os nomes definidos/derivados pelo DDL:
 
-| Objeto no schema atual | Quantidade de rejeições esperadas |
-| :--- | ---: |
-| Chaves estrangeiras | 21 |
-| Constraints `UNIQUE` | 6 |
-| Índice único funcional `idx_usuario_email_busca` | 1 |
-| Chaves primárias, incluindo `schema_migrations` e `pk_equipe_instalador` | 16 |
-| **Total** | **44** |
+| Índice de PK | Chave |
+| --- | --- |
+| `schema_migrations_pkey` | schema_migrations(version) |
+| `perfil_acesso_pkey` | perfil_acesso(id) |
+| `equipe_pkey` | equipe(id) |
+| `cliente_pkey` | cliente(id) |
+| `usuario_pkey` | usuario(id) |
+| `pk_equipe_instalador` | equipe_instalador(id_equipe, id_usuario) |
+| `obra_pkey` | obra(id) |
+| `pagamento_pkey` | pagamento(id) |
+| `pagamento_tag_pkey` | pagamento_tag(id_pagamento, tag) |
+| `produto_pkey` | produto(id) |
+| `material_pkey` | material(id) |
+| `comentario_pkey` | comentario(id) |
+| `historico_obra_pkey` | historico_obra(id) |
+| `programacao_obra_pkey` | programacao_obra(id) |
+| `equipe_temporal_pkey` | equipe_temporal(id) |
+| `equipe_integrante_pkey` | equipe_integrante(id) |
+| `relatorio_custo_pkey` | relatorio_custo(id) |
+| `manutencao_pkey` | manutencao(id) |
+| `audit_log_pkey` | audit_log(id) |
+| `cronograma_compartilhado_pkey` | cronograma_compartilhado(id) |
+| `token_redefinicao_senha_pkey` | token_redefinicao_senha(token_hash) |
 
-Novas FKs, PKs, UNIQUEs ou índices únicos sem caso de rejeição causam falha no
-fechamento do inventário. Também é erro registrar um caso fora do catálogo.
-Não se declara aqui cobertura de todos os `CHECK`, `NOT NULL`, exclusões ou
-regras de negócio: a contagem refere-se precisamente aos objetos da tabela.
-Os artefatos básicos de auditoria e a ausência de constraints não validadas
-são verificados como pré-condições, sem contar como testes de rejeição.
+| Índice de UNIQUE | Chave |
+| --- | --- |
+| `perfil_acesso_nome_perfil_key` | perfil_acesso(nome_perfil) |
+| `cliente_cpf_cnpj_key` | cliente(cpf_cnpj) |
+| `usuario_email_key` | usuario(email) |
+| `pagamento_id_obra_key` | pagamento(id_obra) |
+| `relatorio_custo_id_obra_key` | relatorio_custo(id_obra) |
+| `cronograma_compartilhado_token_key` | cronograma_compartilhado(token) |
+| `uq_programacao_periodo` | programacao_obra(id, periodo_programacao) |
+| `uq_programacao_reserva` | programacao_obra(id, reserva_agenda) |
+| `equipe_temporal_id_programacao_key` | equipe_temporal(id_programacao) |
+| `uq_equipe_temporal_programacao` | equipe_temporal(id, id_programacao) |
+| `uq_equipe_integrante` | equipe_integrante(id_equipe, id_usuario) |
 
-Para isolar `fk_equipe_responsavel_usuario`, o caso adia somente a FK composta
-do responsável. Para testar `usuario_email_key` separadamente do índice
-funcional redundante, o caso remove temporariamente esse índice. As duas
-alterações ocorrem dentro de subtransações revertidas quando a rejeição
-esperada é capturada; o índice funcional é testado em seguida, com e-mail em
-caixa diferente. O script inteiro termina em `ROLLBACK`.
+FK não cria índice automaticamente no lado que referencia. As UNIQUEs compostas de programação/equipe temporal sustentam as FKs compostas dos integrantes; não representam bloqueios de sobreposição. A PK de pagamento_tag impede repetir a mesma tag no pagamento, e permite múltiplas tags distintas.
 
-Rollback não reverte avanços de sequências. Por isso, não executar no banco de
-desenvolvimento ou em servidor compartilhado. São necessárias permissões de
-dono dos objetos no banco descartável para o isolamento do índice de e-mail.
+## Consultas da DAL e limites do mapeamento
 
-Execução recomendada: PostgreSQL 16 em container exclusivo, sem volume nem
-porta do banco de desenvolvimento, e uma base vazia própria. Substituir
-`CONTAINER_DESCARTAVEL` e `BASE_DESCARTAVEL` pelos nomes desse ambiente:
+| Consulta | Índice relacionado / limite |
+| --- | --- |
+| Login `lower(email) = lower(@email)` | idx_usuario_email_busca corresponde à expressão e garante unicidade sem distinguir caixa |
+| Obras ativas por status/substatus | Índices parciais correspondentes; incluir o predicado de atividade |
+| Categoria `lower(categoria) = lower(@categoria)` | idx_obra_ativas_categoria_status guarda categoria sem lower; não comprova cobertura da expressão usada na DAL |
+| Busca `cliente.nome ILIKE '%termo%'` | GIN trigram; termos curtos e seletividade afetam o plano |
+| Perfil `nome_perfil::text = ANY(@perfis)` | A UNIQUE guarda enum, não a expressão convertida para text |
+| Pagamento/relatório por obra | UNIQUEs sobre id_obra; no máximo um registro de cada por obra |
+| Materiais por obra `ORDER BY id` | idx_material_obra filtra; id não integra sua ordenação |
+| Comentários por obra/tipo/data | idx_comentario_obra não inclui tipo nem ordenação por data_registro/id |
+| Histórico `ORDER BY data_alteracao DESC, id DESC` por obra | idx_historico_obra_data corresponde às chaves e ordem |
+| Programações por equipe/data, prioridade e id | idx_programacao_equipe_inicio não inclui prioridade/id; equipe é a fixa legada |
+| Programações `data_fim >= @inicio AND data_inicio <= @fim` | idx_programacao_datas existe; duas desigualdades não garantem cobertura integral |
+| Avisos de instaladores sobrepostos | Usar reserva_agenda e daterange inclusivo com operador && no GiST não exclusivo; a API ainda precisa adaptar GarantirInstaladoresLivres |
+| Manutenções por equipe e `status::text` | idx_manutencao_equipe_status armazena enum; o cast limita a correspondência da segunda chave |
+| Auditoria por entidade/registro | idx_audit_entidade existe; não comprova endpoint de consulta implementado |
+| Financeiro e tags | Índices de coluna, liberação FALSE e tag existem; não comprovam operação das novas rotas |
+| Expiração de cronogramas/tokens | Índices por expira_em apoiam seleção; não apagam nem invalidam registros automaticamente |
 
-```sh
-docker cp database/01_schema.sql CONTAINER_DESCARTAVEL:/tmp/01_schema.sql
-docker cp database/02_seed.sql CONTAINER_DESCARTAVEL:/tmp/02_seed.sql
-docker cp tests/database/testes_integridade.sql CONTAINER_DESCARTAVEL:/tmp/testes_integridade.sql
-docker exec CONTAINER_DESCARTAVEL psql -X -v ON_ERROR_STOP=1 -U postgres -d BASE_DESCARTAVEL -f /tmp/01_schema.sql -f /tmp/02_seed.sql -f /tmp/testes_integridade.sql
+Não foram criados índices nesta revisão documental. Avaliar planos com volume representativo quando houver necessidade observada.
+
+## Papel dos testes SQL
+
+### testes_integridade.sql — inventário legado de 44 objetos
+
+`tests/database/testes_integridade.sql` valida o **banco legado reconstruído pelo runner Sprint5**, antes da expansão de catálogo/equipes/senha e das Entregas 1 e 2. Os 44 objetos não são o total do schema final.
+
+| Objeto do legado reconstruído | Casos de rejeição |
+| --- | ---: |
+| FKs | 21 |
+| UNIQUEs | 6 |
+| Índice único funcional idx_usuario_email_busca | 1 |
+| PKs (incluindo schema_migrations e pk_equipe_instalador) | 16 |
+| Total | 44 |
+
+O script exige SQLSTATE, nome de constraint/índice e tabela corretos, confronta os casos com o catálogo e falha diante de objetos inventariados sem teste. Não representa cobertura de todos os CHECKs, NOT NULL ou regras de negócio. Auditoria básica e ausência de constraints não validadas são pré-condições.
+
+Para isolar a FK direta do responsável, adia a FK composta; para isolar usuario_email_key, remove temporariamente o índice funcional. Subtransações revertem essas mudanças e a suíte termina em ROLLBACK. Sequências podem avançar apesar do rollback: usar banco descartável e permissão de dono dos objetos.
+
+Não executar esse inventário diretamente no schema final esperando 44 aprovações: novas PKs/FKs/UNIQUEs não possuem casos nessa suíte. O comando antigo que carregava apenas schema + seed + testes_integridade.sql não representa mais o caminho de validação final.
+
+### testes_catalogo_sprint5.sql — expansão antes do corte
+
+Executado após `20261122_01` e `20261122_02`, antes de `20261122_03`. Verifica ordem do enum logístico, compatibilidade da escrita legada ainda sem produto/status, produto ativo por padrão, PK/CHECKs do catálogo e FK de material para produto. Não rodar essa etapa no schema já cortado: sua escrita legada aceita NULL de propósito.
+
+### testes_banco_sprint5.sql — contrato final
+
+Executado após as oito fases Sprint5, nos caminhos novo e atualizado. Valida materiais reconciliados, custo/nome copiados, produto ativo e obrigatório, conversão temporal, instalador ativo, contenção do intervalo, equipe obrigatória, reordenação com coerência da FK de período, preservação de manutenção e liberação de reservas na exclusão lógica.
+
+Cobre consumo/expiração de token e versão de credencial; ajustes de categorias/leitores/emails; conversão de Assistencia para substatus; CHECK do substatus fora de Concluido; ausência das exclusões e presença do GiST não exclusivo; sobreposição inclusiva permitida. Também cobre criação financeira com campos opcionais, quatro colunas/seis tags, defaults/backfill, rejeição de valores inválidos, duplicata de tag, cascatas e índices financeiros. Não é um inventário exaustivo de todos os objetos do schema final.
+
+## Runners PowerShell
+
+| Runner | Execução e escopo |
+| --- | --- |
+| `tests/executar-banco-sprint5.ps1` | PostgreSQL 16 isolado em container aleatório, sem rede/portas e sem Compose. Reconstrói legado, executa inventário de 44 objetos, dump/restore, confirma enum em sessão separada, testa catálogo nos dois caminhos, verifica proteção do corte antes da reconciliação, carrega demonstração e aplica fases restantes. |
+| `tests/executar-backend1.ps1` | Cria PostgreSQL 16 e rede Docker exclusivos; usa SDK .NET 8, build da API e suites perfis/usuarios/cadastros/operacoes, removendo recursos próprios em finally. **Limitação atual:** a etapa inicial carrega schema/seed atuais e chama testes_integridade.sql sem reconstruir legado; pode falhar no inventário de 44 objetos antes de chegar às suites .NET. Não substitui o runner Sprint5 para o estado final. |
+
+O runner Sprint5 compara schemas finais novo/upgrade e dados originais dos materiais, reaplica 07/12 e 08/12 conferindo schema e preservação das escolhas financeiras/tags, e abre duas conexões para comprovar **duas alocações sobrepostas aceitas sem 23P01** e **um único consumo do mesmo token**. Não verifica registro/checksums do SchemaMigrator nem fluxos Front/API. Os arquivos SQL de testes são executados por psql; as migrations são aplicadas diretamente pelo runner.
+
+```powershell
+powershell -NoProfile -File tests/executar-banco-sprint5.ps1
+powershell -NoProfile -File tests/executar-backend1.ps1
 ```
 
-Os nomes devem identificar explicitamente o ambiente de testes; não usar o
-serviço `db` habitual do projeto. O resultado esperado é a tabela de cobertura
-21/6/1/16, a mensagem de inventário completo e código de saída 0. Resultados
-efetivamente executados devem ser registrados separadamente na evidência da
-entrega; este documento descreve o contrato e não afirma uma execução.
+Requer Docker Desktop em modo Linux e imagens disponíveis. Os runners usam ambientes descartáveis e limpam seus recursos em finally. Os comandos descrevem como executar; **esta Entrega 3 documental não executou os runners nem declara novos resultados de testes**. A limitação do runner Backend 1 está registrada sem alteração de SQL/C#/scripts, fora do escopo desta entrega.
