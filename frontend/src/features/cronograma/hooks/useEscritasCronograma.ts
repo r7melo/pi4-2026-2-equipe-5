@@ -7,7 +7,7 @@ import {
   reordenarProgramacao,
 } from "@/features/cronograma/services/programacoes";
 import { alterarEquipeTemporal } from "@/features/cronograma/services/equipeTemporal";
-import { mensagemCronograma } from "@/features/cronograma/lib/mensagemConflito";
+import { lerObrasResumoDoCache, mensagemCronograma } from "@/features/cronograma/lib/mensagemConflito";
 import {
   criarCoordenadorEscritasCronograma,
   type CoordenadorEscritasCronograma,
@@ -97,6 +97,7 @@ export function obterCoordenadorEscritasCronograma(
             void cliente.invalidateQueries({ queryKey: [chave] });
           }
         },
+        lerObrasResumo: () => lerObrasResumoDoCache(cliente),
       },
       sessao: {
         capturarSessao: capturarSessaoOperacional,
@@ -118,6 +119,8 @@ export function obterCoordenadorEscritasCronograma(
       feedback: {
         sucesso: (msg) => toast.success(msg),
         info: (msg) => toast.info(msg),
+        aviso: (titulo, descricao) =>
+          toast.warning(titulo, descricao ? { description: descricao } : undefined),
         erro: (erro, fallback) => {
           if (!deveExibirErroLocal(erro)) return;
           toast.error(mensagemCronograma(erro, cliente, fallback));

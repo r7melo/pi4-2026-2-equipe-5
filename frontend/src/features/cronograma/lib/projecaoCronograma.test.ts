@@ -136,7 +136,8 @@ describe("projetarCronograma — interface interna", () => {
   it("trata carregamento sem dados e base vazia sem inventar janela", () => {
     const resultado = projetarCronograma({ hojeCivil: "2026-12-05" });
     expect(resultado).toEqual({ tarefas: [], programacoesVisiveis: [], janela: null,
-      instaladoresDisponiveis: [], obrasAptas: [], totalFiltrosAtivos: 0 });
+      instaladoresDisponiveis: [], obrasAptas: [], totalFiltrosAtivos: 0,
+      conflitos: [], totalConflitos: 0, obrasConflito: new Map() });
     expect(projetarCronograma({ hojeCivil: "2026-12-05", programacoes: null, obras: null })).toEqual(resultado);
   });
 });

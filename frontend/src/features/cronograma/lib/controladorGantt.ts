@@ -128,6 +128,14 @@ export function criarControladorGantt(
     }
 
     if (primeiraAtualizacao || anterior?.tarefas !== tarefas) sincronizarDados(tarefas);
+    if (
+      props.focarTarefa &&
+      props.focarTarefa !== anterior?.focarTarefa &&
+      gantt.isTaskExists(props.focarTarefa.id)
+    ) {
+      gantt.showTask(props.focarTarefa.id);
+      gantt.selectTask(props.focarTarefa.id);
+    }
     if (primeiraAtualizacao || Boolean(anterior?.janelaDatas) !== Boolean(janelaDatas)) {
       limparQa?.();
       limparQa = janelaDatas ? registrarCosturaQa({

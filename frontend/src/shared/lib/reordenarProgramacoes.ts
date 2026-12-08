@@ -1,5 +1,9 @@
-import { cadeiaTemporal } from "./equipeTemporal";
 import type { Programacao, ProgramacaoAfetada } from "@/shared/types/programacoes";
+import {
+  detectarConflitosProgramacoes,
+  type ConflitoAgenda,
+  type ResumoObraConflito,
+} from "./conflitosCronograma";
 import {
   dataCivilValida,
   periodoCivilValido,
@@ -13,17 +17,19 @@ export interface ProjecaoReordenacao {
   principal: Programacao;
   alteradas: Programacao[];
   afetadas: ProgramacaoAfetada[];
+  conflitos: readonly ConflitoAgenda[];
   conflito: boolean;
 }
 
 /**
- * Projeta o reagendamento de uma alocação no cronograma e a propagação em cascata (RF-09).
+ * Projeta o reagendamento de uma alocação no cronograma (gestão livre sem cascata).
  * Função pura e neutra, sem efeitos colaterais nem persistência.
  */
 export function projetarReordenacao(
   programacoes: readonly Programacao[],
   id: number,
   novaDataInicio: string,
+  obrasPorId?: ReadonlyMap<number, ResumoObraConflito>,
 ): ProjecaoReordenacao | null {
   if (typeof id !== "number" || !Number.isInteger(id)) {
     return null;
@@ -66,6 +72,7 @@ export function projetarReordenacao(
       principal,
       alteradas: [principal],
       afetadas: [],
+      conflitos: [],
       conflito: false,
     };
   }
@@ -77,6 +84,7 @@ export function projetarReordenacao(
       principal,
       alteradas: [principal],
       afetadas: [],
+      conflitos: [],
       conflito: false,
     };
   }
@@ -90,59 +98,18 @@ export function projetarReordenacao(
     equipe: deslocarEquipe(alvo, novaDataInicio, novoFimAlvo, delta),
   };
 
-  const seguintes = cadeiaTemporal(programacoes, alvo.id).slice(1)
-    .sort(
-      (a, b) =>
-        a.dataInicio.localeCompare(b.dataInicio) ||
-        (a.prioridade ?? 1) - (b.prioridade ?? 1) ||
-        a.id - b.id,
-    );
+  const alteradas: Programacao[] = [principal];
+  const afetadas: ProgramacaoAfetada[] = [];
 
-  const outrasAlteradas: Programacao[] = seguintes.map((p) => {
-    const diasUteis = diasUteisCivis(p.dataInicio, p.dataFim);
-    const novoInicio = deslocarDiasUteisCivil(p.dataInicio, delta);
-    const novoFim = dataFimDiasUteisCivil(novoInicio, diasUteis);
-    return Object.assign({}, p, {
-      dataInicio: novoInicio,
-      dataFim: novoFim,
-      equipe: deslocarEquipe(p, novoInicio, novoFim, delta),
-    });
-  });
-
-  const alteradas: Programacao[] = [principal, ...outrasAlteradas];
-
-  const afetadas: ProgramacaoAfetada[] = outrasAlteradas.map((p) => ({
-    id: p.id,
-    novaDataInicio: p.dataInicio,
-    novaDataFim: p.dataFim,
-  }));
-
-  const idsMovidas = new Set<number>(alteradas.map((p) => p.id));
-  const naoMovidas = programacoes.filter(
-    (p) => !idsMovidas.has(p.id),
-  );
-
-  let conflito = false;
-  for (const movida of alteradas) {
-    // Normalizar parciais em fins de semana pode aproximar duas movidas entre si.
-    for (const fixa of [...naoMovidas, ...alteradas]) {
-      if (movida.id === fixa.id) continue;
-      const sobrepoe = movida.equipe.integrantes.some(a => fixa.equipe.integrantes.some(b => a.usuarioId === b.usuarioId && a.dataEntrada <= b.dataSaida && a.dataSaida >= b.dataEntrada));
-      if (sobrepoe) {
-        conflito = true;
-        break;
-      }
-    }
-    if (conflito) {
-      break;
-    }
-  }
+  const simuladas = programacoes.map((p) => (p.id === principal.id ? principal : p));
+  const conflitos = detectarConflitosProgramacoes(simuladas, obrasPorId).porProgramacao.get(principal.id) ?? [];
 
   return {
     principal,
     alteradas,
     afetadas,
-    conflito,
+    conflitos,
+    conflito: conflitos.length > 0,
   };
 }
 

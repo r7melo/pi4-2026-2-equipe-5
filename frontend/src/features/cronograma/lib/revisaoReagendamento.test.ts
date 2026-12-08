@@ -10,12 +10,12 @@ function base(): Programacao[] {
         dataSaida: id === 1 ? "2026-12-03" : "2026-12-09" }] } }));
 }
 describe("Revisão do reagendamento", () => {
-  it("projeta toda a cadeia e exige aceite se qualquer vínculo é parcial", () => {
+  it("projeta o alvo sem cascata e exige aceite se o vínculo do alvo é parcial", () => {
     const dados = base();
     const antes = structuredClone(dados);
     const revisao = prepararRevisaoReagendamento(dados, 1, "2026-12-03");
     expect(revisao.exigeConfirmacao).toBe(true);
-    expect(revisao.projecao.alteradas.map(p => p.id)).toEqual([1, 2]);
+    expect(revisao.projecao.alteradas.map(p => p.id)).toEqual([1]);
     expect(revisao.projecao.principal.equipe.integrantes[0].dataEntrada).toBe("2026-12-04");
     expect(dados).toEqual(antes);
   });

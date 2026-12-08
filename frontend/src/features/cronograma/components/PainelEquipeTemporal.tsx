@@ -1,8 +1,16 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { IntegranteTemporal, AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
+import {
+  chaveIntegranteProgramacao,
+  detectarConflitosProgramacoes,
+  formatarConflitoIntegrante,
+  formatarOcupacoesInstalador,
+  type ResumoObraConflito,
+} from '@/shared/lib/conflitosCronograma';
 import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import {
   resumirPainelTemporal, situacaoParticipacao, periodoParticipacaoValido,
@@ -30,6 +38,8 @@ export interface PainelEquipeTemporalProps {
   canEdit: boolean;
   podeEditar?: () => boolean;
   variante?: 'cronograma' | 'kanban';
+  programacoes?: readonly Programacao[];
+  obrasPorId?: ReadonlyMap<number, ResumoObraConflito>;
 }
 
 export function PainelEquipeTemporal({
@@ -37,6 +47,8 @@ export function PainelEquipeTemporal({
   canEdit,
   podeEditar,
   variante = 'cronograma',
+  programacoes,
+  obrasPorId,
 }: PainelEquipeTemporalProps) {
   const prefixo = useId();
   const cliente = useQueryClient();
@@ -76,12 +88,32 @@ export function PainelEquipeTemporal({
         rotulo: i.nome,
         badge: i.ocupado ? 'Ocupado' : 'Livre',
         badgeVariante: i.ocupado ? 'warning' : 'success',
-        desabilitada: i.ocupado,
         subtitulo: i.ocupado && i.ocupacoes.length > 0
-          ? i.ocupacoes.map(o => `${formatarDataBR(o.dataInicio)} a ${formatarDataBR(o.dataFim)}`).join(' · ')
+          ? formatarOcupacoesInstalador(i.ocupacoes, obrasPorId)
           : undefined,
       }));
-  }, [consulta.data, equipe]);
+  }, [consulta.data, equipe, obrasPorId]);
+
+  const mapaConflitos = useMemo(
+    () => (programacoes?.length ? detectarConflitosProgramacoes(programacoes, obrasPorId) : null),
+    [programacoes, obrasPorId],
+  );
+
+  const conflitoSelecionado = useMemo(() => {
+    if (!consulta.data || !p) return null;
+    const alvoId = edicao ? edicao.usuarioId : Number(usuarioId);
+    if (!Number.isSafeInteger(alvoId) || alvoId <= 0) return null;
+    const inst = consulta.data.find(i => i.usuarioId === alvoId);
+    if (!inst) return null;
+    const outras = edicao
+      ? inst.ocupacoes.filter(o => o.obraId !== p.obraId)
+      : inst.ocupacoes;
+    if (!outras.length) return null;
+    return {
+      nome: inst.nome,
+      detalhe: formatarOcupacoesInstalador(outras, obrasPorId),
+    };
+  }, [consulta.data, edicao, p, usuarioId, obrasPorId]);
 
   const nome = (campo: string) => `${prefixo}-${campo}`;
   const isKanban = variante === 'kanban';
@@ -114,10 +146,17 @@ export function PainelEquipeTemporal({
 
   async function salvar(alteracao: AlteracaoEquipeTemporal) {
     const sessao = capturarSessaoOperacional();
+    const avisoConflito =
+      (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') && conflitoSelecionado
+        ? `${conflitoSelecionado.nome} (${conflitoSelecionado.detalhe}).`
+        : '';
     setErro(''); setSucesso('');
     try {
       if (!await mutacao.salvar(alteracao)) return;
       if (!sessaoOperacionalVigente(sessao) || !verificarPermissao()) return;
+      if (avisoConflito) {
+        toast.warning('Conflito de agenda', { description: avisoConflito });
+      }
       setSucesso('Equipe atualizada.'); setEdicao(null); setUsuarioId(''); setRemocao(null);
     } catch (falha) {
       if (sessaoOperacionalVigente(sessao) && verificarPermissao()) { setErro(mensagemEquipe(falha, cliente)); void consulta.refetch(); }
@@ -183,6 +222,10 @@ export function PainelEquipeTemporal({
       <ul className="rounded-lg bg-surface-subtle border border-border-subtle divide-y divide-border-subtle">
         {equipe.integrantes.map(i => {
           const encerrada = situacaoParticipacao(i, hoje).encerrada;
+          const conflitosInt = mapaConflitos?.porIntegranteNaProgramacao.get(
+            chaveIntegranteProgramacao(p.id, i.usuarioId),
+          );
+          const textoConflitoInt = conflitosInt?.length ? formatarConflitoIntegrante(conflitosInt) : '';
           return (
           <li key={i.usuarioId} className={cn('px-3 py-2.5 flex items-center justify-between gap-3', encerrada && 'opacity-75')}>
             <div className="flex items-center gap-2.5 min-w-0">
@@ -195,11 +238,21 @@ export function PainelEquipeTemporal({
                       Encerrada
                     </Badge>
                   )}
+                  {textoConflitoInt && (
+                    <Badge variante="warning" tamanho="xs" comBorda className="shrink-0">
+                      Em conflito
+                    </Badge>
+                  )}
                 </div>
                 <p className="text-[11px] text-muted-foreground tabular-nums flex items-center gap-1">
                   <CalendarDays className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span>{formatarDataBR(i.dataEntrada)} a {formatarDataBR(i.dataSaida)}</span>
                 </p>
+                {textoConflitoInt && (
+                  <p className="text-[11px] text-warning tabular-nums mt-0.5">
+                    ⚠ Conflito com {textoConflitoInt}
+                  </p>
+                )}
               </div>
             </div>
             {canEdit && (
@@ -305,6 +358,11 @@ export function PainelEquipeTemporal({
         </div>}
         {consulta.isLoading && <FeedbackLoading mensagem="Consultando disponibilidade..." />}
         {consulta.isError && <FeedbackErro mensagem="Não foi possível consultar disponibilidade." onTentarNovamente={() => void consulta.refetch()} />}
+        {conflitoSelecionado && (
+          <p className="text-[11px] text-warning bg-warning-light border border-warning-border rounded-md px-2.5 py-1.5 tabular-nums">
+            Conflito de agenda: {conflitoSelecionado.nome} ({conflitoSelecionado.detalhe}).
+          </p>
+        )}
         <div className="flex items-center gap-2">
           <Button
             type="submit"

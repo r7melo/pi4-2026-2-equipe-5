@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useId } from "react";
+import { useState, useEffect, useMemo, useRef, useId } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import { formatarDataBR } from "@/shared/lib/datas/br";
+import { formatarResumoConflito } from "@/shared/lib/conflitosCronograma";
 import { prepararRevisaoReagendamento, ErroRevisaoReagendamento } from "../../lib/revisaoReagendamento";
 import { DatePickerBR } from "@/shared/components/ui/DatePickerBR";
 import {
@@ -20,6 +21,7 @@ export function FormularioReagendamento({
   dataInicio,
   canEdit,
   programacoes,
+  obrasPorId,
   podeEditar,
   onReagendar,
   reagendamentoBloqueado = false,
@@ -46,6 +48,18 @@ export function FormularioReagendamento({
     id: tarefaId,
     dataInicio,
   }));
+
+  const avisoConflitoProjetado = useMemo(() => {
+    if (!dataInicioRascunho || !dataCivilValida(dataInicioRascunho)) return "";
+    const normalizada = proximoDiaUtilCivil(dataInicioRascunho);
+    if (normalizada === dataInicio) return "";
+    try {
+      const plano = prepararRevisaoReagendamento(programacoes, tarefaId, normalizada, obrasPorId);
+      return formatarResumoConflito(plano.projecao.conflitos);
+    } catch {
+      return "";
+    }
+  }, [dataInicioRascunho, dataInicio, programacoes, tarefaId, obrasPorId]);
 
   const inputDataInicioRef = useRef<HTMLInputElement>(null);
   const operacaoContador = useRef<number>(0);
@@ -277,6 +291,16 @@ export function FormularioReagendamento({
         >
           <span>{mensagemSucesso}</span>
         </p>
+      )}
+
+      {avisoConflitoProjetado && !erroDataInicio && (
+        <AlertBanner
+          variante="warning"
+          icone={<AlertTriangle className="w-4 h-4" />}
+          className="p-2.5 border-transparent"
+        >
+          <span className="font-semibold">Conflito de agenda:</span> {avisoConflitoProjetado}.
+        </AlertBanner>
       )}
 
       {avisoReagendamento && (

@@ -59,20 +59,7 @@ export function diasComFaltaCobertura(equipe: EquipeTemporal, inicio: string, fi
   return faltas;
 }
 
-/** Mesmo encadeamento ordenado do backend; equipe sem integrantes não conecta outras obras. */
-export function cadeiaTemporal(programacoes: readonly Programacao[], idAlvo: number): Programacao[] {
-  const alvo = programacoes.find(p => p.id === idAlvo);
-  if (!alvo) return [];
-  const pessoas = new Set(alvo.equipe?.integrantes.map(i => i.usuarioId));
-  const cadeia = [alvo];
-  for (const p of programacoes.filter(item => item.id !== alvo.id && item.dataInicio >= alvo.dataInicio)
-    .sort((a,b) => a.dataInicio.localeCompare(b.dataInicio) || a.prioridade-b.prioridade || a.id-b.id)) {
-    if (!p.equipe?.integrantes.some(i => pessoas.has(i.usuarioId))) continue;
-    cadeia.push(p);
-    p.equipe.integrantes.forEach(i => pessoas.add(i.usuarioId));
-  }
-  return cadeia;
-}
 export function temVinculosParciais(programacoes: readonly Programacao[], idAlvo: number): boolean {
-  return cadeiaTemporal(programacoes, idAlvo).some(p => p.equipe?.integrantes.some(i => i.dataEntrada !== p.dataInicio || i.dataSaida !== p.dataFim));
+  const alvo = programacoes.find(p => p.id === idAlvo);
+  return Boolean(alvo?.equipe?.integrantes.some(i => i.dataEntrada !== alvo.dataInicio || i.dataSaida !== alvo.dataFim));
 }

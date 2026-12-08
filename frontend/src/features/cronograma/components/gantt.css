@@ -622,3 +622,40 @@
 .gantt-opcaoa-cob.is-incompleta {
   color: var(--warning);
 }
+
+/* ─── Avisos não bloqueantes de conflito de agenda (Issue #173 / P14) ─── */
+.gantt_task_line.gantt-com-conflito {
+  border-color: var(--warning) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warning) 35%, transparent);
+}
+
+.gantt-opcaoa-nome-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+
+.gantt-conflito-icone {
+  color: var(--warning);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.gantt-bar-outside-label .gantt-conflito-icone {
+  margin-left: 4px;
+}
+
+.gantt-tt-conflito {
+  border-radius: 6px;
+  border: 1px solid var(--warning-border);
+  background-color: var(--warning-light);
+  color: var(--warning);
+  padding: 5px 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}

@@ -3,14 +3,15 @@ import { formatarDataBR } from '@/shared/lib/datas/br';
 import { diasUteisCivis } from '@/shared/lib/datas/civil';
 import { Drawer } from '@/shared/components/ui/Drawer';
 import type { Programacao } from '@/shared/types/programacoes';
+import type { ResumoObraConflito } from '@/shared/lib/conflitosCronograma';
 import type { ObraGanttResumo, HomologacaoGanttResumo } from '../types/visaoCronograma';
 import type { FaseReagendamento } from '../types/gavetaGantt';
 import { PainelEquipeTemporal } from './PainelEquipeTemporal';
 import { FormularioReagendamento } from './drawer/FormularioReagendamento';
 import { PainelProntidao } from './drawer/PainelProntidao';
 
-export function ProgramacaoDrawer({ programacao, programacoes, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra }: {
-  programacao: Programacao; programacoes: Programacao[]; obra?: ObraGanttResumo; homologacao?: HomologacaoGanttResumo;
+export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra }: {
+  programacao: Programacao; programacoes: Programacao[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; obra?: ObraGanttResumo; homologacao?: HomologacaoGanttResumo;
   onClose: () => void; canEdit: boolean; podeEditar: () => boolean;
   onReagendar: (id: number, inicio: string, assinaturaRevisada?: string) => Promise<boolean | null>; bloqueado: boolean; fase: FaseReagendamento; aviso: string | null;
   renderizarAcoesObra?: (id: number) => ReactNode;
@@ -67,6 +68,7 @@ export function ProgramacaoDrawer({ programacao, programacoes, obra, homologacao
 
           <FormularioReagendamento
             programacoes={programacoes}
+            obrasPorId={obrasPorId}
             tarefaId={programacao.id}
             dataInicio={programacao.dataInicio}
             canEdit={canEdit}
@@ -82,6 +84,8 @@ export function ProgramacaoDrawer({ programacao, programacoes, obra, homologacao
           <PainelEquipeTemporal
             key={`${programacao.id}-${programacao.dataInicio}-${programacao.dataFim}`}
             programacao={programacao}
+            programacoes={programacoes}
+            obrasPorId={obrasPorId}
             canEdit={canEdit}
             podeEditar={podeEditar}
           />

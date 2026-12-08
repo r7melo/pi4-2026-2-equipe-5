@@ -99,13 +99,19 @@ export function obterColunasGantt(temOnSelectTask?: VerificadorOnSelectTask) {
         const rotuloVisivel =
           texto ||
           (task.nomeCliente ? String(task.nomeCliente) : `Obra ${task.id}`);
-        const conteudoOpcaoA = `<span class="gantt-opcaoa-texto"><span class="gantt-btn-rotulo">${escaparHtml(rotuloVisivel)}</span>${janelaTexto ? `<span class="gantt-opcaoa-meta">${escaparHtml(janelaTexto)}</span>` : ""}</span>${cobHtml}`;
+        const iconeConflito = task.temConflito
+          ? `<span class="gantt-conflito-icone" title="${escaparHtml(task.resumoConflito || "Conflito de agenda")}" aria-label="Aviso de conflito">⚠</span>`
+          : "";
+        const conteudoOpcaoA = `<span class="gantt-opcaoa-texto"><span class="gantt-opcaoa-nome-wrap"><span class="gantt-btn-rotulo">${escaparHtml(rotuloVisivel)}</span>${iconeConflito}</span>${janelaTexto ? `<span class="gantt-opcaoa-meta">${escaparHtml(janelaTexto)}</span>` : ""}</span>${cobHtml}`;
 
         if (!interativo) {
           return `<div class="gantt-opcaoa-readonly">${conteudoOpcaoA}</div>`;
         }
 
         const partesAcessiveis = [rotuloVisivel];
+        if (task.temConflito) {
+          partesAcessiveis.push("Aviso de conflito");
+        }
         if (metaPartes) {
           partesAcessiveis.push(metaPartes);
         }

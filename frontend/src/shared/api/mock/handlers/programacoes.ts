@@ -4,7 +4,6 @@ import {
   obterProgramacoesArmazenadas,
   atualizarProgramacaoDataArmazenada,
   deletarProgramacaoArmazenada,
-  ConflitoReordenacaoMock,
 } from "../dados/programacoes";
 import { extrairQueryParams } from "../core/http";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
@@ -113,9 +112,6 @@ export function registrarConsultasCronograma(mock: MockAdapter): void {
         },
       ];
     } catch (erro) {
-      if (erro instanceof ConflitoReordenacaoMock) {
-        return [409, { error: { code: "SCHEDULE_CONFLICT", message: erro.message } }];
-      }
       if (erro instanceof RangeError) {
         return [400, { error: { code: "VALIDATION_ERROR", message: erro.message } }];
       }

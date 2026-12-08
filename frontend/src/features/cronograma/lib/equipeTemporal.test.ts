@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validarProgramacoes } from '@/shared/lib/validarProgramacoes';
-import { resumirEquipe, diasComFaltaCobertura, cadeiaTemporal, temVinculosParciais } from '@/shared/lib/equipeTemporal';
+import { resumirEquipe, diasComFaltaCobertura, temVinculosParciais } from '@/shared/lib/equipeTemporal';
 import { projetarReordenacao } from '@/shared/lib/reordenarProgramacoes';
 import { projetarCronograma } from './projecaoCronograma';
 import type { Programacao } from '@/shared/types/programacoes';
@@ -55,38 +55,33 @@ describe('Equipes temporais — contrato e cobertura', () => {
     ]);
   });
 });
-describe('Propagação por pessoas e revisão', () => {
-  it('propaga cadeia transitiva A(X) B(X,Y) C(Y), sem D(Z) ou vazias', () => {
+describe('Reagendamento livre sem cascata e revisão', () => {
+  it('move apenas a programação alvo sem arrastar outras obras que compartilham instalador', () => {
     const progs=[programacao(1,[1]),programacao(2,[1,2],'2026-11-26','2026-11-27'),programacao(3,[2],'2026-11-30','2026-12-01'),programacao(4,[3]),programacao(5,[])];
-    expect(cadeiaTemporal(progs,1).map(p=>p.id)).toEqual([1,2,3]);
     const r=projetarReordenacao(progs,1,'2026-11-25')!;
-    expect(r.afetadas.map(p=>p.id)).toEqual([2,3]); expect(r.principal.dataFim).toBe('2026-11-27');
-    expect(r.alteradas[1].equipe!.integrantes[0].dataEntrada).toBe('2026-11-30');
-    expect(r.conflito).toBe(false);
-    expect(cadeiaTemporal(progs,5).map(p=>p.id)).toEqual([5]);
+    expect(r.afetadas).toEqual([]);
+    expect(r.alteradas.map(p=>p.id)).toEqual([1]);
+    expect(r.principal.dataFim).toBe('2026-11-27');
+    expect(r.conflito).toBe(true);
   });
-  it('detecta conflito inclusivo com membro em programação anterior fixa', () => {
+  it('permite separar duas obras em conflito movendo uma delas para frente', () => {
+    const progs=[programacao(1,[1],'2026-11-23','2026-11-25'),programacao(2,[1],'2026-11-23','2026-11-25')];
+    const r=projetarReordenacao(progs,1,'2026-11-26')!;
+    expect(r.afetadas).toEqual([]);
+    expect(r.principal.dataInicio).toBe('2026-11-26');
+    expect(r.conflito).toBe(false);
+  });
+  it('detecta conflito inclusivo com membro em programação fixa', () => {
     const progs=[programacao(1,[1]),programacao(2,[1],'2026-11-19','2026-11-20')];
     expect(projetarReordenacao(progs,1,'2026-11-20')!.conflito).toBe(true);
     expect(projetarReordenacao(progs,1,'2026-11-23')!.conflito).toBe(false);
   });
-  it('identifica parcial da cadeia e projeta datas para revisão sem mutar base', () => {
+  it('identifica parcial no alvo e projeta datas para revisão sem mutar base', () => {
     const p=programacao(1,[1,2]); p.equipe!.integrantes[1].dataEntrada='2026-11-24';
     expect(temVinculosParciais([p],1)).toBe(true);
     const r=projetarReordenacao([p],1,'2026-11-26')!;
     expect(r.principal.equipe!.integrantes[1].dataEntrada).toBe('2026-11-27');
     expect(r.principal.equipe!.pessoaDia).toBe(5);
     expect(p.equipe!.integrantes[1].dataEntrada).toBe('2026-11-24');
-  });
-  it('bloqueia sobreposição entre duas movidas quando fins de semana comprimem os vínculos', () => {
-    const a=programacao(1,[1],'2027-03-05','2027-03-08');
-    const b=programacao(2,[1],'2027-03-05','2027-03-08');
-    a.equipe!.integrantes[0].dataSaida='2027-03-06';
-    b.equipe!.integrantes[0].dataEntrada='2027-03-07';
-    const r=projetarReordenacao([a,b],1,'2027-03-08')!;
-    expect(r.alteradas.map(p=>p.equipe!.integrantes.map(i=>[i.dataEntrada,i.dataSaida]))).toEqual([
-      [['2027-03-08','2027-03-09']], [['2027-03-09','2027-03-09']],
-    ]);
-    expect(r.conflito).toBe(true);
   });
 });

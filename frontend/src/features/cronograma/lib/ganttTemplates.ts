@@ -55,24 +55,24 @@ export function configurarTemplatesGantt(
       if (task.type === "project") {
         return "gantt-project-team";
       }
-      if ((task.pessoasFaltantes ?? 0) > 0) return "gantt-equipe-incompleta";
-      if (task.statusObra === "Separado" || task.statusObra === "Concluido") {
-        return "gantt-material-pronto";
+      let classeBase: string;
+      if ((task.pessoasFaltantes ?? 0) > 0) {
+        classeBase = "gantt-equipe-incompleta";
+      } else if (task.statusObra === "Separado" || task.statusObra === "Concluido") {
+        classeBase = "gantt-material-pronto";
+      } else if (task.statusObra === "EmAndamento" || task.statusObra === "NoDeposito") {
+        classeBase = "gantt-material-pendente";
+      } else if (task.statusObra === "MaterialComprado" || task.statusObra === "Assistencia") {
+        classeBase = "gantt-material-assistencia";
+      } else if (task.materialPronto === true) {
+        classeBase = "gantt-material-pronto";
+      } else if (task.materialPronto === false) {
+        classeBase = "gantt-material-pendente";
+      } else {
+        const indice = (Number(task.obraId) % 8) || 8;
+        classeBase = `gantt-color-${indice}`;
       }
-      if (task.statusObra === "EmAndamento" || task.statusObra === "NoDeposito") {
-        return "gantt-material-pendente";
-      }
-      if (task.statusObra === "MaterialComprado" || task.statusObra === "Assistencia") {
-        return "gantt-material-assistencia";
-      }
-      if (task.materialPronto === true) {
-        return "gantt-material-pronto";
-      }
-      if (task.materialPronto === false) {
-        return "gantt-material-pendente";
-      }
-      const indice = (Number(task.obraId) % 8) || 8;
-      return `gantt-color-${indice}`;
+      return task.temConflito ? `${classeBase} gantt-com-conflito` : classeBase;
     };
 
     gantt.templates.grid_row_class = (_start: Date, _end: Date, rawTask: unknown) => {
@@ -102,9 +102,11 @@ export function configurarTemplatesGantt(
         return "";
       }
       const rotuloBarra = task.nomeCliente || task.text || "";
-      return rotuloBarra
-        ? `<span class="gantt-bar-outside-label">${escaparHtml(rotuloBarra)}</span>`
+      if (!rotuloBarra) return "";
+      const iconeConflito = task.temConflito
+        ? `<span class="gantt-conflito-icone" aria-hidden="true">⚠</span>`
         : "";
+      return `<span class="gantt-bar-outside-label">${escaparHtml(rotuloBarra)}${iconeConflito}</span>`;
     };
 
     // Tooltip dinâmico no padrão P04 com faixa semântica à esquerda
@@ -178,11 +180,15 @@ export function configurarTemplatesGantt(
           }</div>`
         : "";
 
+      const conflitoHtml = task.resumoConflito
+        ? `<div class="gantt-tt-conflito">⚠ ${escaparHtml(task.resumoConflito)}</div>`
+        : "";
+
       const statusPillHtml = metaStatus
         ? `<span class="gantt-tt-pill is-${tone}">${escaparHtml(metaStatus.label)}</span>`
         : "";
 
-      return `<div class="gantt-tt-card"><div class="gantt-tt-accent is-${tone}" aria-hidden="true"></div><div class="gantt-tt-body"><div class="gantt-tt-head"><span class="gantt-tt-title">${escaparHtml(tituloTooltip)}</span>${statusPillHtml}</div><div class="gantt-tt-meta">${escaparHtml(metaPartes)}</div>${equipeHtml}${rodapeHtml}</div></div>`;
+      return `<div class="gantt-tt-card"><div class="gantt-tt-accent is-${tone}" aria-hidden="true"></div><div class="gantt-tt-body"><div class="gantt-tt-head"><span class="gantt-tt-title">${escaparHtml(tituloTooltip)}</span>${statusPillHtml}</div><div class="gantt-tt-meta">${escaparHtml(metaPartes)}</div>${equipeHtml}${conflitoHtml}${rodapeHtml}</div></div>`;
     };
 
 }

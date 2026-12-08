@@ -1,5 +1,5 @@
-import type { EquipeTemporal } from "./equipeTemporal";
-// Contratos neutros do domínio de Programações e Agendamento no Cronograma (RF-08, RF-09)
+import type { AvisoConflitoAgenda, EquipeTemporal } from "./equipeTemporal";
+// Contratos neutros do domínio de Programações e Agendamento no Cronograma
 
 /** Programação de alocação de equipe em obra — Contrato canônico Rota #28 (GET /api/programacoes) */
 export interface Programacao {
@@ -10,6 +10,7 @@ export interface Programacao {
   dataFim: string;    // ISO inclusiva (yyyy-MM-dd) — último dia útil trabalhado
   prioridade: number;
   duracaoEstimadaDias?: number | null;
+  avisosConflito?: AvisoConflitoAgenda[];
 }
 
 /** Item afetado pela propagação em cadeia (RF-09) — Rota #30 canônica */
@@ -25,6 +26,7 @@ export interface ReordenarProgramacaoResposta {
   novaDataInicio: string;
   novaDataFim: string;
   programacoesAfetadas: ProgramacaoAfetada[];
+  avisosConflito?: AvisoConflitoAgenda[];
 }
 
 /** Payload para reagendar alocação — Contrato canônico Rota #30 (PUT /api/programacoes/{id}/reordenar) */

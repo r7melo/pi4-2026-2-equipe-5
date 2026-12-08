@@ -28,6 +28,7 @@ import { GanttDhtmlxWrapper } from '../components/GanttDhtmlxWrapper';
 import { GanttToolbar } from '../components/GanttToolbar';
 import { GanttFilterDrawer } from '../components/GanttFilterDrawer';
 import { GanttCompartilharModal } from '../components/GanttCompartilharModal';
+import { GanttConflitosModal } from '../components/GanttConflitosModal';
 import { ProgramarObraModal } from '../components/ProgramarObraModal';
 import { ProgramacaoDrawer } from '../components/ProgramacaoDrawer';
 import { OcupacaoInstaladores } from '../components/OcupacaoInstaladores';
@@ -53,6 +54,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const [visao, setVisao] = useState('gantt');
   const [aviso, setAviso] = useState('');
   const [dataFoco, setDataFoco] = useState<Date | null>(null);
+  const [tarefaFoco, setTarefaFoco] = useState<{ id: number; token: number } | null>(null);
   const [mostrarGrade, setMostrarGrade] = useState(() => window.innerWidth >= 768);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
@@ -109,7 +111,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const parcial = (id: number) => temVinculosParciais(consulta.data ?? [], id);
   const aoReordenar = (id: number, inicio: string) => {
     if (!podeEditar() || mutacoesAtivas) return;
-    if (parcial(id)) { setAviso('Há participações parciais nesta cadeia. Abra a programação para revisar as datas antes de reagendar.'); return; }
+    if (parcial(id)) { setAviso('Há participações parciais nesta programação. Abra a programação para revisar as datas antes de reagendar.'); return; }
     setAviso(''); reagendamento.mutate({ id, novaDataInicio: inicio, confirmacao: { podeEnviar: () => canEdit && podeInteragir() } });
   };
   const aoReagendar = async (id: number, inicio: string, assinaturaRevisada?: string) => {
@@ -218,6 +220,8 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
         }
         onAbrirFiltros={() => overlays.abrir({ tipo: 'filtros' })}
         totalFiltrosAtivos={projecao.totalFiltrosAtivos}
+        totalConflitos={projecao.totalConflitos}
+        onAbrirConflitos={() => overlays.abrir({ tipo: 'conflitos' })}
         modoAtivo={modo.ativo}
       />
     )}
@@ -226,14 +230,27 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
       {consulta.isLoading || carregandoObras ? <FeedbackLoading mensagem="Carregando cronograma..." /> : consulta.isError ? <FeedbackErro mensagem={consulta.error.message} onTentarNovamente={() => void consulta.refetch()} /> : !consulta.data?.length ? <EmptyState titulo="Nenhuma programação encontrada" descricao="Programe uma obra apta para iniciar o cronograma." /> :
         <div className="flex-1 min-h-0 p-2 relative">
           {!projecao.tarefas.length ? <EmptyState titulo="Nenhuma alocação encontrada para os filtros aplicados" acao={{ label: 'Limpar filtros', onClick: () => filtros.atualizarFiltros({}) }} /> :
-            <GanttDhtmlxWrapper key={modo.ativo ? 'display' : 'operacao'} tarefas={projecao.tarefas} hojeCivil={hojeCivil} canDrag={canEdit && !modo.ativo && !mutacaoEmVoo} janelaDatas={modo.ativo ? undefined : (projecao.janela ?? undefined)} nivelZoom={zoom} focarData={dataFoco} mostrarGrade={mostrarGrade}
+            <GanttDhtmlxWrapper key={modo.ativo ? 'display' : 'operacao'} tarefas={projecao.tarefas} hojeCivil={hojeCivil} canDrag={canEdit && !modo.ativo && !mutacaoEmVoo} janelaDatas={modo.ativo ? undefined : (projecao.janela ?? undefined)} nivelZoom={zoom} focarData={dataFoco} focarTarefa={tarefaFoco} mostrarGrade={mostrarGrade}
               modo={modo.ativo ? 'apresentacao' : 'operacao'} epochInteracao={epoch} onReorder={aoReordenar} onSelectTask={modo.ativo ? undefined : id => { if (podeInteragir()) { setAviso(''); overlays.abrir({ tipo: 'programacao', id }); } }} obterEstadoVisual={armazenamento.obterEstadoVisual} salvarEstadoVisual={armazenamento.salvarEstadoVisual} />}
         </div>}
     </>}
     {!modo.ativo && <>
-      {canEdit && overlayAtivo.tipo === 'programar' && <ProgramarObraModal key={sessao} obras={projecao.obrasAptas} podeEditar={podeEditar} onClose={overlays.fechar} />}
-      {selecionada && <ProgramacaoDrawer key={`${sessao}-${selecionada.id}`} programacao={selecionada} programacoes={consulta.data ?? []} obra={obras?.find(o => Number(o.id) === selecionada.obraId)} homologacao={mapaHomologacoes?.[selecionada.obraId]}
+      {canEdit && overlayAtivo.tipo === 'programar' && <ProgramarObraModal key={sessao} obras={projecao.obrasAptas} obrasPorId={projecao.obrasConflito} podeEditar={podeEditar} onClose={overlays.fechar} />}
+      {selecionada && <ProgramacaoDrawer key={`${sessao}-${selecionada.id}`} programacao={selecionada} programacoes={consulta.data ?? []} obrasPorId={projecao.obrasConflito} obra={obras?.find(o => Number(o.id) === selecionada.obraId)} homologacao={mapaHomologacoes?.[selecionada.obraId]}
         canEdit={canEdit} podeEditar={podeEditar} onClose={overlays.fechar} onReagendar={aoReagendar} bloqueado={mutacaoEmVoo} fase={reagendamento.fase} aviso={reagendamento.aviso} renderizarAcoesObra={renderizarAcoesObra} />}
+      {overlayAtivo.tipo === 'conflitos' && (
+        <GanttConflitosModal
+          conflitos={projecao.conflitos}
+          onClose={overlays.fechar}
+          onFocar={(id) => {
+            overlays.fechar();
+            if (!projecao.programacoesVisiveis.some(p => p.id === id)) {
+              filtros.atualizarFiltros({});
+            }
+            setTarefaFoco({ id, token: Date.now() });
+          }}
+        />
+      )}
       {canEdit && <GanttCompartilharModal isOpen={overlayAtivo.tipo === 'compartilhar'} podeInteragir={podeEditar} onClose={overlays.fechar} />}
       <GanttFilterDrawer aberto={overlayAtivo.tipo === 'filtros'} onFechar={overlays.fechar} filtrosAtuais={filtros.filtros} onAplicarFiltros={filtros.atualizarFiltros} instaladoresDisponiveis={projecao.instaladoresDisponiveis} onSalvarVisaoFavorita={salvarFiltros} />
     </>}

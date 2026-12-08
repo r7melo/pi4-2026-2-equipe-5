@@ -5,6 +5,12 @@ import type {
 } from "@/shared/types/programacoes";
 import type { AlteracaoEquipeTemporal, EquipeTemporal } from "@/shared/types/equipeTemporal";
 import { proximoDiaUtilCivil } from "@/shared/lib/datas/civil";
+import {
+  detectarConflitosProgramacoes,
+  formatarAvisosConflitoApi,
+  formatarResumoConflito,
+  type ResumoObraConflito,
+} from "@/shared/lib/conflitosCronograma";
 import { prepararRevisaoReagendamento, ErroRevisaoReagendamento } from "./revisaoReagendamento";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
 
@@ -29,6 +35,7 @@ export interface CacheCronogramaAdapter {
   cancelarConsulta: (sessao: number) => Promise<void>;
   buscarProgramacoesAutoritativas: (sessao: number) => Promise<Programacao[]>;
   invalidarRelacionadas: (chaves: readonly ChaveRelacionadaCronograma[]) => void;
+  lerObrasResumo?: () => ReadonlyMap<number, ResumoObraConflito>;
 }
 
 export interface SessaoCronogramaAdapter {
@@ -53,6 +60,7 @@ export interface ServicosCronogramaAdapter {
 export interface FeedbackCronogramaAdapter {
   sucesso?: (msg: string) => void;
   info?: (msg: string) => void;
+  aviso?: (titulo: string, descricao?: string) => void;
   erro?: (erro: unknown, fallback: string) => void;
 }
 
@@ -509,7 +517,29 @@ export function criarCoordenadorEscritasCronograma(
         : "Alocação reagendada com sucesso";
 
     const sincSucesso = await reconciliarOperacao(origem, { mensagemSucesso });
-    return sincSucesso && pertenceAoContexto(origem) ? resposta200 : null;
+    if (sincSucesso && pertenceAoContexto(origem)) {
+      if (resposta200.avisosConflito?.length) {
+        feedback?.aviso?.(
+          "Conflito de agenda",
+          formatarAvisosConflitoApi(resposta200.avisosConflito, cache.lerObrasResumo?.()),
+        );
+      } else {
+        const reconciliadas = cache.lerProgramacoes(origem.sessao);
+        if (reconciliadas?.length) {
+          const mapa = detectarConflitosProgramacoes(reconciliadas, cache.lerObrasResumo?.());
+          const idsAlvo = [
+            resposta200.id,
+            ...resposta200.programacoesAfetadas.map((a) => a.id),
+          ];
+          const conflitosAlvo = idsAlvo.flatMap((alvoId) => mapa.porProgramacao.get(alvoId) ?? []);
+          if (conflitosAlvo.length > 0) {
+            feedback?.aviso?.("Conflito de agenda", formatarResumoConflito(conflitosAlvo));
+          }
+        }
+      }
+      return resposta200;
+    }
+    return null;
   }
 
   async function programarObra(

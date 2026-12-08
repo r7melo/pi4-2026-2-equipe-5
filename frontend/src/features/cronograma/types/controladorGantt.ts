@@ -10,6 +10,7 @@ export interface PropriedadesGantt {
   nivelZoom: NivelZoom;
   hojeCivil?: string;
   focarData?: Date | null;
+  focarTarefa?: { readonly id: number; readonly token: number } | null;
   mostrarGrade?: boolean;
   onReorder?: (id: number, novaData: string) => void;
   onSelectTask?: (id: number) => void;

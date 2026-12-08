@@ -1,4 +1,5 @@
 import type { Programacao } from "@/shared/types/programacoes";
+import type { ResumoObraConflito } from "@/shared/lib/conflitosCronograma";
 
 /**
  * Fase do ciclo de submissão do reagendamento via gaveta.
@@ -13,6 +14,7 @@ export interface FormularioReagendamentoProps {
   dataInicio: string;
   canEdit: boolean;
   programacoes: Programacao[];
+  obrasPorId?: ReadonlyMap<number, ResumoObraConflito>;
   podeEditar?: () => boolean;
   onReagendar?: (id: number, novaDataInicio: string, assinaturaRevisada?: string) => Promise<boolean | null>;
   reagendamentoBloqueado?: boolean;

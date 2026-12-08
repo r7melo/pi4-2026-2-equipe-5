@@ -37,9 +37,15 @@ describe("Regras do painel temporal", () => {
     } });
     expect(prepararParticipacao({ ...entrada(), consultaConfirmada: false }).ok).toBe(false);
   });
-  it.each(["", "999", "30", "10", "1.5"])("recusa seleção ausente, ocupada, já vinculada ou inválida: %s", usuarioId => {
+  it("permite incluir instalador ocupado (aviso não bloqueante)", () => {
+    expect(prepararParticipacao({ ...entrada(), usuarioId: "30" })).toEqual({
+      ok: true,
+      alteracao: { tipo: "incluir", usuarioId: 30, dataEntrada: "2026-12-02", dataSaida: "2026-12-10" },
+    });
+  });
+  it.each(["", "999", "10", "1.5"])("recusa seleção ausente, já vinculada ou inválida: %s", usuarioId => {
     expect(prepararParticipacao({ ...entrada(), usuarioId })).toEqual({ ok: false,
-      mensagem: "Consulte a disponibilidade e escolha um instalador livre." });
+      mensagem: "Consulte a disponibilidade e escolha um instalador válido." });
   });
   it("permite editar vínculo existente sem depender da disponibilidade para inclusão", () => {
     const p = programacao();

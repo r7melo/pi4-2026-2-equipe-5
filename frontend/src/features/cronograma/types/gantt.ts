@@ -67,5 +67,7 @@ export interface GanttTask {
   statusObra?: string;
   materialPronto?: boolean;
   homologacaoOk?: boolean;
+  temConflito?: boolean;
+  resumoConflito?: string;
 }
 

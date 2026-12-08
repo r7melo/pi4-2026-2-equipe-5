@@ -1,3 +1,12 @@
+export interface AvisoConflitoAgenda {
+  usuarioId: number;
+  nome: string;
+  obraConflitanteId: number;
+  obraConflitanteNome?: string;
+  dataInicio: string;
+  dataFim: string;
+}
+
 export interface IntegranteTemporal {
   usuarioId: number;
   nome: string;
@@ -10,6 +19,7 @@ export interface EquipeTemporal {
   pessoasFaltantes: number;
   pessoaDia: number;
   integrantes: IntegranteTemporal[];
+  avisosConflito?: AvisoConflitoAgenda[];
 }
 export interface DisponibilidadeInstalador {
   usuarioId: number;

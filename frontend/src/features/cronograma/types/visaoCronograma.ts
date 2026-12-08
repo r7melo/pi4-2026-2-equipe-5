@@ -53,6 +53,7 @@ export type OverlayCronograma =
   | { tipo: "filtros" }
   | { tipo: "programar" }
   | { tipo: "compartilhar" }
+  | { tipo: "conflitos" }
   | { tipo: "programacao"; id: number };
 
 export interface EquipesOverlaysRetorno {

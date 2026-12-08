@@ -1,4 +1,5 @@
 import type { Programacao } from "@/shared/types/programacoes";
+import type { ResumoObraConflito } from "@/shared/lib/conflitosCronograma";
 import { temVinculosParciais } from "@/shared/lib/equipeTemporal";
 import { projetarReordenacao } from "@/shared/lib/reordenarProgramacoes";
 
@@ -20,8 +21,13 @@ function dadosRevisados(p: Programacao) {
 }
 
 /** O aceite descreve origem e resultado da cadeia, sem incluir obras não afetadas. */
-export function prepararRevisaoReagendamento(programacoes: readonly Programacao[], id: number, inicio: string) {
-  const projecao = projetarReordenacao(programacoes, id, inicio);
+export function prepararRevisaoReagendamento(
+  programacoes: readonly Programacao[],
+  id: number,
+  inicio: string,
+  obrasPorId?: ReadonlyMap<number, ResumoObraConflito>,
+) {
+  const projecao = projetarReordenacao(programacoes, id, inicio, obrasPorId);
   if (!projecao) throw new Error("Alocação não encontrada no cronograma.");
   const porId = new Map(programacoes.map(p => [p.id, p]));
   return {

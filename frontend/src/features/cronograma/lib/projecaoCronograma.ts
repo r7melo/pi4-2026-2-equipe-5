@@ -5,6 +5,11 @@ import type { MapaHomologacoesGantt, ObraGanttResumo } from "../types/visaoCrono
 import { dataCivilParaGantt, fimCivilParaGanttExclusivo } from "./datasGantt";
 import { diasUteisCivis } from "@/shared/lib/datas/civil";
 import { resumirEquipe } from "@/shared/lib/equipeTemporal";
+import {
+  detectarConflitosProgramacoes,
+  formatarResumoConflito,
+  type ResumoObraConflito,
+} from "@/shared/lib/conflitosCronograma";
 import { materialEstaPronto } from "./prontidaoObra";
 import { calcularJanelaProgramacoes } from "./janelaProgramacoes";
 
@@ -81,16 +86,22 @@ export function projetarCronograma({
 }: EntradaProjecaoCronograma) {
   const base = programacoes ?? [];
   const obrasPorId = new Map<number, ObraGanttResumo>();
+  const obrasConflito = new Map<number, ResumoObraConflito>();
   for (const obra of obras ?? []) {
     const id = Number(obra.id);
     // Preserva a primeira ocorrência, como o find usado anteriormente.
-    if (!obrasPorId.has(id)) obrasPorId.set(id, obra);
+    if (!obrasPorId.has(id)) {
+      obrasPorId.set(id, obra);
+      obrasConflito.set(id, { nome: obra.clienteNome, status: obra.status });
+    }
   }
+  const mapaConflitos = detectarConflitosProgramacoes(base, obrasConflito);
   const programacoesVisiveis = base.filter(p => modoApresentacao ||
     correspondeAosFiltros(p, obrasPorId.get(p.obraId), filtros, hojeCivil));
   const tarefas: GanttTask[] = programacoesVisiveis.map(p => {
     const obra = obrasPorId.get(p.obraId);
     const resumo = p.equipe ? resumirEquipe(p.equipe, p.dataInicio, p.dataFim) : null;
+    const conflitosProg = mapaConflitos.porProgramacao.get(p.id);
     return Object.assign(projetarIntervalo(p), {
       type: "task" as const,
       text: obra?.clienteNome || `Obra ${p.obraId}`,
@@ -104,6 +115,8 @@ export function projetarCronograma({
       statusObra: obra?.status,
       materialPronto: materialEstaPronto(obra?.status),
       homologacaoOk: homologacoesMap?.[p.obraId]?.parecerAcesso === "Aprovado",
+      temConflito: Boolean(conflitosProg?.length),
+      resumoConflito: conflitosProg?.length ? formatarResumoConflito(conflitosProg) : undefined,
     });
   });
   const instaladoresPorId = new Map<number, { id: number; nome: string }>();
@@ -120,6 +133,9 @@ export function projetarCronograma({
     obrasAptas: (obras ?? []).filter(o =>
       ["Separado", "EmAndamento", "Assistencia"].includes(o.status ?? "") && (o.quantidadePaineis ?? 0) > 0),
     totalFiltrosAtivos: contarFiltros(filtros),
+    conflitos: mapaConflitos.obrasComConflito,
+    totalConflitos: mapaConflitos.obrasComConflito.length,
+    obrasConflito,
   };
 }
 

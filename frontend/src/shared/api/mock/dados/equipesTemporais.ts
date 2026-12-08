@@ -19,21 +19,15 @@ export function recalcularEquipe(e: EquipeTemporal): EquipeTemporal {
     pessoaDia: e.integrantes.reduce((n,i) => n + diasUteisCivis(i.dataEntrada,i.dataSaida), 0) };
 }
 export function disponibilidadeTemporal(inicio: string, fim: string) {
-  const progs = obterProgramacoesArmazenadas();
+  const obrasConcluidas = new Set(
+    obterObrasArmazenadas().filter(o => o.status === 'Concluido').map(o => Number(o.id))
+  );
+  const progs = obterProgramacoesArmazenadas().filter(p => !obrasConcluidas.has(Number(p.obraId)));
   return instaladoresEfetivos().map(i => {
     const ocupacoes = progs.flatMap(p => p.equipe.integrantes.filter(m => m.usuarioId === i.id && m.dataEntrada <= fim && m.dataSaida >= inicio)
       .map(m => ({ obraId: p.obraId, dataInicio: m.dataEntrada, dataFim: m.dataSaida })));
     return { usuarioId: i.id, nome: i.nome, ocupado: ocupacoes.length > 0, ocupacoes };
   });
-}
-function garantirLivre(usuarioId: number, inicio: string, fim: string, idIgnorado?: number) {
-  for (const p of obterProgramacoesArmazenadas()) {
-    if (p.id === idIgnorado) continue;
-    if (p.equipe.integrantes.some(i => i.usuarioId === usuarioId && i.dataEntrada <= fim && i.dataSaida >= inicio)) {
-      const nome = instaladoresEfetivos().find(i => i.id === usuarioId)?.nome || 'Instalador';
-      throw new FalhaEquipeTemporal(409, 'SCHEDULE_CONFLICT', `${nome} já está na obra ${p.obraId}, de ${p.dataInicio} a ${p.dataFim}.`);
-    }
-  }
 }
 export function criarProgramacaoTemporal(payload: CriarProgramacaoPayload) {
   const obras = obterObrasArmazenadas();
@@ -45,7 +39,7 @@ export function criarProgramacaoTemporal(payload: CriarProgramacaoPayload) {
   const ids = payload.integrantesIds ?? [];
   if (new Set(ids).size !== ids.length) falhar('Não repita integrantes.');
   const disponiveis = instaladoresEfetivos();
-  for (const id of ids) { if (!disponiveis.some(i => i.id === id)) falhar('Selecione instaladores de campo ativos.'); garantirLivre(id,payload.dataInicio,fim); }
+  for (const id of ids) { if (!disponiveis.some(i => i.id === id)) falhar('Selecione instaladores de campo ativos.'); }
   const progs = obterProgramacoesArmazenadas();
   const equipe = recalcularEquipe({ pessoasPrevistas: payload.pessoasPrevistas!, pessoasAlocadas: 0, pessoasFaltantes: 0, pessoaDia: 0,
     integrantes: ids.map(id => ({ usuarioId: id, nome: disponiveis.find(i => i.id === id)!.nome, dataEntrada: payload.dataInicio, dataSaida: fim })) });
@@ -76,7 +70,6 @@ export function alterarEquipeMock(id: number, alteracao: AlteracaoEquipeTemporal
       if (!instalador || !periodoCivilValido(alteracao.dataEntrada,alteracao.dataSaida) || alteracao.dataEntrada<p.dataInicio || alteracao.dataSaida>p.dataFim) falhar('Instalador ou datas inválidas para a programação.');
       if (alteracao.tipo==='incluir' && atual) falhar('O instalador já integra esta programação.');
       if (alteracao.tipo==='datas' && !atual) throw new FalhaEquipeTemporal(404,'INTEGRANTE_NOT_FOUND','Integrante não encontrado.');
-      garantirLivre(alteracao.usuarioId,alteracao.dataEntrada,alteracao.dataSaida,id);
       if (atual) { atual.dataEntrada=alteracao.dataEntrada; atual.dataSaida=alteracao.dataSaida; }
       else e.integrantes.push({ usuarioId:alteracao.usuarioId,nome:instalador!.nome,dataEntrada:alteracao.dataEntrada,dataSaida:alteracao.dataSaida });
     }

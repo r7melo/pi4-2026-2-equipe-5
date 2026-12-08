@@ -111,6 +111,7 @@ function KanbanDrawerConcreto({
     return {
       id: detalhe.id,
       status: detalhe.status,
+      subStatusPosObra: detalhe.subStatusPosObra ?? null,
       clienteNome: detalhe.cliente?.nome ?? cardEfetivo?.clienteNome,
       dataInicioEstimada: detalhe.dataInicioEstimada,
       dataFimEstimada: detalhe.dataFimEstimada ?? cardEfetivo?.dataFimEstimada ?? "",
@@ -192,6 +193,17 @@ function KanbanDrawerConcreto({
     [podeGerenciarMateriais, podeAlterarStatusDrawer]
   );
 
+  const obrasResumoConflito = useMemo(
+    () =>
+      new Map(
+        obras.map((o) => [
+          Number(o.id),
+          { nome: o.clienteNome || o.nome, status: o.status },
+        ]),
+      ),
+    [obras],
+  );
+
   const renderSecaoEquipe = useCallback(
     (canEdit: boolean) => (
       <PainelEquipeTemporal
@@ -199,9 +211,11 @@ function KanbanDrawerConcreto({
         programacao={alocacao}
         canEdit={canEdit}
         variante="kanban"
+        programacoes={programacoes}
+        obrasPorId={obrasResumoConflito}
       />
     ),
-    [alocacao]
+    [alocacao, programacoes, obrasResumoConflito]
   );
 
   const focoRetorno = useCallback(() => {
@@ -259,6 +273,7 @@ export function Kanban() {
       clienteNome: o.clienteNome,
       categoria: o.categoria,
       status: o.status,
+      subStatusPosObra: o.subStatusPosObra ?? null,
       dataFimEstimada: o.dataFimEstimada,
       dataFimReal: o.dataFimReal,
       nome: o.nome,

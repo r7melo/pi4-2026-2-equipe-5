@@ -8,13 +8,6 @@ export function obterProgramacoesArmazenadas(): Programacao[] {
   return lerDadosCenario<Programacao[]>(STORAGE_KEY_PROG);
 }
 
-export class ConflitoReordenacaoMock extends Error {
-  constructor(message = "Conflito de agenda da equipe no período solicitado.") {
-    super(message);
-    this.name = "ConflitoReordenacaoMock";
-  }
-}
-
 export interface ResultadoReordenacaoMock {
   principal: Programacao;
   afetadas: ProgramacaoAfetada[];
@@ -27,10 +20,6 @@ export function atualizarProgramacaoDataArmazenada(
   const progs = obterProgramacoesArmazenadas();
   const projecao = projetarReordenacao(progs, id, novaDataInicio);
   if (!projecao) return null;
-
-  if (projecao.conflito) {
-    throw new ConflitoReordenacaoMock();
-  }
 
   const mapaAlteradas = new Map(projecao.alteradas.map((p) => [p.id, p]));
   const atualizadas = progs.map((p) => mapaAlteradas.get(p.id) ?? p);

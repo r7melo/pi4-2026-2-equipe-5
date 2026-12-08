@@ -1,5 +1,12 @@
 import { useId, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { AlertTriangle } from 'lucide-react';
 import { formatarDataBR } from '@/shared/lib/datas/br';
+import {
+  formatarAvisosConflitoApi,
+  formatarOcupacoesInstalador,
+  type ResumoObraConflito,
+} from '@/shared/lib/conflitosCronograma';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/shared/components/ui/Modal';
 import { AlertBanner } from '@/shared/components/ui/AlertBanner';
@@ -13,7 +20,7 @@ import { useEscritasCronograma } from '../hooks/useEscritasCronograma';
 import { DisponibilidadeEquipe } from './DisponibilidadeEquipe';
 import type { ObraGanttResumo } from '../types/visaoCronograma';
 
-export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: ObraGanttResumo[]; onClose: () => void; podeEditar: () => boolean }) {
+export function ProgramarObraModal({ obras, obrasPorId, onClose, podeEditar }: { obras: ObraGanttResumo[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; onClose: () => void; podeEditar: () => boolean }) {
   const prefixo = useId();
   const [obraId, setObraId] = useState('');
   const [inicio, setInicio] = useState('');
@@ -41,6 +48,10 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
   }
   const inicioInvalidoTexto = Boolean(inicio && (!dataCivilValida(inicio) || !diaUtilCivil(inicio)));
   const disponibilidade = useDisponibilidade(inicio, fim, false);
+  const ocupadosSelecionados = useMemo(
+    () => (disponibilidade.data ?? []).filter(i => i.ocupado && integrantes.includes(i.usuarioId)),
+    [disponibilidade.data, integrantes],
+  );
   const nome = (campo: string) => `${prefixo}-${campo}`;
 
   return <Modal tamanho="lg" isOpen onClose={onClose} fecharBloqueado={executando} titulo="Programar obra" subtitulo="Defina a quantidade de pessoas e complete a equipe agora ou depois.">
@@ -49,15 +60,22 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
       if (escritas.bloqueado || !podeEditar()) return;
       if (!obra?.quantidadePaineis || !fim || !Number.isSafeInteger(Number(previstas)) || Number(previstas) < 1) { setErro('Confira obra com painéis, início em dia útil (dd/mm/aaaa) e pessoas previstas.'); return; }
       setErro('');
+      let ocupadosConfirmados: { nome: string; periodos: string }[] = [];
       void escritas
         .programarObra(
           { obraId: Number(obraId), dataInicio: inicio, pessoasPrevistas: Number(previstas), integrantesIds: integrantes },
           async () => {
             if (integrantes.length) {
               const resultado = await disponibilidade.refetch();
-              if (!resultado.isSuccess || integrantes.some(id => !resultado.data?.some(i => i.usuarioId === id && !i.ocupado))) {
+              if (!resultado.isSuccess || integrantes.some(id => !resultado.data?.some(i => i.usuarioId === id))) {
                 throw new Error('A disponibilidade mudou. Confira os instaladores antes de confirmar.');
               }
+              ocupadosConfirmados = (resultado.data ?? [])
+                .filter(i => i.ocupado && integrantes.includes(i.usuarioId))
+                .map(i => ({
+                  nome: i.nome,
+                  periodos: formatarOcupacoesInstalador(i.ocupacoes, obrasPorId),
+                }));
             }
             if (!podeEditar()) {
               throw new Error('Edição indisponível neste contexto.');
@@ -65,7 +83,17 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
           },
         )
         .then(criada => {
-          if (criada && podeEditar()) onClose();
+          if (criada && podeEditar()) {
+            const detalhesConflito = criada.avisosConflito?.length
+              ? formatarAvisosConflitoApi(criada.avisosConflito, obrasPorId)
+              : ocupadosConfirmados.length > 0
+                ? ocupadosConfirmados.map(i => `${i.nome}: ${i.periodos}`).join('; ')
+                : '';
+            if (detalhesConflito) {
+              toast.warning('Conflito de agenda', { description: `${detalhesConflito}.` });
+            }
+            onClose();
+          }
         })
         .catch(falha => {
           if (!deveExibirErroLocal(falha)) return;
@@ -140,9 +168,23 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
               </span>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Você pode programar sem integrantes e completar a equipe depois.
-          </p>
+          {ocupadosSelecionados.length > 0 ? (
+            <div className="rounded-lg border border-warning-border bg-warning-light px-3 py-2 text-warning space-y-1">
+              <p className="font-semibold flex items-center gap-1.5 text-xs">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Conflito de agenda</span>
+              </p>
+              <p className="text-[11px] leading-relaxed tabular-nums">
+                {ocupadosSelecionados
+                  .map(i => `${i.nome}: ${formatarOcupacoesInstalador(i.ocupacoes, obrasPorId)}`)
+                  .join('; ')}.
+              </p>
+            </div>
+          ) : (
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Você pode programar sem integrantes e completar a equipe depois.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col min-w-0 min-h-0 md:h-full md:border-l md:border-border-subtle md:pl-5">
@@ -177,6 +219,7 @@ export function ProgramarObraModal({ obras, onClose, podeEditar }: { obras: Obra
                 selecionados={integrantes}
                 onChange={setIntegrantes}
                 desabilitado={executando || incerta}
+                obrasPorId={obrasPorId}
               />
             )}
           </div>

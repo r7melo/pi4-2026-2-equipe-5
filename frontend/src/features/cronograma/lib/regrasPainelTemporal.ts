@@ -48,8 +48,8 @@ export function prepararParticipacao({
   }
   const id = Number(usuarioId);
   const instalador = disponibilidade?.find(i => i.usuarioId === id);
-  if (!consultaConfirmada || !Number.isSafeInteger(id) || id <= 0 || !instalador || instalador.ocupado || p.equipe.integrantes.some(i => i.usuarioId === id)) {
-    return { ok: false, mensagem: "Consulte a disponibilidade e escolha um instalador livre." };
+  if (!consultaConfirmada || !Number.isSafeInteger(id) || id <= 0 || !instalador || p.equipe.integrantes.some(i => i.usuarioId === id)) {
+    return { ok: false, mensagem: "Consulte a disponibilidade e escolha um instalador válido." };
   }
   return { ok: true, alteracao: { tipo: "incluir", usuarioId: id, dataEntrada: entrada, dataSaida: saida } };
 }

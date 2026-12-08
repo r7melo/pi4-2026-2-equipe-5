@@ -4,11 +4,12 @@ import FeedbackErro from '@/shared/components/feedback/FeedbackErro';
 import FeedbackLoading from '@/shared/components/feedback/FeedbackLoading';
 import { EmptyState } from '@/shared/components/feedback/EmptyState';
 import { Badge } from '@/shared/components/ui/Badge';
-import { formatarDataBR } from '@/shared/lib/datas/br';
+import { formatarOcupacoesInstalador, type ResumoObraConflito } from '@/shared/lib/conflitosCronograma';
 import { cn } from '@/shared/lib/utils';
 
-export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, desabilitado = false }: {
+export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, desabilitado = false, obrasPorId }: {
   inicio: string; fim: string; selecionados: number[]; onChange: (ids: number[]) => void; desabilitado?: boolean;
+  obrasPorId?: ReadonlyMap<number, ResumoObraConflito>;
 }) {
   const consulta = useDisponibilidade(inicio, fim, Boolean(inicio && fim));
   const prefixo = useId();
@@ -38,11 +39,15 @@ export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, des
   }
 
   const livres = consulta.data.filter(i => !i.ocupado).length;
+  const ocupadosSelecionados = consulta.data.filter(i => i.ocupado && selecionados.includes(i.usuarioId)).length;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2">
       <p className="text-[11px] text-muted-foreground tabular-nums shrink-0">
         {selecionados.length} selecionados · {livres} livres
+        {ocupadosSelecionados > 0
+          ? ` · ${ocupadosSelecionados} ${ocupadosSelecionados === 1 ? 'ocupado' : 'ocupados'}`
+          : ''}
       </p>
       <div
         role="group"
@@ -51,14 +56,14 @@ export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, des
       >
         {consulta.data.map(i => {
           const selecionado = selecionados.includes(i.usuarioId);
-          const travado = desabilitado || consulta.isFetching || (i.ocupado && !selecionado);
+          const travado = desabilitado || consulta.isFetching;
           return (
             <div
               key={i.usuarioId}
               className={cn(
                 'rounded-lg border px-2.5 py-2 transition-colors',
                 selecionado
-                  ? 'bg-info-light border-info-border'
+                  ? (i.ocupado ? 'bg-warning-light/60 border-warning-border' : 'bg-info-light border-info-border')
                   : 'bg-surface border-border-subtle'
               )}
             >
@@ -92,8 +97,8 @@ export function DisponibilidadeEquipe({ inicio, fim, selecionados, onChange, des
               {i.ocupacoes.length > 0 && (
                 <div className="pl-6 mt-0.5 space-y-0.5">
                   {i.ocupacoes.map(o => (
-                    <p key={`${o.obraId}-${o.dataInicio}-${o.dataFim}`} className="text-[11px] text-muted-foreground tabular-nums">
-                      {formatarDataBR(o.dataInicio)} a {formatarDataBR(o.dataFim)}
+                    <p key={`${o.obraId}-${o.dataInicio}-${o.dataFim}`} className="text-[11px] text-warning tabular-nums">
+                      ⚠ {formatarOcupacoesInstalador([o], obrasPorId)}
                     </p>
                   ))}
                 </div>
