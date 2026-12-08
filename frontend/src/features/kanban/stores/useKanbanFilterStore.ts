@@ -1,5 +1,5 @@
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { ColunaKanbanId } from "@/shared/constants/kanbanStatus";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 
@@ -8,7 +8,7 @@ export type AlocacaoFiltroKanban = "todas" | "alocada" | "sem_equipe";
 export interface KanbanFilterState {
   busca: string;
   categoriaFiltro: string;
-  statusFiltro: "" | StatusObra;
+  statusFiltro: "" | ColunaKanbanId;
   materialFiltro: string;
   alocacaoFiltro: AlocacaoFiltroKanban;
   apenasAtrasadas: boolean;
@@ -17,7 +17,7 @@ export interface KanbanFilterState {
   dataFimAte: string;
   setBusca: (busca: string) => void;
   setCategoriaFiltro: (categoria: string) => void;
-  setStatusFiltro: (status: "" | StatusObra) => void;
+  setStatusFiltro: (status: "" | ColunaKanbanId) => void;
   setMaterialFiltro: (material: string) => void;
   setAlocacaoFiltro: (alocacao: AlocacaoFiltroKanban) => void;
   setApenasAtrasadas: (apenasAtrasadas: boolean) => void;

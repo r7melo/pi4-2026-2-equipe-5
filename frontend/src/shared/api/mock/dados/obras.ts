@@ -1,6 +1,6 @@
 import { armazenamentoCenario, lerDadosCenario } from "../core/estadoCenario";
 import type { ObraCard } from "@/shared/types/obras";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 
 const STORAGE_KEY = "mock_obras_v3";
 
@@ -13,7 +13,8 @@ export function salvarObrasArmazenadas(obras: ObraCard[]): void {
 export function atualizarStatusObraArmazenada(
   id: number,
   statusNovo: StatusObra,
-  autorAtualizacao?: string
+  autorAtualizacao?: string,
+  subStatusPosObra: SubStatusPosObra | null = null
 ): ObraCard | null {
   const obras = obterObrasArmazenadas();
   let obraModificada: ObraCard | null = null;
@@ -23,6 +24,7 @@ export function atualizarStatusObraArmazenada(
       obraModificada = {
         ...obra,
         status: statusNovo,
+        subStatusPosObra: statusNovo === "Concluido" ? subStatusPosObra : null,
         atualizadoPor: autorAtualizacao || obra.atualizadoPor || "Ana Souza",
       };
       return obraModificada;

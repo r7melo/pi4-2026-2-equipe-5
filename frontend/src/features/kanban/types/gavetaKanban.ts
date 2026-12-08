@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { ColunaKanbanId, StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 import type { ObraKanbanCard } from "./kanban";
 import type { TipoComentario } from "./comentarios";
 export type { ObraKanbanCard };
@@ -9,6 +9,7 @@ export type AbaDrawerKanban = "dados" | "materiais" | "historico" | "comentarios
 export interface ObraDetalheKanban {
   id: number;
   status: StatusObra;
+  subStatusPosObra?: SubStatusPosObra | null;
   clienteNome?: string;
   dataInicioEstimada?: string | null;
   dataFimEstimada: string | null;
@@ -69,7 +70,7 @@ export interface DrawerKanbanSlotProps {
   card: ObraKanbanCard;
   isOpen: boolean;
   onClose: () => void;
-  onMoverCard?: (card: ObraKanbanCard, novoStatus: StatusObra) => void;
+  onMoverCard?: (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => void;
   renderizarAcoesObra?: (obraId: number) => ReactNode;
 }
 
@@ -77,7 +78,7 @@ export interface KanbanTaskDrawerProps {
   card: ObraKanbanCard | null;
   isOpen: boolean;
   onClose: () => void;
-  onMoverCard?: (card: ObraKanbanCard, novoStatus: StatusObra) => void;
+  onMoverCard?: (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => void;
   renderizarAcoesObra?: (obraId: number) => ReactNode;
   detalheObra?: ObraDetalheKanban;
   carregandoDetalhe?: boolean;

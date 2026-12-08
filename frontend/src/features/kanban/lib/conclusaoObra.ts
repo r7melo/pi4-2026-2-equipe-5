@@ -1,11 +1,18 @@
 import { z } from "zod";
-import { COLUNAS_KANBAN, TRANSICOES_VALIDAS } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_KANBAN } from "@/shared/constants/kanbanStatus";
 import { compararInstantes, dataCivilDoInstante, instanteISOValido } from "@/shared/lib/datas/instantes";
 
 const id = z.number().int().positive().refine(Number.isSafeInteger);
 const status = z.enum(COLUNAS_KANBAN.map(coluna => coluna.id));
 const detalheSchema = z.object({ id, status });
-const acao = z.enum(["Cadastro", "MudancaStatus", "Comentario", "ManutencaoConcluida", "AlteracaoFinanceira"]);
+const acao = z.enum([
+  "Cadastro",
+  "MudancaStatus",
+  "MudancaSubStatus",
+  "Comentario",
+  "ManutencaoConcluida",
+  "AlteracaoFinanceira",
+]);
 const eventoSchema = z.object({
   id, obraId: id, tipoAcao: acao,
   statusAnterior: z.string().nullable(), statusNovo: z.string().nullable(),
@@ -33,7 +40,7 @@ export function extrairConclusao(obraId: number, detalhe: unknown, historico: un
   for (const evento of transicoes) {
     const origem = status.safeParse(evento.statusAnterior);
     const destino = status.safeParse(evento.statusNovo);
-    if (!origem.success || !destino.success || !TRANSICOES_VALIDAS[origem.data].includes(destino.data) ||
+    if (!origem.success || !destino.success || origem.data === destino.data ||
         (anterior !== undefined && evento.statusAnterior !== anterior)) return { estado: "inconsistente" };
     anterior = evento.statusNovo ?? undefined;
   }

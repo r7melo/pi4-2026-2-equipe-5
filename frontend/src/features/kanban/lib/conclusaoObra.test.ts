@@ -37,7 +37,7 @@ describe("evidência de conclusão", () => {
     [{ ...evento, dataAlteracao: "2026-02-30T00:00:00Z" }],
     [evento, evento], [{ ...evento, id: Number.MAX_SAFE_INTEGER + 1 }],
     [{ ...evento, statusNovo: "Assistencia" }],
-    [{ ...evento, statusAnterior: "MaterialComprado" }],
+    [{ ...evento, statusAnterior: "Concluido", statusNovo: "Concluido" }],
   ])("não inventa prova para histórico inválido/incompleto: %j", (...itens) => {
     expect(extrairConclusao(1, detalhe, itens)).toEqual({ estado: "inconsistente" });
   });
@@ -45,5 +45,10 @@ describe("evidência de conclusão", () => {
     expect(extrairConclusao(1, { ...detalhe, status: "Assistencia" }, [evento])).toEqual({ estado: "inconsistente" });
     expect(calcularDiasRestantes(null, "EmAndamento", "2026-12-04")).toEqual({ texto: "Sem previsão", urgente: false });
     expect(() => calcularDiasRestantes("2026-02-30", "EmAndamento", "2026-12-04")).toThrow();
+  });
+  it("aceita salto livre até Concluido e ignora MudancaSubStatus pós-obra (#134/#135)", () => {
+    const salto = { ...evento, statusAnterior: "MaterialComprado", statusNovo: "Concluido" };
+    const posObra = { id: 2, obraId: 1, tipoAcao: "MudancaSubStatus", statusAnterior: null, statusNovo: null, dataAlteracao: "2026-12-05T10:00:00Z" };
+    expect(extrairConclusao(1, detalhe, [salto, posObra])).toEqual({ estado: "confirmada", instante: salto.dataAlteracao, dataCivil: "2026-12-03" });
   });
 });

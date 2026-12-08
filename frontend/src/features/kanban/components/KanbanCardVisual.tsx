@@ -28,6 +28,7 @@ export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCa
   const prazoRestante = calcularDiasRestantes(card.dataFimEstimada, card.status, hojeCivil);
   const iniciaisAutor = getIniciaisNome(card.atualizadoPor || "Carlos Administrador");
   const metaStatusMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
+  const isPosObraConcluida = card.status === "Concluido" && card.subStatusPosObra != null;
 
   return (
     <>
@@ -41,6 +42,11 @@ export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCa
           >
             {card.categoria}
           </span>
+          {isPosObraConcluida && (
+            <span className="px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap shrink-0 bg-success-light text-success">
+              Concluída
+            </span>
+          )}
           {metaStatusMaterial && (
             <span
               className={cn(

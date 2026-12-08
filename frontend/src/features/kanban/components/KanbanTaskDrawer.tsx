@@ -11,7 +11,7 @@ import { Drawer } from "@/shared/components/ui/Drawer";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/shadcn/tabs";
-import { COLUNAS_KANBAN, TRANSICOES_VALIDAS } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_QUADRO_KANBAN, resolverColunaKanban } from "@/shared/constants/kanbanStatus";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { getCategoriaBadgeStyle } from "./kanbanUtils";
 import ModalExcluirObra from "./ModalExcluirObra";
@@ -110,8 +110,9 @@ export default function KanbanTaskDrawer({
   if (!card) return null;
 
   const statusAtual = detalheObra?.status ?? card.status;
-  const destinosValidos = TRANSICOES_VALIDAS[statusAtual] ?? [];
-  const opcoesEtapa = [statusAtual, ...destinosValidos];
+  const subStatusAtual = detalheObra?.subStatusPosObra ?? card.subStatusPosObra ?? null;
+  const colunaAtual = resolverColunaKanban({ status: statusAtual, subStatusPosObra: subStatusAtual });
+  const isPosObraConcluida = statusAtual === "Concluido" && subStatusAtual != null;
   const qtdPaineis = detalheObra?.quantidadePaineis ?? card.quantidadePaineis;
   const qtdInversores = detalheObra?.quantidadeInversores;
   const inversoresResumo =
@@ -132,6 +133,21 @@ export default function KanbanTaskDrawer({
       <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0", getCategoriaBadgeStyle(card.categoria))}>
         {card.categoria}
       </span>
+      {isPosObraConcluida && (
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
+          Concluída
+        </span>
+      )}
+      {isPosObraConcluida && (
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
+          Concluída
+        </span>
+      )}
+      {isPosObraConcluida && (
+        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
+          Concluída
+        </span>
+      )}
     </div>
   );
 
@@ -156,16 +172,16 @@ export default function KanbanTaskDrawer({
 
             <SelectCampo
               ariaLabel="Etapa da obra"
-              valor={statusAtual}
-              disabled={!canEdit || !onMoverCard || destinosValidos.length === 0}
-              onChange={(novoStatus) => {
-                if (novoStatus !== statusAtual && onMoverCard) {
-                  onMoverCard(card, novoStatus);
+              valor={colunaAtual}
+              disabled={!canEdit || !onMoverCard}
+              onChange={(novaColuna) => {
+                if (novaColuna !== colunaAtual && onMoverCard) {
+                  onMoverCard(card, novaColuna);
                 }
               }}
-              opcoes={opcoesEtapa.map((st) => ({
-                valor: st,
-                rotulo: COLUNAS_KANBAN.find((c) => c.id === st)?.label ?? st,
+              opcoes={COLUNAS_QUADRO_KANBAN.map((col) => ({
+                valor: col.id,
+                rotulo: col.label,
               }))}
               align="end"
               className="h-7 w-auto rounded-full font-semibold border-border-strong bg-surface shrink-0"

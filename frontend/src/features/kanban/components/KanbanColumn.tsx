@@ -2,17 +2,17 @@ import { memo } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { ObraKanbanCard } from "../types/kanban";
 import type { Material } from "@/shared/types/materiais";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { ColunaKanbanId } from "@/shared/constants/kanbanStatus";
 import KanbanCard from "./KanbanCard";
 import { cn } from "@/shared/lib/utils";
 
 interface KanbanColumnProps {
-  id: StatusObra;
+  id: ColunaKanbanId;
   title: string;
   badge?: string | null;
   cards: ObraKanbanCard[];
   onSelectCard?: (card: ObraKanbanCard) => void;
-  onMoverCard?: (card: ObraKanbanCard, novoStatus: StatusObra) => void;
+  onMoverCard?: (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => void;
   headerAction?: React.ReactNode;
   isDestinoValido?: boolean;
   isDestinoInvalido?: boolean;
@@ -44,7 +44,7 @@ export default memo(function KanbanColumn({
       ref={setNodeRef}
       data-column-id={id}
       className={cn(
-        "flex flex-col bg-surface-subtle rounded-xl p-2 transition-colors border border-border-subtle w-full min-w-[254px]",
+        "flex flex-col bg-surface-subtle rounded-xl p-2 transition-colors border border-border-subtle w-full min-w-[248px]",
         !isVisivelMobile && "hidden md:flex",
         isDestinoValido && "border-success/80 bg-success-light/40 ring-1 ring-success-border",
         isDestinoInvalido && "opacity-45 grayscale-[20%]",
@@ -56,13 +56,22 @@ export default memo(function KanbanColumn({
         <div className="flex items-center gap-1.5 min-w-0">
           <span aria-hidden="true" className={cn(
             "w-2 h-2 rounded-full shrink-0",
-            id === "Assistencia" ? "bg-warning" : "bg-info"
+            id === "Assistencia"
+              ? "bg-warning"
+              : id === "AssistenciaConcluida"
+              ? "bg-success"
+              : "bg-info"
           )} />
           <h3 className="font-semibold text-foreground-secondary text-xs tracking-tight truncate" title={title}>
             {title}
           </h3>
           {badge && (
-            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-warning-light text-warning border border-warning-border shrink-0">
+            <span className={cn(
+              "text-[9px] font-bold px-1.5 py-0.5 rounded-md border shrink-0",
+              id === "AssistenciaConcluida"
+                ? "bg-success-light text-success border-success-border"
+                : "bg-warning-light text-warning border-warning-border"
+            )}>
               {badge}
             </span>
           )}

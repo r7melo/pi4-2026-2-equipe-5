@@ -19,6 +19,8 @@ function obterMetaEvento(tipoAcao: string): {
   switch (tipoAcao) {
     case "MudancaStatus":
       return { label: "Etapa", dot: "bg-info", variante: "info" };
+    case "MudancaSubStatus":
+      return { label: "Pós-obra", dot: "bg-success", variante: "success" };
     case "Equipe":
       return { label: "Equipe", dot: "bg-accent", variante: "accent" };
     case "Material":
@@ -113,6 +115,7 @@ export function AbaHistoricoObra({
                     ManutencaoConcluida: "Manutenção concluída",
                     AlteracaoFinanceira: "Dados financeiros atualizados",
                     MudancaStatus: "Status atualizado",
+                    MudancaSubStatus: "Sub-status pós-obra atualizado",
                   }[h.tipoAcao ?? ""] ?? "Alteração registrada")}
                 </p>
               )}

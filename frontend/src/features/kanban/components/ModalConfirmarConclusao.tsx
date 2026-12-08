@@ -2,10 +2,12 @@ import { CheckCircle2, AlertTriangle } from "lucide-react";
 import { Modal } from "@/shared/components/ui/Modal";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import { Button } from "@/shared/components/ui/Button";
+import type { SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 import type { ObraKanbanCard } from "../types/kanban";
 
 interface ModalConfirmarConclusaoProps {
   obra: ObraKanbanCard | null;
+  destinoSubStatus?: SubStatusPosObra | null;
   isOpen: boolean;
   onClose: () => void;
   onConfirmar: () => void;
@@ -14,12 +16,15 @@ interface ModalConfirmarConclusaoProps {
 
 export default function ModalConfirmarConclusao({
   obra,
+  destinoSubStatus = null,
   isOpen,
   onClose,
   onConfirmar,
   isLoading,
 }: ModalConfirmarConclusaoProps) {
   if (!obra) return null;
+
+  const paraAssistenciaConcluida = destinoSubStatus === "AssistenciaConcluida";
 
   return (
     <Modal
@@ -36,7 +41,16 @@ export default function ModalConfirmarConclusao({
           titulo={<span className="text-xs">Finalização da Obra: {obra.clienteNome}</span>}
           className="rounded-xl"
         >
-          Ao confirmar, a obra será marcada como <strong>Concluída</strong>. O sistema tentará notificar o cliente por e-mail, se houver um endereço cadastrado. A conclusão será mantida mesmo se o envio falhar.
+          {paraAssistenciaConcluida ? (
+            <>
+              Ao confirmar, a obra será marcada como <strong>Concluída</strong> e posicionada em{" "}
+              <strong>Assistência Técnica Concluída</strong>. O sistema tentará notificar o cliente por e-mail, se houver um endereço cadastrado.
+            </>
+          ) : (
+            <>
+              Ao confirmar, a obra será marcada como <strong>Concluída</strong>. O sistema tentará notificar o cliente por e-mail, se houver um endereço cadastrado. A conclusão será mantida mesmo se o envio falhar.
+            </>
+          )}
         </AlertBanner>
 
         <AlertBanner

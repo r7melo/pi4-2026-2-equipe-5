@@ -27,8 +27,8 @@ export function cadastrarObraCenario(valor: unknown, usuario: { id: number; nome
   const excluidas = lerDadosCenario<Record<number, unknown>>("mock_excluidas_v1");
   const id = Math.max(300, ...obras.map(o => o.id), ...Object.keys(excluidas).map(Number)) + 1;
   const descricaoLimpa = dados.descricao?.trim() || undefined;
-  const detalhe: ObraDetalhe = { id, status: "MaterialComprado", ...dados, descricao: descricaoLimpa, cliente: { id: cliente.id, nome: cliente.nome, cidade: cliente.cidade }, pagamento: { id, prazoContratualDias: dados.prazoContratualDias }, dataInicioReal: null, dataFimReal: null };
-  const card: ObraCard = { id, status: detalhe.status, clienteNome: cliente.nome, cidade: cliente.cidade, categoria: dados.categoria, quantidadePaineis: dados.quantidadePaineis, dataFimEstimada: dados.dataFimEstimada, endereco: dados.endereco, observacoes: descricaoLimpa, prazoContratualDias: dados.prazoContratualDias, atualizadoPor: usuario.nome };
+  const detalhe: ObraDetalhe = { id, status: "MaterialComprado", subStatusPosObra: null, ...dados, descricao: descricaoLimpa, cliente: { id: cliente.id, nome: cliente.nome, cidade: cliente.cidade }, pagamento: { id, prazoContratualDias: dados.prazoContratualDias }, dataInicioReal: null, dataFimReal: null };
+  const card: ObraCard = { id, status: detalhe.status, subStatusPosObra: null, clienteNome: cliente.nome, cidade: cliente.cidade, categoria: dados.categoria, quantidadePaineis: dados.quantidadePaineis, dataFimEstimada: dados.dataFimEstimada, endereco: dados.endereco, observacoes: descricaoLimpa, prazoContratualDias: dados.prazoContratualDias, atualizadoPor: usuario.nome };
   salvarObrasArmazenadas([card, ...obras]);
   const detalhes = lerDadosCenario<Record<number, ObraDetalhe>>("mock_detalhes_v1");
   detalhes[id] = detalhe; salvarDadosCenario("mock_detalhes_v1", detalhes);
@@ -44,13 +44,20 @@ export function editarDetalheCenario(id: number, dados: EditarObraPayload): Obra
   salvarObrasArmazenadas(obterObrasArmazenadas().map(o => o.id !== id ? o : Object.assign({}, o, { categoria: dados.categoria ?? o.categoria, quantidadePaineis: dados.quantidadePaineis ?? o.quantidadePaineis, cidade: dados.cidade ?? o.cidade, endereco: dados.endereco ?? o.endereco, observacoes: dados.descricao ?? o.observacoes, dataFimEstimada: proximo.dataFimEstimada, prazoContratualDias: proximo.pagamento.prazoContratualDias })));
   return proximo;
 }
-export function registrarDatasReais(id: number, status: ObraDetalhe["status"]): void {
+export function registrarDatasReais(id: number, status: ObraDetalhe["status"], subStatusPosObra?: ObraDetalhe["subStatusPosObra"]): void {
   const detalhes = lerDadosCenario<Record<number, ObraDetalhe>>("mock_detalhes_v1");
   const detalhe = detalhes[id];
+  if (!detalhe) return;
   const hoje = dataLocalCenario();
   detalhe.status = status;
-  if (status === "EmAndamento") { detalhe.dataInicioReal ??= hoje; detalhe.dataFimReal = null; }
-  if (status === "Concluido") { detalhe.dataInicioReal ??= hoje; detalhe.dataFimReal = hoje; }
+  detalhe.subStatusPosObra = subStatusPosObra ?? null;
+  if (status === "Concluido") {
+    detalhe.dataInicioReal ??= hoje;
+    detalhe.dataFimReal ??= hoje;
+  } else {
+    if (status === "EmAndamento") detalhe.dataInicioReal ??= hoje;
+    detalhe.dataFimReal = null;
+  }
   salvarDadosCenario("mock_detalhes_v1", detalhes);
-  salvarObrasArmazenadas(obterObrasArmazenadas().map(o => o.id !== id ? o : Object.assign({}, o, { ...(detalhe.dataFimReal ? { dataFimReal: detalhe.dataFimReal } : { dataFimReal: undefined }) })));
+  salvarObrasArmazenadas(obterObrasArmazenadas().map(o => o.id !== id ? o : Object.assign({}, o, { subStatusPosObra: detalhe.subStatusPosObra, ...(detalhe.dataFimReal ? { dataFimReal: detalhe.dataFimReal } : { dataFimReal: undefined }) })));
 }

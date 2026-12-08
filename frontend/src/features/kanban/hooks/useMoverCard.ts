@@ -8,11 +8,12 @@ import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import { toast } from "sonner";
 import { moverStatusObra } from "../services/kanban";
 import type { ListaObrasKanban } from "../types/kanban";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 
 interface MoverCardVariables {
   cardId: number | string;
   novoStatus: StatusObra;
+  subStatusPosObra?: SubStatusPosObra | null;
   observacao?: string;
   epochInicio?: number;
 }
@@ -28,10 +29,10 @@ export function useMoverCard() {
 
   const moverMutation = useMutation({
     mutationKey: ["obras"],
-    mutationFn: async ({ cardId, novoStatus, observacao }: MoverCardVariables, sessao) => {
-      return moverStatusObra(Number(cardId), novoStatus, observacao, sessao);
+    mutationFn: async ({ cardId, novoStatus, subStatusPosObra, observacao }: MoverCardVariables, sessao) => {
+      return moverStatusObra(Number(cardId), novoStatus, observacao, sessao, subStatusPosObra);
     },
-    onMutate: async ({ cardId, novoStatus, epochInicio }, _contexto, sessao) => {
+    onMutate: async ({ cardId, novoStatus, subStatusPosObra, epochInicio }, _contexto, sessao) => {
       invalidarConclusoes();
       const epochOperacao = epochInicio ?? lerEpoch();
       // Cancela queries ativas para evitar sobrescrever a atualização otimista
@@ -46,7 +47,9 @@ export function useMoverCard() {
         queryClient.setQueryData<ListaObrasKanban>(["obras"], {
           ...previousObras,
           itens: previousObras.itens.map((obra) =>
-            String(obra.id) === String(cardId) ? { ...obra, status: novoStatus } : obra
+            String(obra.id) === String(cardId)
+              ? { ...obra, status: novoStatus, subStatusPosObra: subStatusPosObra ?? null }
+              : obra
           ),
         });
       }

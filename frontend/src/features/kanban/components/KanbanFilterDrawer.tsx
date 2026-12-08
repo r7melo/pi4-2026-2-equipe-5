@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
 import { SelectCampo, type OpcaoSelect } from "@/shared/components/ui/SelectCampo";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
-import { COLUNAS_KANBAN, type StatusObra } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_QUADRO_KANBAN, type ColunaKanbanId } from "@/shared/constants/kanbanStatus";
 import { STATUS_LOGISTICO_OPERACIONAIS } from "@/shared/constants/statusLogistico";
 import { cn } from "@/shared/lib/utils";
 import type { AlocacaoFiltroKanban } from "../stores/useKanbanFilterStore";
@@ -16,8 +16,8 @@ import type { AlocacaoFiltroKanban } from "../stores/useKanbanFilterStore";
 interface KanbanFilterDrawerProps {
   categoriaFiltro: string;
   setCategoriaFiltro: (cat: string) => void;
-  statusFiltro?: "" | StatusObra;
-  setStatusFiltro?: (status: "" | StatusObra) => void;
+  statusFiltro?: "" | ColunaKanbanId;
+  setStatusFiltro?: (status: "" | ColunaKanbanId) => void;
   materialFiltro: string;
   setMaterialFiltro: (mat: string) => void;
   alocacaoFiltro?: AlocacaoFiltroKanban;
@@ -41,9 +41,9 @@ const OPCOES_CATEGORIA: ReadonlyArray<OpcaoSelect> = [
   ...CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat })),
 ];
 
-const OPCOES_ETAPA: ReadonlyArray<OpcaoSelect<"" | StatusObra>> = [
+const OPCOES_ETAPA: ReadonlyArray<OpcaoSelect<"" | ColunaKanbanId>> = [
   { valor: "", rotulo: "Todas" },
-  ...COLUNAS_KANBAN.map((col) => ({ valor: col.id, rotulo: col.label })),
+  ...COLUNAS_QUADRO_KANBAN.map((col) => ({ valor: col.id, rotulo: col.label })),
 ];
 
 const OPCOES_ETAPA_MATERIAL: ReadonlyArray<OpcaoSelect> = [
@@ -87,7 +87,7 @@ export function KanbanFilterDrawer({
   const [aberto, setAberto] = useState(false);
   const [prevAberto, setPrevAberto] = useState(false);
   const [rascunhoCategoria, setRascunhoCategoria] = useState(categoriaFiltro);
-  const [rascunhoStatus, setRascunhoStatus] = useState<"" | StatusObra>(statusFiltro);
+  const [rascunhoStatus, setRascunhoStatus] = useState<"" | ColunaKanbanId>(statusFiltro);
   const [rascunhoMaterial, setRascunhoMaterial] = useState(materialFiltro);
   const [rascunhoAlocacao, setRascunhoAlocacao] = useState<AlocacaoFiltroKanban>(alocacaoFiltro);
   const [rascunhoAtrasadas, setRascunhoAtrasadas] = useState(apenasAtrasadas);

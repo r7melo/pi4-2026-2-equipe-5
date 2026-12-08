@@ -1,10 +1,11 @@
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 
 export type CategoriaObra = "Residencial" | "Comercial";
 
 export interface ObraCard {
   id: number;
   status: StatusObra;
+  subStatusPosObra?: SubStatusPosObra | null;
   clienteNome: string;
   categoria: CategoriaObra;
   quantidadePaineis: number;
@@ -42,6 +43,7 @@ export interface ObraDetalhe {
   valorObra?: number;
   id: number;
   status: StatusObra;
+  subStatusPosObra?: SubStatusPosObra | null;
   dataInicioEstimada: string | null;
   dataFimEstimada: string | null;
   dataInicioReal?: string | null;

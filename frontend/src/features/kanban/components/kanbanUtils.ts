@@ -1,24 +1,30 @@
 import { dataCivilValida, diferencaDiasCivis } from "@/shared/lib/datas/civil";
 import { ErroTemporal } from "@/shared/lib/datas/instantes";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import {
+  resolverColunaKanban,
+  type ColunaKanbanId,
+  type StatusObra,
+} from "@/shared/constants/kanbanStatus";
 import type { Material, StatusLogistico } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "../types/kanban";
 import { STATUS_LOGISTICO_OPCOES, statusLogisticoValido } from "@/shared/constants/statusLogistico";
 
 export function agruparObrasPorStatus(
   obras: ObraKanbanCard[]
-): Record<StatusObra, ObraKanbanCard[]> {
-  const mapa: Record<StatusObra, ObraKanbanCard[]> = {
+): Record<ColunaKanbanId, ObraKanbanCard[]> {
+  const mapa: Record<ColunaKanbanId, ObraKanbanCard[]> = {
     MaterialComprado: [],
     NoDeposito: [],
     Separado: [],
     EmAndamento: [],
     Concluido: [],
     Assistencia: [],
+    AssistenciaConcluida: [],
   };
   for (const obra of obras) {
-    if (mapa[obra.status]) {
-      mapa[obra.status].push(obra);
+    const coluna = resolverColunaKanban(obra);
+    if (mapa[coluna]) {
+      mapa[coluna].push(obra);
     }
   }
   return mapa;
@@ -40,6 +46,7 @@ export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: stri
     obras.filter(
       (obra) =>
         obra.status !== "Concluido" ||
+        obra.subStatusPosObra != null ||
         !isObraConcluidaArquivada(conclusoes.get(obra.id), hojeCivil)
     )
   );
@@ -48,7 +55,7 @@ export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: stri
 export interface FiltrosKanbanBoard {
   busca: string;
   categoriaFiltro: string;
-  statusFiltro?: "" | StatusObra;
+  statusFiltro?: "" | ColunaKanbanId;
   materialFiltro: string;
   alocacaoFiltro?: "todas" | "alocada" | "sem_equipe";
   alocacoesAtivasSet?: Set<number>;
@@ -96,7 +103,7 @@ export function filtrarOrdenarObrasKanban(
       return false;
     }
 
-    if (filtros.statusFiltro && obra.status !== filtros.statusFiltro) {
+    if (filtros.statusFiltro && resolverColunaKanban(obra) !== filtros.statusFiltro) {
       return false;
     }
 
@@ -130,7 +137,7 @@ export function filtrarOrdenarObrasKanban(
       return false;
     }
 
-    if (obra.status === "Concluido" && !termo && !filtros.exibirArquivadas) {
+    if (obra.status === "Concluido" && obra.subStatusPosObra == null && !termo && !filtros.exibirArquivadas) {
       if (isObraConcluidaArquivada(conclusoes.get(obra.id), hojeCivil)) {
         return false;
       }

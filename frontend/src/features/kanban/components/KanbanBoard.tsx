@@ -13,14 +13,17 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { toast } from "sonner";
 import type { Material } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "../types/kanban";
 import type { DrawerKanbanSlotProps } from "../types/gavetaKanban";
 import {
-  COLUNAS_KANBAN,
-  TRANSICOES_VALIDAS,
+  COLUNAS_QUADRO_KANBAN,
+  obterDestinosLivres,
+  resolverColunaKanban,
+  resolverTransicaoColuna,
+  type ColunaKanbanId,
   type StatusObra,
+  type SubStatusPosObra,
 } from "@/shared/constants/kanbanStatus";
 import KanbanColumn from "./KanbanColumn";
 import KanbanCardOverlay from "./KanbanCardOverlay";
@@ -50,9 +53,14 @@ interface KanbanBoardProps {
   onRecarregarMateriais?: () => void;
 }
 
+interface ConclusaoPendente {
+  card: ObraKanbanCard;
+  destinoSubStatus: SubStatusPosObra | null;
+}
+
 const MAPA_MATERIAIS_VAZIO = new Map<number, Material[]>();
 
-const STATUS_TODOS: StatusObra[] = [...COLUNAS_KANBAN.map((c) => c.id)];
+const COLUNAS_TODAS: ColunaKanbanId[] = [...COLUNAS_QUADRO_KANBAN.map((c) => c.id)];
 
 export default function KanbanBoard({
   obras,
@@ -79,10 +87,15 @@ export default function KanbanBoard({
   const setExibirArquivadas = useKanbanFilterStore((s) => s.setExibirArquivadas);
 
   const [activeCard, setActiveCard] = useState<ObraKanbanCard | null>(null);
-  const [initialContainer, setInitialContainer] = useState<StatusObra | null>(null);
-  const [drawerCard, setDrawerCard] = useState<ObraKanbanCard | null>(null);
-  const [obraParaConcluir, setObraParaConcluir] = useState<ObraKanbanCard | null>(null);
-  const [colunaMobileAtiva, setColunaMobileAtiva] = useState<StatusObra>("MaterialComprado");
+  const [initialContainer, setInitialContainer] = useState<ColunaKanbanId | null>(null);
+  const [drawerObraId, setDrawerObraId] = useState<number | null>(null);
+  const [conclusaoPendente, setConclusaoPendente] = useState<ConclusaoPendente | null>(null);
+  const [colunaMobileAtiva, setColunaMobileAtiva] = useState<ColunaKanbanId>("MaterialComprado");
+
+  const drawerCard = useMemo(
+    () => (drawerObraId == null ? null : obras.find((o) => o.id === drawerObraId) ?? null),
+    [obras, drawerObraId]
+  );
 
   const { lerEpoch, podeInteragir } = useModoDisplay();
   const epochRender = lerEpoch();
@@ -95,7 +108,7 @@ export default function KanbanBoard({
   }, []);
   const handleSelectCard = useCallback((card: ObraKanbanCard) => {
     if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender)) return;
-    setDrawerCard(card);
+    setDrawerObraId(card.id);
   }, [somenteLeitura, podeInteragir, epochRender]);
 
   const moverCardMutation = useMoverCard();
@@ -109,15 +122,15 @@ export default function KanbanBoard({
     })
   );
 
-  // Destinos válidos calculados dinamicamente durante o arraste (UX-07)
+  // Destinos livres calculados dinamicamente durante o arraste
   const destinosValidos = useMemo(() => {
     if (!activeCard) return [];
-    return TRANSICOES_VALIDAS[activeCard.status] || [];
+    return obterDestinosLivres(resolverColunaKanban(activeCard));
   }, [activeCard]);
 
   const totalArquivadasConcluidas = useMemo(() => {
     return obras.filter((o) => {
-      if (o.status !== "Concluido") return false;
+      if (o.status !== "Concluido" || o.subStatusPosObra != null) return false;
       return isObraConcluidaArquivada(conclusoes.get(o.id), hojeCivil);
     }).length;
   }, [obras, hojeCivil, conclusoes]);
@@ -157,7 +170,7 @@ export default function KanbanBoard({
     ]
   );
 
-  const [itensColunas, setItensColunas] = useState<Record<StatusObra, ObraKanbanCard[]>>(() =>
+  const [itensColunas, setItensColunas] = useState<Record<ColunaKanbanId, ObraKanbanCard[]>>(() =>
     agruparObrasPorStatus(obrasFiltradas)
   );
 
@@ -185,8 +198,8 @@ export default function KanbanBoard({
     setEpochAplicado(epochRender);
     setActiveCard(null);
     setInitialContainer(null);
-    setDrawerCard(null);
-    setObraParaConcluir(null);
+    setDrawerObraId(null);
+    setConclusaoPendente(null);
     setItensColunas(agruparObrasPorStatus(obrasFiltradas));
   }
   useLayoutEffect(() => {
@@ -200,15 +213,17 @@ export default function KanbanBoard({
     if (activeCard || isDroppingRef.current) return;
 
     setItensColunas((prev) => {
-      const mudou = STATUS_TODOS.some((status) => {
-        const novosCards = obrasFiltradas.filter((o) => o.status === status);
-        const cardsAtuais = prev[status] || [];
+      const mudou = COLUNAS_TODAS.some((coluna) => {
+        const novosCards = obrasFiltradas.filter((o) => resolverColunaKanban(o) === coluna);
+        const cardsAtuais = prev[coluna] || [];
         if (novosCards.length !== cardsAtuais.length) return true;
         return novosCards.some((c, i) => {
           const atual = cardsAtuais[i];
           if (!atual || c.id !== atual.id) return true;
           return (
             c !== atual ||
+            c.status !== atual.status ||
+            c.subStatusPosObra !== atual.subStatusPosObra ||
             c.clienteNome !== atual.clienteNome ||
             c.valorTotal !== atual.valorTotal ||
             c.quantidadePaineis !== atual.quantidadePaineis ||
@@ -227,14 +242,14 @@ export default function KanbanBoard({
   }, [obrasFiltradas, activeCard]);
 
   const findContainer = useCallback(
-    (id: string | number): StatusObra | null => {
+    (id: string | number): ColunaKanbanId | null => {
       const strId = String(id);
-      if (STATUS_TODOS.includes(strId as StatusObra)) {
-        return strId as StatusObra;
+      if (COLUNAS_TODAS.includes(strId as ColunaKanbanId)) {
+        return strId as ColunaKanbanId;
       }
-      for (const status of STATUS_TODOS) {
-        if (itensColunas[status]?.some((c) => String(c.id) === strId)) {
-          return status;
+      for (const coluna of COLUNAS_TODAS) {
+        if (itensColunas[coluna]?.some((c) => String(c.id) === strId)) {
+          return coluna;
         }
       }
       return null;
@@ -249,7 +264,7 @@ export default function KanbanBoard({
     if (card) {
       dragEpochRef.current = epochRender;
       setActiveCard(card);
-      setInitialContainer(card.status);
+      setInitialContainer(resolverColunaKanban(card));
     }
   };
 
@@ -262,16 +277,23 @@ export default function KanbanBoard({
     restaurarEstadoOficial();
   };
 
-  // Execução da movimentação de status na API e no estado otimista
+  // Execução da movimentação de status/sub-status na API e no estado otimista
   const executarMudancaStatus = useCallback(
-    (card: ObraKanbanCard, novoStatus: StatusObra) => {
+    (card: ObraKanbanCard, novoStatus: StatusObra, subStatusPosObra: SubStatusPosObra | null) => {
       if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender)) return;
+      const cardAtualizado: ObraKanbanCard = {
+        ...card,
+        status: novoStatus,
+        subStatusPosObra,
+      };
+      const colunaDestino = resolverColunaKanban(cardAtualizado);
+
       setItensColunas((prev) => {
         const next = { ...prev };
-        for (const status of Object.keys(next) as StatusObra[]) {
-          next[status] = (next[status] || []).filter((c) => String(c.id) !== String(card.id));
+        for (const coluna of Object.keys(next) as ColunaKanbanId[]) {
+          next[coluna] = (next[coluna] || []).filter((c) => String(c.id) !== String(card.id));
         }
-        next[novoStatus] = [...(next[novoStatus] || []), { ...card, status: novoStatus }];
+        next[colunaDestino] = [...(next[colunaDestino] || []), cardAtualizado];
         return next;
       });
 
@@ -280,6 +302,7 @@ export default function KanbanBoard({
         {
           cardId: card.id,
           novoStatus,
+          subStatusPosObra,
           epochInicio: epochRender,
         },
         {
@@ -295,50 +318,54 @@ export default function KanbanBoard({
     [moverCardMutation, restaurarEstadoOficial, somenteLeitura, podeInteragir, epochRender]
   );
 
-  // Mover card acionado pela Gaveta da Obra (sem puxar o foco para o quadro atras do modal)
-  const handleMoverCardNaGaveta = useCallback(
-    (card: ObraKanbanCard, novoStatus: StatusObra) => {
+  const aplicarMovimentacaoColuna = useCallback(
+    (card: ObraKanbanCard, colunaDestino: ColunaKanbanId, focarQuadro: boolean) => {
       if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender)) return;
-      if (novoStatus === "Concluido") {
-        setObraParaConcluir(card);
+      const transicao = resolverTransicaoColuna(card.status, colunaDestino);
+      if (transicao.exigirConfirmacaoConclusao) {
+        setConclusaoPendente({ card, destinoSubStatus: transicao.subStatusPosObra });
         return;
       }
-      executarMudancaStatus(card, novoStatus);
+      if (focarQuadro) {
+        quadroRef.current?.focus({ preventScroll: true });
+      }
+      executarMudancaStatus(card, transicao.statusNovo, transicao.subStatusPosObra);
     },
     [executarMudancaStatus, somenteLeitura, podeInteragir, epochRender]
+  );
+
+  // Mover card acionado pela Gaveta da Obra (sem puxar o foco para o quadro atras do modal)
+  const handleMoverCardNaGaveta = useCallback(
+    (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => {
+      aplicarMovimentacaoColuna(card, colunaDestino, false);
+    },
+    [aplicarMovimentacaoColuna]
   );
 
   // Mover card acionado via menu acessível "Mover para..." (UX-09)
   const handleMoverCard = useCallback(
-    (card: ObraKanbanCard, novoStatus: StatusObra) => {
-      if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender)) return;
-      if (novoStatus === "Concluido") {
-        setObraParaConcluir(card);
-        return;
-      }
-      // O cartao muda de coluna e seu acionador e desmontado; o quadro permanece estavel.
-      quadroRef.current?.focus({ preventScroll: true });
-      executarMudancaStatus(card, novoStatus);
+    (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => {
+      aplicarMovimentacaoColuna(card, colunaDestino, true);
     },
-    [executarMudancaStatus, somenteLeitura, podeInteragir, epochRender]
+    [aplicarMovimentacaoColuna]
   );
 
   // Confirmação no diálogo de conclusão (RF-13 / UX-11)
   const handleConfirmarConclusao = useCallback(() => {
-    if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender) || !obraParaConcluir) return;
-    const card = obraParaConcluir;
-    setObraParaConcluir(null);
-    executarMudancaStatus(card, "Concluido");
-  }, [obraParaConcluir, executarMudancaStatus, somenteLeitura, podeInteragir, epochRender]);
+    if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender) || !conclusaoPendente) return;
+    const { card, destinoSubStatus } = conclusaoPendente;
+    setConclusaoPendente(null);
+    executarMudancaStatus(card, "Concluido", destinoSubStatus);
+  }, [conclusaoPendente, executarMudancaStatus, somenteLeitura, podeInteragir, epochRender]);
 
   const handleCancelarConclusao = useCallback(() => {
     if (!montadoRef.current || !podeInteragir(epochRender)) return;
-    setObraParaConcluir(null);
+    setConclusaoPendente(null);
     restaurarEstadoOficial();
   }, [restaurarEstadoOficial, podeInteragir, epochRender]);
 
   const handleFecharDrawer = useCallback(() => {
-    if (podeInteragir(epochRender)) setDrawerCard(null);
+    if (podeInteragir(epochRender)) setDrawerObraId(null);
   }, [podeInteragir, epochRender]);
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -364,30 +391,7 @@ export default function KanbanBoard({
       return;
     }
 
-    if (overContainer !== containerOrigem) {
-      const transicoesPermitidas = TRANSICOES_VALIDAS[containerOrigem] || [];
-      const transicaoValida = transicoesPermitidas.includes(overContainer);
-
-      const getStatusLabel = (status: StatusObra) =>
-        COLUNAS_KANBAN.find((c) => c.id === status)?.label || status;
-
-      // Validação estrita sem bypass de Administrador (CT-03)
-      if (!transicaoValida) {
-        toast.warning(
-          `Transição não permitida: de "${getStatusLabel(containerOrigem)}" para "${getStatusLabel(overContainer)}".`
-        );
-        restaurarEstadoOficial();
-        return;
-      }
-
-      // Interceptação mandatória ao mover para Concluído (RF-13 / UX-11)
-      if (overContainer === "Concluido") {
-        setObraParaConcluir(card);
-        return;
-      }
-
-      executarMudancaStatus(card, overContainer);
-    }
+    aplicarMovimentacaoColuna(card, overContainer, false);
   };
 
   const RenderDrawer = renderDrawer;
@@ -406,7 +410,7 @@ export default function KanbanBoard({
         {erroMateriais && <FeedbackErro mensagem="Não foi possível carregar os materiais de algumas obras." onTentarNovamente={() => onRecarregarMateriais?.()} />}
         {/* Seletor de Colunas para Telas Mobile */}
         <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2 custom-scrollbar">
-          {COLUNAS_KANBAN.map((col) => {
+          {COLUNAS_QUADRO_KANBAN.map((col) => {
             const ativo = colunaMobileAtiva === col.id;
             const totalColuna = (itensColunas[col.id] || []).length;
             return (
@@ -436,14 +440,15 @@ export default function KanbanBoard({
           })}
         </div>
 
-        {/* As 6 Colunas Operacionais Verticais com Grid Responsivo */}
+        {/* As 7 Colunas Operacionais Verticais com Grid Responsivo */}
         <div ref={quadroRef} data-kanban-board role="region" aria-label="Quadro de obras" tabIndex={-1} className="overflow-x-auto pb-4 custom-scrollbar outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-3 min-w-0 md:min-w-[1536px] items-start">
-            {COLUNAS_KANBAN.map((col) => {
+          <div className="grid grid-cols-1 md:grid-cols-7 gap-3 min-w-0 md:min-w-[1792px] items-start">
+            {COLUNAS_QUADRO_KANBAN.map((col) => {
               const cardsDaColuna = itensColunas[col.id] || [];
+              const colunaOrigem = activeCard ? resolverColunaKanban(activeCard) : null;
               const isDestinoValido = activeCard ? destinosValidos.includes(col.id) : false;
               const isDestinoInvalido = Boolean(
-                activeCard && !destinosValidos.includes(col.id) && col.id !== activeCard.status
+                activeCard && !destinosValidos.includes(col.id) && col.id !== colunaOrigem
               );
 
               return (
@@ -499,9 +504,14 @@ export default function KanbanBoard({
               renderizarAcoesObra={renderizarAcoesObra}
             />
           ) : null}
-          <ModalConfirmarConclusao obra={obraParaConcluir} isOpen={Boolean(obraParaConcluir)}
-            onClose={handleCancelarConclusao} onConfirmar={handleConfirmarConclusao}
-            isLoading={moverCardMutation.isPending} />
+          <ModalConfirmarConclusao
+            obra={conclusaoPendente?.card ?? null}
+            destinoSubStatus={conclusaoPendente?.destinoSubStatus ?? null}
+            isOpen={Boolean(conclusaoPendente)}
+            onClose={handleCancelarConclusao}
+            onConfirmar={handleConfirmarConclusao}
+            isLoading={moverCardMutation.isPending}
+          />
         </>
       )}
     </DndContext>

@@ -14,7 +14,10 @@ export function useConclusoesKanban(obras: ObraKanbanCard[]) {
   const { epoch } = useModoDisplay();
   const mutando = useIsMutating({ mutationKey: ["obras"] }) > 0;
   const atualizando = useIsFetching({ queryKey: ["obras"] }) > 0;
-  const candidatas = obras.filter(obra => obra.status === "Concluido").map(obra => obra.id).sort((a, b) => a - b);
+  const candidatas = obras
+    .filter(obra => obra.status === "Concluido" && obra.subStatusPosObra == null)
+    .map(obra => obra.id)
+    .sort((a, b) => a - b);
   useEffect(() => { invalidarConclusoes(); }, [obras]);
   useEffect(() => {
     const visivel = () => { if (document.visibilityState === "visible") invalidarConclusoes(); };

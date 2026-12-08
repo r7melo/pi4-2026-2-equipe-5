@@ -13,7 +13,12 @@ import { useDraggable } from "@dnd-kit/core";
 import { MoreVertical, ArrowRight, Lock } from "lucide-react";
 import type { ObraKanbanCard } from "../types/kanban";
 import type { Material } from "@/shared/types/materiais";
-import { TRANSICOES_VALIDAS, COLUNAS_KANBAN, type StatusObra } from "@/shared/constants/kanbanStatus";
+import {
+  COLUNAS_QUADRO_KANBAN,
+  obterDestinosLivres,
+  resolverColunaKanban,
+  type ColunaKanbanId,
+} from "@/shared/constants/kanbanStatus";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { cn } from "@/shared/lib/utils";
 import { calcularStatusGargalo } from "./kanbanUtils";
@@ -22,7 +27,7 @@ import { KanbanCardVisual } from "./KanbanCardVisual";
 interface KanbanCardProps {
   card: ObraKanbanCard;
   onSelect?: (card: ObraKanbanCard) => void;
-  onMover?: (card: ObraKanbanCard, novoStatus: StatusObra) => void;
+  onMover?: (card: ObraKanbanCard, colunaDestino: ColunaKanbanId) => void;
   materiaisObra?: Material[];
   somenteLeitura?: boolean;
 }
@@ -57,13 +62,16 @@ export default memo(function KanbanCard({
   const isFinanceiro = perfil === "Financeiro";
   const canDrag = !somenteLeitura && !isFinanceiro && (perfil === "Administrador" || perfil === "Engenharia");
 
+  const colunaAtual = resolverColunaKanban(card);
+  const rotuloColunaAtual = COLUNAS_QUADRO_KANBAN.find((c) => c.id === colunaAtual)?.label ?? colunaAtual;
+
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: String(card.id),
     disabled: !canDrag,
     data: {
       type: "item",
       card,
-      containerId: card.status,
+      containerId: colunaAtual,
     },
   });
 
@@ -82,8 +90,8 @@ export default memo(function KanbanCard({
   }, [materiaisObra]);
 
   const proximosStatusValidos = useMemo(() => {
-    return TRANSICOES_VALIDAS[card.status] || [];
-  }, [card.status]);
+    return obterDestinosLivres(colunaAtual);
+  }, [colunaAtual]);
 
   const cardAtivavel = !somenteLeitura && podeInteragir(epochRender);
 
@@ -92,7 +100,7 @@ export default memo(function KanbanCard({
       ref={setNodeRef}
       style={style}
       onKeyDownCapture={e => { if (e.key === "Escape" && menuMoverAberto) { e.preventDefault(); e.stopPropagation(); setMenuMoverAberto(false); e.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus(); } }}
-      data-status={card.status}
+      data-status={colunaAtual}
       data-card-id={card.id}
       {...(canDrag ? attributes : {})}
       {...(canDrag ? listeners : {})}
@@ -116,7 +124,7 @@ export default memo(function KanbanCard({
         !somenteLeitura && isDragging && "shadow-xl border-info ring-2 ring-info/20"
       )}
     >
-      {cardAtivavel && <button type="button" aria-label={`Obra ${card.id}: ${card.clienteNome} - Etapa ${card.status}`}
+      {cardAtivavel && <button type="button" aria-label={`Obra ${card.id}: ${card.clienteNome} - Etapa ${rotuloColunaAtual}`}
         onClick={handleCardClick} className="absolute inset-0 z-0 rounded-lg cursor-pointer" />}
       <div className="relative pointer-events-none">
       <KanbanCardVisual
@@ -154,7 +162,7 @@ export default memo(function KanbanCard({
 
                 <DropdownMenuContent
                   align="end"
-                  className="w-44"
+                  className="min-w-44 w-max"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -163,7 +171,7 @@ export default memo(function KanbanCard({
                       Mover para
                     </DropdownMenuLabel>
                     {proximosStatusValidos.map((st) => {
-                      const labelDest = COLUNAS_KANBAN.find((c) => c.id === st)?.label || st;
+                      const labelDest = COLUNAS_QUADRO_KANBAN.find((c) => c.id === st)?.label || st;
                       return (
                         <DropdownMenuItem
                           key={st}

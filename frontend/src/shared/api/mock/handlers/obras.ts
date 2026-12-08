@@ -3,8 +3,8 @@ import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import type MockAdapter from "axios-mock-adapter";
 import { extrairQueryParams, extrairDados } from "../core/http";
 import { obterObrasArmazenadas, atualizarStatusObraArmazenada } from "../dados/obras";
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
-import { TRANSICOES_VALIDAS, COLUNAS_KANBAN } from "@/shared/constants/kanbanStatus";
+import type { StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_KANBAN } from "@/shared/constants/kanbanStatus";
 import { adicionarHistoricoArmazenado } from "../dados/registros";
 import type { EditarObraPayload } from "@/shared/types/obras";
 import { obterProgramacoesArmazenadas } from "../dados/programacoes";
@@ -72,10 +72,17 @@ export function registrarObras(mock: MockAdapter): void {
 
       const match = config.url?.match(/\/obras\/(\d+)\/status/);
       const id = match ? Number(match[1]) : 0;
-      const { statusNovo, observacao } = extrairDados<{ statusNovo?: StatusObra; observacao?: string }>(config.data);
+      const { statusNovo, subStatusPosObra, observacao } = extrairDados<{
+        statusNovo?: StatusObra;
+        subStatusPosObra?: SubStatusPosObra | null;
+        observacao?: string;
+      }>(config.data);
   
-      if (!statusNovo) {
-        return [400, { error: { code: "MISSING_STATUS", message: "Novo status não informado" } }];
+      if (!statusNovo || !COLUNAS_KANBAN.some((c) => c.id === statusNovo)) {
+        return [400, { error: { code: "MISSING_STATUS", message: "Novo status inválido ou não informado" } }];
+      }
+      if (subStatusPosObra != null && subStatusPosObra !== "Assistencia" && subStatusPosObra !== "AssistenciaConcluida") {
+        return [400, { error: { code: "INVALID_SUBSTATUS", message: "Sub-status pós-obra inválido" } }];
       }
   
       const obrasAntes = obterObrasArmazenadas();
@@ -86,38 +93,40 @@ export function registrarObras(mock: MockAdapter): void {
       }
   
       const statusAnterior = obraAntes.status;
+      const subStatusEfetivo: SubStatusPosObra | null = statusNovo === "Concluido" ? (subStatusPosObra ?? null) : null;
+      const apenasSubStatus = statusAnterior === "Concluido" && statusNovo === "Concluido";
+      const transicaoParaConclusao = statusAnterior !== "Concluido" && statusNovo === "Concluido";
   
-      // Validação canônica estrita das transições permitidas (04-regras-negocio.md / Seção 2)
-      const permitidos = TRANSICOES_VALIDAS[statusAnterior] || [];
-      if (!permitidos.includes(statusNovo)) {
-        const getLabel = (s: StatusObra) => COLUNAS_KANBAN.find((c) => c.id === s)?.label || s;
-        const permitidosLabels = permitidos.map(getLabel).join(", ") || "Nenhum";
-        return [
-          400,
-          {
-            error: {
-              code: "INVALID_STATUS_TRANSITION",
-              message: `Transição não permitida: de "${getLabel(statusAnterior)}" para "${getLabel(statusNovo)}". Próximos status válidos: ${permitidosLabels}.`,
-            },
-          },
-        ];
-      }
-  
-      const obraAtualizada = atualizarStatusObraArmazenada(id, statusNovo, operador.nome);
-      registrarDatasReais(id, statusNovo);
+      const obraAtualizada = atualizarStatusObraArmazenada(id, statusNovo, operador.nome, subStatusEfetivo);
+      registrarDatasReais(id, statusNovo, subStatusEfetivo);
   
       if (!obraAtualizada) {
         return [404, { error: { code: "OBRA_NOT_FOUND", message: `Obra ${id} não encontrada` } }];
       }
   
-      // Registra evento formal de histórico (paridade com Rota #7 / Rota #10)
-      adicionarHistoricoArmazenado(
-        id,
-        statusAnterior,
-        statusNovo,
-        observacao || `Status alterado de ${statusAnterior} para ${statusNovo}.`,
-        { id: operador.id, nome: operador.nome }
-      );
+      if (apenasSubStatus) {
+        const rotuloSubStatus = subStatusEfetivo === "Assistencia"
+          ? "Assistência Técnica"
+          : subStatusEfetivo === "AssistenciaConcluida"
+          ? "Assistência Técnica Concluída"
+          : "Concluído";
+        adicionarHistoricoArmazenado(
+          id,
+          null,
+          null,
+          observacao || `Pós-obra atualizado para ${rotuloSubStatus}.`,
+          { id: operador.id, nome: operador.nome },
+          "MudancaSubStatus"
+        );
+      } else {
+        adicionarHistoricoArmazenado(
+          id,
+          statusAnterior,
+          statusNovo,
+          observacao || `Status alterado de ${statusAnterior} para ${statusNovo}.`,
+          { id: operador.id, nome: operador.nome }
+        );
+      }
   
       return [
         200,
@@ -125,8 +134,9 @@ export function registrarObras(mock: MockAdapter): void {
           id,
           statusAnterior,
           statusNovo,
+          subStatusPosObra: subStatusEfetivo,
           dataAlteracao: new Date().toISOString(),
-          emailNotificacaoEnviado: statusNovo === "Concluido",
+          emailNotificacaoEnviado: transicaoParaConclusao,
         },
       ];
     } catch {
