@@ -61,17 +61,17 @@ SELECT setval('usuario_id_seq', (SELECT MAX(id) FROM usuario));
 INSERT INTO equipe_instalador (id_equipe, id_usuario) VALUES
 (1, 8), (2, 9), (3, 5), (4, 11), (5, 12), (6, 13), (7, 14), (8, 15), (9, 16), (10, 17);
 
-INSERT INTO obra (id, status, categoria, quantidade_paineis, data_inicio_estimada, data_fim_estimada, data_inicio_real, data_fim_real, id_cliente, quantidade_inversores, endereco) VALUES
-(301, 'MaterialComprado', 'Comercial', 45, '2026-09-20', '2026-10-06', NULL, NULL, 1, 2, 'Rua Alfa, 101'),
-(302, 'MaterialComprado', 'Comercial', 120, '2026-10-01', '2026-10-25', NULL, NULL, 2, 6, 'Rua Industrial, 202'),
-(303, 'NoDeposito', 'Residencial', 24, '2026-10-05', '2026-10-14', NULL, NULL, 3, 1, 'Rua Verde, 303'),
-(304, 'Separado', 'Comercial', 80, '2026-10-01', '2026-10-08', NULL, NULL, 4, 4, 'Estrada Rural, km 4'),
-(305, 'EmAndamento', 'Comercial', 96, '2026-09-25', '2026-10-02', '2026-09-26', NULL, 5, 5, 'Avenida Saúde, 505'),
-(306, 'EmAndamento', 'Residencial', 36, '2026-09-28', '2026-10-04', '2026-09-29', NULL, 6, 2, 'Rua das Flores, 606'),
-(307, 'Concluido', 'Comercial', 50, '2026-09-05', '2026-09-18', '2026-09-06', '2026-09-17', 7, 3, 'Avenida Alvorada, 707'),
-(308, 'Assistencia', 'Comercial', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8'),
-(309, 'NoDeposito', 'Comercial', 60, '2026-10-08', '2026-10-20', NULL, NULL, 9, 3, 'Rua Escolar, 909'),
-(310, 'MaterialComprado', 'Comercial', 200, '2026-10-15', '2026-11-10', NULL, NULL, 10, 10, 'Avenida Bela Vista, 1010');
+INSERT INTO obra (id, status, categoria, quantidade_paineis, data_inicio_estimada, data_fim_estimada, data_inicio_real, data_fim_real, id_cliente, quantidade_inversores, endereco, substatus_pos_conclusao) VALUES
+(301, 'MaterialComprado', 'Comercial', 45, '2026-09-20', '2026-10-06', NULL, NULL, 1, 2, 'Rua Alfa, 101', NULL),
+(302, 'MaterialComprado', 'Comercial', 120, '2026-10-01', '2026-10-25', NULL, NULL, 2, 6, 'Rua Industrial, 202', NULL),
+(303, 'NoDeposito', 'Residencial', 24, '2026-10-05', '2026-10-14', NULL, NULL, 3, 1, 'Rua Verde, 303', NULL),
+(304, 'Separado', 'Comercial', 80, '2026-10-01', '2026-10-08', NULL, NULL, 4, 4, 'Estrada Rural, km 4', NULL),
+(305, 'EmAndamento', 'Comercial', 96, '2026-09-25', '2026-10-02', '2026-09-26', NULL, 5, 5, 'Avenida Saúde, 505', NULL),
+(306, 'EmAndamento', 'Residencial', 36, '2026-09-28', '2026-10-04', '2026-09-29', NULL, 6, 2, 'Rua das Flores, 606', NULL),
+(307, 'Concluido', 'Comercial', 50, '2026-09-05', '2026-09-18', '2026-09-06', '2026-09-17', 7, 3, 'Avenida Alvorada, 707', NULL),
+(308, 'Concluido', 'Comercial', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8', 'AssistenciaTecnica'),
+(309, 'NoDeposito', 'Comercial', 60, '2026-10-08', '2026-10-20', NULL, NULL, 9, 3, 'Rua Escolar, 909', NULL),
+(310, 'MaterialComprado', 'Comercial', 200, '2026-10-15', '2026-11-10', NULL, NULL, 10, 10, 'Avenida Bela Vista, 1010', NULL);
 
 SELECT setval('obra_id_seq', (SELECT MAX(id) FROM obra));
 
@@ -79,19 +79,23 @@ UPDATE obra SET projeto_arquivo = 'projeto-demonstracao-301.pdf',
     instrucoes = 'Conferir o kit e o acesso ao telhado antes de iniciar. Fixar a estrutura antes dos paineis.'
 WHERE id = 301;
 
-INSERT INTO pagamento (id, data_confirmacao, prazo_contratual_dias, id_obra) VALUES
-(1,  '2026-09-15', 45, 301),
-(2,  '2026-09-20', 60, 302),
-(3,  '2026-09-28', 30, 303),
-(4,  '2026-09-18', 45, 304),
-(5,  '2026-09-10', 30, 305),
-(6,  '2026-09-22', 30, 306),
-(7,  '2026-08-20', 45, 307),
-(8,  '2026-10-01', 15, 308),
-(9,  '2026-09-30', 45, 309),
-(10, '2026-10-05', 90, 310);
+INSERT INTO pagamento (id, data_confirmacao, prazo_contratual_dias, id_obra, coluna_financeira) VALUES
+(1,  '2026-09-15', 45, 301, 'ObraComPagamentoEntrada'),
+(2,  '2026-09-20', 60, 302, 'ObraComPagamentoEntrada'),
+(3,  '2026-09-28', 30, 303, 'ObraComPagamentoEntrada'),
+(4,  '2026-09-18', 45, 304, 'ObraComPagamentoEntrada'),
+(5,  '2026-09-10', 30, 305, 'ObraComPagamentoEntrada'),
+(6,  '2026-09-22', 30, 306, 'ObraComPagamentoEntrada'),
+(7,  '2026-08-20', 45, 307, 'ObraComPagamentoEntrada'),
+(8,  '2026-10-01', 15, 308, 'ObraComPagamentoEntrada'),
+(9,  '2026-09-30', 45, 309, 'ObraComPagamentoEntrada'),
+(10, '2026-10-05', 90, 310, 'ObraComPagamentoEntrada');
 
 SELECT setval('pagamento_id_seq', (SELECT MAX(id) FROM pagamento));
+
+INSERT INTO pagamento_tag (id_pagamento, tag) VALUES
+(1, 'ContratoAssinado'), (1, 'Definitivo'),
+(2, 'ContratoAssinado'), (2, 'AnaliseCredito'), (2, 'AgEmissaoNF');
 
 INSERT INTO material (id, tipo, quantidade, status_logistico, id_obra, quantidade_utilizada, custo_unitario) VALUES
 (501, 'Painel Solar 550W', 45, 'EmTransito', 301, 0, 350.00),

@@ -13,16 +13,62 @@ DECLARE
     versao_atual BIGINT;
     restricao TEXT;
     categoria_invalida TEXT;
+    substatus_teste public.substatus_pos_conclusao_enum;
+    status_teste public.status_obra_enum;
     token_valido BYTEA := decode(repeat('11', 32), 'hex');
     token_expirado BYTEA := decode(repeat('22', 32), 'hex');
     token_revogado BYTEA := decode(repeat('33', 32), 'hex');
 BEGIN
+    IF EXISTS (SELECT 1 FROM public.obra WHERE status = 'Assistencia') OR
+       NOT EXISTS (SELECT 1 FROM public.obra WHERE id = 308 AND status = 'Concluido'
+                   AND substatus_pos_conclusao = 'AssistenciaTecnica') THEN
+        RAISE EXCEPTION 'Assistência legada não foi convertida para substatus';
+    END IF;
+    FOREACH substatus_teste IN ARRAY enum_range(NULL::public.substatus_pos_conclusao_enum) LOOP
+        UPDATE public.obra SET status = 'Concluido', substatus_pos_conclusao = substatus_teste
+        WHERE id = 301;
+        IF NOT EXISTS (SELECT 1 FROM public.obra WHERE id = 301
+                       AND status = 'Concluido' AND substatus_pos_conclusao = substatus_teste) THEN
+            RAISE EXCEPTION 'Substatus de conclusão não foi persistido: %', substatus_teste;
+        END IF;
+        FOREACH status_teste IN ARRAY enum_range(NULL::public.status_obra_enum) LOOP
+            IF status_teste = 'Concluido' THEN CONTINUE; END IF;
+            BEGIN
+                UPDATE public.obra SET status = status_teste WHERE id = 301;
+                RAISE EXCEPTION 'Substatus aceito fora de Concluido: % / %', status_teste, substatus_teste;
+            EXCEPTION WHEN check_violation THEN
+                GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+                IF restricao <> 'ck_obra_substatus_pos_conclusao' THEN RAISE; END IF;
+            END;
+        END LOOP;
+    END LOOP;
+    UPDATE public.obra SET status = 'MaterialComprado', substatus_pos_conclusao = NULL WHERE id = 301;
+
+    IF EXISTS (SELECT 1 FROM pg_constraint
+               WHERE (conrelid = 'public.equipe_integrante'::regclass AND conname = 'ex_instalador_periodo')
+                  OR (conrelid = 'public.programacao_obra'::regclass AND conname = 'ex_programacao_equipe_periodo')) THEN
+        RAISE EXCEPTION 'Ainda existem bloqueios de sobreposição no Gantt';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_index
+                   WHERE indexrelid = to_regclass('public.idx_equipe_integrante_usuario_periodo')
+                     AND indrelid = 'public.equipe_integrante'::regclass AND indisvalid AND NOT indisunique) THEN
+        RAISE EXCEPTION 'Índice de consulta de períodos do instalador ausente ou inválido';
+    END IF;
+
+    -- Valida os dez pagamentos legados/seed antes de testar nulabilidade em pagamento.id = 1.
+    IF (SELECT count(*) FROM public.pagamento WHERE id BETWEEN 1 AND 10
+        AND data_confirmacao IS NOT NULL AND coluna_financeira = 'ObraComPagamentoEntrada'
+        AND liberada_para_obra) <> 10 THEN
+        RAISE EXCEPTION 'Seed ou backfill financeiro incompatível com os pagamentos legados';
+    END IF;
+
     UPDATE public.pagamento SET data_confirmacao = NULL WHERE id = 1;
     IF NOT FOUND OR NOT EXISTS (
         SELECT 1 FROM public.pagamento WHERE id = 1 AND data_confirmacao IS NULL
     ) THEN
         RAISE EXCEPTION 'Pagamento não aceitou confirmação nula';
     END IF;
+    UPDATE public.pagamento SET data_confirmacao = DATE '2026-08-20' WHERE id = 1;
 
     INSERT INTO public.manutencao (descricao, id_obra, id_equipe)
     VALUES ('Manutenção sem equipe para teste', 301, NULL);
@@ -109,11 +155,11 @@ BEGIN
     VALUES (302, DATE '2030-01-10', DATE '2030-01-11') RETURNING id INTO programacao_b;
     INSERT INTO public.equipe_temporal (id_programacao, pessoas_previstas)
     VALUES (programacao_b, 2) RETURNING id INTO equipe_b;
-    BEGIN
-        INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (equipe_b, 8);
-        RAISE EXCEPTION 'Sobreposição na fronteira inclusiva foi aceita';
-    EXCEPTION WHEN exclusion_violation THEN NULL;
-    END;
+    INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (equipe_b, 8);
+    IF (SELECT count(*) FROM public.equipe_integrante
+        WHERE id_equipe IN (equipe_a, equipe_b) AND id_usuario = 8) <> 2 THEN
+        RAISE EXCEPTION 'Sobreposição na fronteira inclusiva não foi preservada';
+    END IF;
     BEGIN
         INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (equipe_b, 1);
         RAISE EXCEPTION 'Usuário que não é instalador foi aceito';
@@ -145,7 +191,6 @@ BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     UPDATE public.programacao_obra SET data_fim = DATE '2030-01-09' WHERE id = programacao_a;
     UPDATE public.equipe_integrante SET data_saida = DATE '2030-01-09' WHERE id_equipe = equipe_a;
-    INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (equipe_b, 8);
     SET CONSTRAINTS ALL IMMEDIATE;
 
     UPDATE public.obra SET excluida_em = clock_timestamp() WHERE id = 301;
@@ -177,5 +222,98 @@ BEGIN
     END IF;
 END;
 $testes$;
+
+DO $financeiro$
+DECLARE
+    indice TEXT;
+    restricao TEXT;
+BEGIN
+    -- O seed novo e o backfill legado devem manter os dez pagamentos confirmados.
+    IF (SELECT count(*) FROM public.pagamento WHERE id BETWEEN 1 AND 10
+        AND data_confirmacao IS NOT NULL AND coluna_financeira = 'ObraComPagamentoEntrada'
+        AND liberada_para_obra) <> 10 THEN
+        RAISE EXCEPTION 'Seed ou backfill financeiro incompatível com os pagamentos legados';
+    END IF;
+
+    INSERT INTO public.obra (id, id_cliente) VALUES (-167, 1), (-168, 1);
+    INSERT INTO public.pagamento
+        (id, id_obra, coluna_financeira, liberada_para_obra, prazo_contratual_dias)
+    VALUES (-167, -167, 'ObraComPagamentoEntrada', FALSE, 45);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.obra o JOIN public.pagamento p ON p.id_obra = o.id
+        WHERE o.id = -167 AND o.quantidade_paineis IS NULL AND o.endereco IS NULL
+          AND NOT p.liberada_para_obra AND p.coluna_financeira = 'ObraComPagamentoEntrada'
+          AND p.prazo_contratual_dias = 45
+    ) THEN
+        RAISE EXCEPTION 'Criação inicial pelo Financeiro incompatível';
+    END IF;
+
+    -- Os defaults devem permitir obra avulsa sem confirmação ou prazo contratual.
+    INSERT INTO public.pagamento (id, id_obra) VALUES (-168, -168);
+    IF NOT EXISTS (
+        SELECT 1 FROM public.pagamento WHERE id = -168
+          AND coluna_financeira = 'ObraAvulsa' AND liberada_para_obra
+          AND data_confirmacao IS NULL AND prazo_contratual_dias IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Criação de obra avulsa pela Engenharia incompatível';
+    END IF;
+
+    BEGIN
+        UPDATE public.obra SET quantidade_paineis = 0 WHERE id = -167;
+        RAISE EXCEPTION 'Quantidade de painéis zero aceita';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+        IF restricao <> 'obra_quantidade_paineis_check' THEN RAISE; END IF;
+    END;
+    BEGIN
+        UPDATE public.obra SET endereco = '   ' WHERE id = -167;
+        RAISE EXCEPTION 'Endereço em branco aceito';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+        IF restricao <> 'obra_endereco_check' THEN RAISE; END IF;
+    END;
+    BEGIN
+        UPDATE public.pagamento SET prazo_contratual_dias = 0 WHERE id = -167;
+        RAISE EXCEPTION 'Prazo contratual zero aceito';
+    EXCEPTION WHEN check_violation THEN
+        GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+        IF restricao <> 'pagamento_prazo_contratual_dias_check' THEN RAISE; END IF;
+    END;
+
+    INSERT INTO public.pagamento_tag (id_pagamento, tag)
+    SELECT p.id, t.tag FROM public.pagamento p
+    CROSS JOIN unnest(enum_range(NULL::public.tag_financeira_enum)) AS t(tag)
+    WHERE p.id IN (-167, -168);
+    IF (SELECT count(*) FROM public.pagamento_tag
+        WHERE id_pagamento IN (-167, -168) AND criado_em IS NOT NULL) <> 12 THEN
+        RAISE EXCEPTION 'Múltiplas tags por pagamento não foram persistidas';
+    END IF;
+    BEGIN
+        INSERT INTO public.pagamento_tag (id_pagamento, tag) VALUES (-167, 'ContratoAssinado');
+        RAISE EXCEPTION 'Tag duplicada no mesmo pagamento aceita';
+    EXCEPTION WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS restricao = CONSTRAINT_NAME;
+        IF restricao <> 'pagamento_tag_pkey' THEN RAISE; END IF;
+    END;
+
+    DELETE FROM public.pagamento WHERE id = -167;
+    IF EXISTS (SELECT 1 FROM public.pagamento_tag WHERE id_pagamento = -167) THEN
+        RAISE EXCEPTION 'Exclusão de pagamento não removeu suas tags';
+    END IF;
+    DELETE FROM public.obra WHERE id IN (-167, -168);
+    IF EXISTS (SELECT 1 FROM public.pagamento WHERE id = -168) OR
+       EXISTS (SELECT 1 FROM public.pagamento_tag WHERE id_pagamento = -168) THEN
+        RAISE EXCEPTION 'Exclusão de obra não removeu pagamento e tags em cascata';
+    END IF;
+
+    FOREACH indice IN ARRAY ARRAY['idx_pagamento_coluna_financeira',
+        'idx_pagamento_liberada_para_obra', 'idx_pagamento_tag_tag'] LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_index
+                       WHERE indexrelid = to_regclass('public.' || indice) AND indisvalid) THEN
+            RAISE EXCEPTION 'Índice financeiro ausente ou inválido: %', indice;
+        END IF;
+    END LOOP;
+END;
+$financeiro$;
 
 ROLLBACK;

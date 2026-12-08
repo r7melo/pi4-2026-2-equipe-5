@@ -1,140 +1,89 @@
 # Banco para as rotas do Backend 2
 
-O schema novo está em `database/01_schema.sql` e o seed em
-`database/02_seed.sql`. Em volume novo, os dois rodam automaticamente.
+**2º mapeamento — dezembro/2026 | PostgreSQL 16 | Entrega 3**
 
-Para volume antigo, a API aplica a migration pendente no startup e registra a
-versão e o checksum em `schema_migrations`. Bancos em que a migration já foi
-aplicada manualmente são reconhecidos e adotados pelo controle de versão. A
-migration preserva as antigas tabelas/tipos `homologacao` e `parecer_enum`.
+Contrato final após as Entregas 1 e 2: `01_schema.sql` mais as migrations abaixo. São 21 tabelas e 9 enums, detalhados no [MER textual](../docs/Backend/MER_Textual_-_Sistema_de_Gestao_Solar.md). O schema e o seed executados em volume novo são o ponto de partida; as migrations completam o estado final.
 
-Para conferir a versão aplicada:
+## Histórico e execução das migrations
+
+Há **10 migrations**, em ordem. As duas primeiras precedem o array `Sprint5` do `SchemaMigrator`; as **oito seguintes** compõem esse array e são aplicadas individualmente em transações próprias.
+
+| Ordem | Migration | Efeito e observações |
+| --- | --- | --- |
+| 1 | `20261018_expansao_modelo.sql` | Expansão de clientes, usuários, obras, materiais e custos; equipes fixas, manutenção, auditoria, compartilhamento, constraints e índices. O schema novo já incorpora o baseline; o migrador também reconhece/adota a expansão instalada manualmente. |
+| 2 | `20261031_padroniza_perfil_engenharia.sql` | Renomeia EngenhariaObras para Engenharia preservando IDs/vínculos; recusa enum ambíguo ou sem perfil esperado. |
+| 3 | `20261122_01_status_em_solicitacao.sql` | Sprint5 1/8: acrescenta EmSolicitacao antes de Comprado no enum logístico. Precisa confirmar antes de usar o novo valor. |
+| 4 | `20261122_02_catalogo_produtos.sql` | Sprint5 2/8: cria produto e material.id_produto inicialmente opcional, FK RESTRICT e idx_material_produto. |
+| 5 | `20261122_03_materiais_corte.sql` | Sprint5 3/8: exige produto e status em todo material; default EmSolicitacao; triggers de inclusão e imutabilidade do vínculo. Aborta se houver materiais sem reconciliação. |
+| 6 | `20261122_04_equipes_temporais.sql` | Sprint5 4/8: equipe_temporal, equipe_integrante, período gerado, reserva e FKs compostas; converte vínculos fixos, torna programacao_obra.id_equipe opcional. A exclusão de sobreposição instalada nessa fase é removida na fase de 07/12. |
+| 7 | `20261122_05_redefinicao_senha.sql` | Sprint5 5/8: versão de credencial, hash de token, validade, consumo atômico e índices de redefinição de senha. |
+| 8 | `20261201_01_ajustes_finais_banco.sql` | Sprint5 6/8: confirmação de pagamento e equipe de manutenção opcionais; normaliza categoria e instala CHECK; remove leitores sem referências e inativa os demais, preservando perfil/enum; preenche emails ausentes dos dez clientes da fixture. |
+| 9 | `20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql` | Sprint5 7/8: converte Assistencia em Concluido + AssistenciaTecnica, adiciona substatus/CHECK/índice; remove as duas exclusões de agenda e cria GiST parcial não exclusivo para consultar sobreposições. |
+| 10 | `20261208_01_fluxo_financeiro_e_tags.sql` | Sprint5 8/8: painéis/endereço/prazo opcionais; enums de quatro colunas e seis tags; liberação para obra, pagamento_tag e índices financeiros. Backfill de confirmados somente quando cria coluna_financeira. |
+
+O migrador serializa inicializações com advisory lock de sessão, liberado em finally; registra versão e checksum na mesma transação da fase. O baseline aceita `baseline-schema-v1`. Versões já registradas são conferidas pelo checksum. As fases Sprint5 confirmam separadamente, inclusive a inclusão de EmSolicitacao antes do corte.
 
 ```sql
-SELECT version, checksum, aplicado_em FROM schema_migrations ORDER BY aplicado_em;
+SELECT version, checksum, aplicado_em
+FROM schema_migrations ORDER BY version;
 ```
 
-Disponível para as rotas:
+`04_catalogo_demonstracao.sql` é carga auxiliar, **não uma 11ª migration**. Antes do corte, o migrador só carrega a demonstração se o catálogo estiver vazio, existirem materiais sem produto e todos os materiais sem produto tiverem IDs entre 501 e 515. Em outras bases, reconciliar produto/status explicitamente. O runner carrega essa fixture após a fase 02 e antes da 03. A conversão temporal da fase 04 ainda pode recusar conflitos existentes nessa etapa; o estado final sem bloqueios chega com 07/12.
 
-- `cliente`: `cpf_cnpj` (obrigatório e único), `endereco`, `telefone`,
-  `email`.
-- `usuario`: `ativo`, `tentativas_login`, `bloqueado_ate`.
-- `obra`: `quantidade_inversores`, `endereco` obrigatório, `descricao`,
-  `projeto_arquivo`, `instrucoes`, `excluida_em`.
-- `material`: `quantidade_utilizada`, `custo_unitario`.
-- `comentario`: `tipo` e `id_manutencao`; `historico_obra`:
-  `tipo_acao`; `relatorio_custo`: `valor_obra`.
-- `equipe.id_responsavel` obrigatório; `pagamento.data_confirmacao` aceita `NULL`.
-- Tabelas `equipe_instalador`, `manutencao`, `audit_log` e
-  `cronograma_compartilhado`.
-- `comentario.id_manutencao` para comentário de manutenção.
-- Exclusão lógica de obra por `excluida_em`.
-- Bloqueio de programação sobreposta da mesma equipe.
-- Histórico e auditoria aceitam apenas INSERT.
+## Adaptações obrigatórias no Backend 2
 
-Ao criar uma equipe, gravar o responsável e os instaladores na mesma
-transação. O responsável precisa estar em `equipe_instalador`.
+### Programação — BancoDados.Programacoes.cs
 
-O seed inclui obra concluída com `valor_obra`, manutenções pendente e
-concluída, comentário de manutenção, auditoria e token de cronograma.
+- `SET CONSTRAINTS ex_instalador_periodo DEFERRED` **já foi removido na linha 314** na alteração da Entrega 1. A constraint não existe mais; não reintroduzir o comando.
+- Converter `GarantirInstaladoresLivres` e seus consumidores para **avisos**, permitindo salvar sobreposições. Consultar `idx_equipe_integrante_usuario_periodo`, GiST não exclusivo sobre `(id_usuario, daterange(data_entrada, data_saida, '[]')) WHERE reserva_agenda`; usar o mesmo predicado e operador de sobreposição `&&`. O índice não impede conflitos nem os serializa.
+- Revisar `StatusAptos`, ainda baseado em Separado/EmAndamento/Assistencia, para considerar **status Concluido + substatus AssistenciaTecnica**. AssistenciaTecnicaConcluida é substatus distinto. Ler também o substatus ao avaliar aptidão.
+- `ex_programacao_equipe_periodo` e `ex_instalador_periodo` foram removidas. Não depender de SQLSTATE 23P01/HTTP 409 dessas restrições para conflitos de agenda. As validações restantes de vínculo, datas, perfil ativo e equipe temporal continuam vigentes.
+- Tratar quantidade_paineis NULL também no cálculo de duração da programação, sem leitura GetInt32 incondicional; definir o tratamento funcional na API.
 
-## Sprint 5 · Banco local para materiais, equipes e senha
+Inserir programação, equipe temporal e integrantes na mesma transação. `id_equipe` do integrante aponta para **equipe_temporal**, enquanto o campo legado da programação aponta para **equipe fixa** e aceita NULL. O trigger deriva programação, período, reserva e datas omitidas dos integrantes. Um usuário tem um único vínculo por equipe temporal.
 
-O pacote do Backend 1 cobre RF-06, RF-07, RF-09, RF-19, RF-21, RF-22 e RF-25.
-A referência é a `main` `3a78fed`.
+Na reordenação, atualizar programação e integrantes na mesma transação, inclusive para renovar periodo_programacao quando as datas individuais permanecerem iguais. A FK de período continua adiável. Exclusão lógica da obra muda reserva_agenda para FALSE e propaga aos integrantes, preservando vínculos; não há reativação automática. Na conversão inicial, pessoas_previstas é o número conhecido de membros fixos, mínimo um; datas representam planejamento, sem atestar presença real.
 
-| Migration | Alteração |
-| --- | --- |
-| `20261122_01_status_em_solicitacao.sql` | Acrescenta `EmSolicitacao` antes de `Comprado` no enum `public.status_logistico_enum`. |
-| `20261122_02_catalogo_produtos.sql` | Cria `public.produto` e adiciona `material.id_produto` opcional, com FK e índice. O produto nasce ativo. A FK bloqueia a exclusão do produto referenciado. |
-| `20261122_03_materiais_corte.sql` | Exige produto e status, define `EmSolicitacao` como padrão e recusa inclusão com produto inativo. A inclusão guarda o custo vigente do catálogo. |
-| `20261122_04_equipes_temporais.sql` | Cria equipe por programação e instala as restrições de integrantes, período e sobreposição. Converte os vínculos antigos e preserva a equipe fixa de manutenção. |
-| `20261122_05_redefinicao_senha.sql` | Instala o armazenamento do hash do token, consumo atômico e versão de credencial. |
+### Obras — BancoDados.cs (LerObra/ListarObras/MoverStatus)
 
-### Ajustes finais — `20261201_01_ajustes_finais_banco.sql`
+- Tratar **NULL** em `obra.quantidade_paineis`, `obra.endereco` e `pagamento.prazo_contratual_dias` em leituras, DTOs e escritas. `pagamento.data_confirmacao` também é opcional. Ausência de dados não deve virar zero/string vazia: valores presentes ainda precisam respeitar painéis > 0, endereço não vazio após btrim e prazo > 0.
+- Expor e atualizar `obra.substatus_pos_conclusao`: NULL, AssistenciaTecnica ou AssistenciaTecnicaConcluida.
+- Ao sair de Concluido, definir **substatus_pos_conclusao = NULL na mesma atualização** para respeitar `ck_obra_substatus_pos_conclusao`. Substatus preenchido exige status Concluido; status Concluido pode ter substatus NULL.
+- Categoria aceita apenas NULL, Residencial ou Comercial. Manter filtros de exclusão lógica por excluida_em.
 
-Executada após a fase 05, em transação própria pelo `SchemaMigrator`.
-Permite `NULL` em `pagamento.data_confirmacao` e `manutencao.id_equipe`,
-preservando a coluna e a FK de manutenção para o fallback da API.
-Normaliza categorias legadas para `Comercial` e instala `ck_obra_categoria`
-(apenas `Residencial`, `Comercial` ou `NULL`). Mantém o enum e o cadastro do
-perfil `VisualizadorLeitor`: exclui usuários sem referências e inativa os
-referenciados. O seed omite Roberto Leitor; a sequência continua em `MAX(id)`.
-Preenche e-mails ausentes dos dez clientes do seed por CPF/CNPJ com endereços
-`@example.com`, preservando os e-mails já existentes. A migration é idempotente
-e o runner a aplica nos caminhos novo e atualizado antes dos testes finais.
+### Quadro Financeiro — #167–#170
 
-### Preparação e corte
+Expor/operar `pagamento.coluna_financeira` (NN, default ObraAvulsa), com os quatro valores exatos:
 
-A instalação nova parte de `01_schema.sql` e usa as migrations para chegar ao
-schema final. O seed antigo é carregado antes da fase 03. Depois da fase 02,
-`04_catalogo_demonstracao.sql` carrega sete produtos fictícios e associa os 15
-materiais do seed. Essa carga foi feita para o seed e usa seus IDs, nomes e
-preços. Execute a carga uma vez na fixture local. Em outra base, faça seu próprio
-mapeamento de produto, unidade e preços antes do corte. A fase 03 aborta se
-qualquer material ainda estiver sem produto ou status.
+| Coluna |
+| --- |
+| `ObraAvulsa` |
+| `ObraComPagamentoEntrada` |
+| `ObraComPagamentoAposInstalacao` |
+| `PagamentoAposInstalacao` |
 
-O projeto embute as seis migrations e as registra no `SchemaMigrator`
-após as versões vigentes. A fase 01 deve confirmar antes de a
-fase 03 usar `EmSolicitacao`. Preserve a exclusão mútua entre confirmações e
-registre versão e checksum na transação da fase correspondente. As fases 03 e 04
-exigem a API adaptada no corte. A API atual escreve materiais sem `produtoId`,
-grava programações sem equipe temporal e espera `programacao_obra.id_equipe`
-preenchido ao ler programações. Planeje a atualização coordenada desses fluxos.
+Expor/atualizar `pagamento.liberada_para_obra` (BOOLEAN NN, default TRUE), sem inferir seu valor da coluna ou da confirmação. O banco não impõe essa correspondência. No upgrade que cria a coluna, pagamentos já confirmados passam a ObraComPagamentoEntrada; reaplicações preservam movimentos posteriores.
 
-### Contrato de escrita para Backend 2
+Operar `pagamento_tag` como associação **N:N** entre pagamentos e seis tags do enum: `ContratoAssinado`, `AnaliseCredito`, `AgEmissaoNF`, `RegUCLibParecer`, `AgLiberacaoPagamento`, `Definitivo`. PK `(id_pagamento, tag)`, criado_em TIMESTAMPTZ default NOW(); cada pagamento admite 0..6 tags sem duplicatas. Remover pagamento apaga tags em cascata; pagamento é único por obra. Não existe tabela separada de tags.
 
-- **Material.** A inclusão envia `id_produto`, `id_obra` e `quantidade`. O banco
-  preenche `tipo` com o nome do produto para as consultas antigas e grava o custo
-  do momento da inclusão. O vínculo de um lançamento é imutável. Mudanças de
-  preço ou desativação preservam os lançamentos anteriores. Para o ambiente
-  local foi seguida a regra de cópia do preço descrita no contrato. Confirme
-  Q13 com Financeiro antes de aplicar em uma base do cliente. A API é responsável
-  pela progressão de status (Q12) e pela omissão de valores por perfil.
-- **Programação.** Na mesma transação, inserir `programacao_obra`, inserir
-  `equipe_temporal` pelo `id_programacao` e então os integrantes. A programação
-  nova pode ter `id_equipe` legado nulo. Ao incluir um integrante, enviar
-  `id_equipe` temporal e `id_usuario`, mais as datas quando precisarem divergir
-  do período total. O banco deriva `id_programacao`, `periodo_programacao` e
-  `reserva_agenda`. O modelo admite um intervalo por instalador em cada equipe,
-  conforme a unicidade do contrato atual. Na conversão, pessoas previstas são
-  a contagem de integrantes legados, com mínimo de um, e as datas são as da
-  programação. Esses valores representam planejamento, sem atestar presença.
-- **Reordenação e exclusão.** Atualizar a programação e seus integrantes em uma
-  transação. Após atualizar o período da programação, atualizar os integrantes
-  mesmo quando suas datas individuais continuarem iguais. Isso atualiza o período
-  de referência usado pela FK. Para movimentos em cadeia, a exclusão GiST
-  `ex_instalador_periodo` aceita adiamento dentro da transação. Traduzir `23P01`
-  dessa restrição em conflito de agenda (HTTP 409). A decisão Q10 cabe à API e
-  a Requisitos. A exclusão lógica da obra desativa a reserva sem apagar o
-  vínculo. Use `reserva_agenda = true` na consulta de ocupação. A autorização
-  por vínculo atual ou histórico deve seguir a regra de cada endpoint.
-- **Manutenção.** Usar o relacionamento legado de `manutencao.id_equipe`
-  enquanto houver manutenção sem programação ou decisão de conversão pendente.
-  O seed contém uma manutenção desse tipo e ela sobrevive ao corte.
-- **Senha.** Emitir token aleatório na API e armazenar só o SHA-256 de 32 bytes
-  em `token_redefinicao_senha`, junto do usuário e de sua `versao_credencial`.
-  A expiração padrão é uma hora. Chamar `consumir_token_redefinicao(hash)` e
-  atualizar o hash da senha dentro da mesma transação. A função devolve o ID
-  ou `NULL`. A API inclui a versão de credencial no JWT e compara com o valor
-  atual. Troca de senha, perfil ou estado incrementa a versão no banco. A API
-  também precisa tratar os tokens emitidos antes da adoção da versão.
+### Materiais — #146
 
-### Verificação do lote
+`produto` e `material` foram **preservados intactos pelas Entregas 1 e 2**. Manter o contrato do corte: enviar id_produto, id_obra e quantidade; banco exige produto/status, preenche tipo com nome do produto e custo com preço vigente, recusa produto inativo e exige EmSolicitacao na inclusão. id_produto não pode ser trocado depois; alterar o catálogo não muda lançamentos anteriores. Progressão de status e ocultação de custos por perfil pertencem à API.
+
+### Equipes, manutenção, senha e registros
+
+Responsável da equipe fixa é obrigatório e precisa constar em equipe_instalador; gravar ambos na mesma transação (FKs adiáveis). `manutencao.id_equipe` permanece opcional com FK RESTRICT para fallback legado. Pendente exige data_conclusao NULL; Concluida exige data preenchida.
+
+Emitir token aleatório na API e armazenar apenas SHA-256 de 32 bytes, usuário e versão atual em token_redefinicao_senha. A validade é no máximo uma hora; chamar `consumir_token_redefinicao(hash)` e trocar o hash da senha na mesma transação. Retorno: ID ou NULL. Incluir versão no JWT e conferir com a atual; alteração de senha/perfil/ativo incrementa a versão no banco. Tratar tokens emitidos antes da adoção da versão.
+
+Histórico e auditoria rejeitam UPDATE/DELETE; a API deve inserir os registros necessários. Comentário pode referenciar manutenção por FK opcional. Essas FKs não garantem por si mesmas a autorização do usuário nem a coerência entre a obra do comentário e a da manutenção.
+
+## Verificação
 
 ```powershell
-pwsh -NoProfile -File tests/executar-banco-sprint5.ps1
+powershell -NoProfile -File tests/executar-banco-sprint5.ps1
 ```
 
-Em 22/11/2026, o runner passou no PostgreSQL 16 isolado. Validou 44 chaves e
-índices únicos do legado, dump e restauração, confirmação separada do enum e
-schemas finais equivalentes na instalação nova e no upgrade. Os 15 materiais
-mantiveram custos e dados anteriores. A conversão local gerou sete produtos, dez
-equipes temporais e dez integrantes. Duas conexões simultâneas produziram uma
-única reserva por instalador no intervalo conflitante e um único consumo do
-mesmo token. A validação cobre também a preservação de manutenção e a liberação
-da agenda na exclusão lógica da obra.
+O runner usa PostgreSQL 16 descartável, reconstrói o legado para os **44 objetos** de testes_integridade.sql, testa catálogo antes do corte e schema final após as oito fases Sprint5. Confere dump/restore, preservação de materiais, equivalência novo/upgrade, reaplicação das migrations de 07/12 e 08/12, sobreposições concorrentes permitidas e consumo único concorrente de token. Não constitui teste dos fluxos Front/API nem do registro de versões pelo SchemaMigrator.
 
-O runner executa os SQLs em sessões de `psql` e usa instâncias descartáveis.
-Registro automático de versões, reinício concorrente da API e fluxos do Front
-ficam para a integração. O pacote foi desenvolvido e testado localmente.
+`tests/executar-backend1.ps1` cobre build e suítes Backend 1, mas ainda executa o inventário legado diretamente sobre schema/seed atuais, sem a reconstrução feita no runner Sprint5; não deve ser apresentado como validação atualizada do schema final. Veja [índices e testes](INDICES_E_TESTES.md). Esta revisão documental não executou os runners e não declara resultados novos de execução.
