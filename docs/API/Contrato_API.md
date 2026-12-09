@@ -164,7 +164,7 @@ Rota removida além da 13a: **`POST /api/equipes`** (cadastro fixo de equipe), s
   "usuario": { "id": 12, "nome": "Ana Souza", "email": "engenharia@zlengenharia.com", "perfil": "Engenharia" }
 }
 ```
-- **Erros:** `401 INVALID_CREDENTIALS` ("E-mail ou senha incorretos"), `423 ACCOUNT_LOCKED`.
+- **Erros:** `400 INVALID_BODY` ("Informe email e senha.", com corpo vazio ou sem e-mail/senha), `401 INVALID_CREDENTIALS` ("E-mail ou senha incorretos"), `415 UNSUPPORTED_MEDIA_TYPE` (sem corpo JSON), `423 ACCOUNT_LOCKED`.
 
 #### 2. `GET /api/auth/me`
 - **Descrição:** Retorna o usuário autenticado e as permissões do perfil, para o frontend montar menu e telas (RF-01, RF-02).
@@ -1030,13 +1030,13 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 
 As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
-- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 continua exigindo `pagamento.dataConfirmacao`. Afeta a rota 13.
+- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 grava o dia do cadastro quando `pagamento.dataConfirmacao` não é enviada. Afeta a rota 13.
 - **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 
 ## 7. Próximos passos
 
-- Implementar os controllers das rotas que já têm camada de dados: clientes (10, 11), custos (31, 32) e manutenção (40, 41).
-- Repassar à pessoa do banco a lista da seção 6 e, com o schema novo, migrar as rotas marcadas com ⚠️.
+- Repassar à pessoa do banco as divergências da seção 6 e, quando o schema mudar, ajustar a rota 13 (sem gravar a data do cadastro) e as rotas 39 a 41 (manutenção pela equipe temporal).
+- Retirar `GET /api/equipes` do backend quando o front deixar de chamá-la.
 - Resolver as questões em aberto que afetam a API: Q1 (arredondamento da duração), Q2 (feriados), Q10 (propagação com equipes flexíveis), Q12 (pulo/retorno de status do material) e Q13 (custo do material).
 - Atualizar este documento sempre que um requisito ou caso de uso for adicionado ou alterado.
