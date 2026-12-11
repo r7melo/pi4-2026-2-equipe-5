@@ -1,3 +1,4 @@
+import { invalidarConsultasMateriais } from "@/shared/lib/invalidacaoMateriais";
 import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
 /* oxlint-disable react/set-state-in-effect */
@@ -36,9 +37,7 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
   const [status, setStatus] = useState<SignalRStatus>("disconnected");
   const [connection, setConnection] = useState<signalR.HubConnection | null>(null);
 
-  const connectionRef = useRef<signalR.HubConnection | null>(null);
-  const isCancelledRef = useRef(false);
-  const retryTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const encerramentoRef = useRef<Promise<void> | null>(null);
 
   // Debounce timers por chave de cache (100ms)
   const obrasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -75,15 +74,20 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
     limparTemporizador(materiaisTimerRef);
     materiaisTimerRef.current = setTimeout(() => {
       materiaisTimerRef.current = null;
-      void queryClient.invalidateQueries({ queryKey: ["materiais"] });
+      void invalidarConsultasMateriais(queryClient);
     }, 100);
   }, [queryClient]);
 
   useEffect(() => {
-    isCancelledRef.current = false;
+    // Cada montagem possui seu cancelamento: o StrictMode não pode reativar a anterior.
+    let cancelado = false;
+    let iniciando = false;
+    let retryTimer: ReturnType<typeof setInterval> | null = null;
+    const encerramentoAnterior = encerramentoRef.current;
 
     // RN-09: Isolamento em ambiente mockado
     if (MOCK_ATIVO || !token) {
+      setStatus("disconnected");
       return;
     }
 
@@ -94,97 +98,111 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
     const conn = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
         withCredentials: true,
-        accessTokenFactory: () => useAuthStore.getState().token || "",
+        // O encerramento HTTP também usa a credencial desta montagem, não a sessão seguinte.
+        accessTokenFactory: () => token,
       })
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .configureLogging(signalR.LogLevel.Warning)
       .build();
 
-    connectionRef.current = conn;
     setConnection(conn);
 
     // Listeners de ciclo de vida
     conn.onreconnecting(() => {
+      if (cancelado) return;
       invalidarConclusoes();
-      if (!isCancelledRef.current) setStatus("reconnecting");
+      setStatus("reconnecting");
     });
 
     conn.onreconnected(() => {
+      if (cancelado) return;
       invalidarConclusoes();
-      if (!isCancelledRef.current) {
-        setStatus("connected");
-        // Ressincroniza dados perdidos durante o período de oscilação/reconexão
-        invalidarObrasDebounced();
-        invalidarProgramacoesDebounced();
-      }
+      setStatus("connected");
+      // Ressincroniza dados perdidos durante o período de oscilação/reconexão
+      invalidarObrasDebounced();
+      invalidarProgramacoesDebounced();
+      invalidarMateriaisDebounced();
     });
 
     conn.onclose(() => {
+      if (cancelado) return;
       invalidarConclusoes();
-      if (!isCancelledRef.current) {
-        setStatus("disconnected");
-        // Reinicia a repescagem caso as tentativas nativas de reconexão tenham se esgotado
-        if (!retryTimerRef.current) {
-          retryTimerRef.current = setInterval(() => {
-            if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-              return;
-            }
-            if (connectionRef.current?.state === signalR.HubConnectionState.Disconnected) {
-              void tentarConectar();
-            }
-          }, 30000);
-        }
+      setStatus("disconnected");
+      // Reinicia a repescagem caso as tentativas nativas de reconexão tenham se esgotado
+      if (!retryTimer) {
+        retryTimer = setInterval(() => {
+          if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+            return;
+          }
+          if (conn.state === signalR.HubConnectionState.Disconnected) {
+            void tentarConectar();
+          }
+        }, 30000);
       }
     });
 
     // RN-07: Mapeamento de Tópicos Canônicos da ZL Engenharia
     conn.on("ObraAtualizada", () => {
+      if (cancelado) return;
       invalidarConclusoes();
       invalidarObrasDebounced();
     });
 
     conn.on("ProgramacaoAtualizada", () => {
+      if (cancelado) return;
       invalidarProgramacoesDebounced();
     });
     conn.on("ProgramacaoCriada", () => {
+      if (cancelado) return;
       invalidarProgramacoesDebounced();
     });
     conn.on("ProgramacaoExcluida", () => {
+      if (cancelado) return;
       invalidarProgramacoesDebounced();
     });
 
     conn.on("ComentarioCriado", () => {
+      if (cancelado) return;
       invalidarComentariosDebounced();
     });
 
     conn.on("MaterialAtualizado", () => {
+      if (cancelado) return;
       invalidarMateriaisDebounced();
     });
 
     // Função de tentativa de conexão
     const tentarConectar = async () => {
-      if (isCancelledRef.current || conn.state !== signalR.HubConnectionState.Disconnected) {
+      if (cancelado || iniciando || conn.state !== signalR.HubConnectionState.Disconnected) {
         return;
       }
 
+      iniciando = true;
       setStatus("connecting");
 
       try {
+        // Aguarda o stop anterior, inclusive em Connecting, antes de abrir outro transporte.
+        await encerramentoAnterior;
+        if (cancelado) return;
         await conn.start();
-        if (!isCancelledRef.current) {
+        if (!cancelado) {
           setStatus("connected");
           invalidarConclusoes();
+          // start() também recupera quedas que esgotaram o reconnect automático.
+          invalidarObrasDebounced();
+          invalidarProgramacoesDebounced();
+          invalidarMateriaisDebounced();
           // Se conectou, cancela o timer de repescagem de handshake
-          if (retryTimerRef.current) {
-            clearInterval(retryTimerRef.current);
-            retryTimerRef.current = null;
+          if (retryTimer) {
+            clearInterval(retryTimer);
+            retryTimer = null;
           }
         } else {
           // Desmontado durante o start (React 19 StrictMode)
           void conn.stop().catch(() => {});
         }
       } catch (err) {
-        if (!isCancelledRef.current) {
+        if (!cancelado) {
           setStatus("disconnected");
           // RN-02: Diagnóstico informativo de degradação graciosa
           console.warn(
@@ -192,6 +210,8 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
             err
           );
         }
+      } finally {
+        iniciando = false;
       }
     };
 
@@ -199,18 +219,18 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
     void tentarConectar();
 
     // RN-03: Rotina de repescagem de handshake inicial (30s)
-    retryTimerRef.current = setInterval(() => {
+    retryTimer = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         return;
       }
-      if (connectionRef.current?.state === signalR.HubConnectionState.Disconnected) {
+      if (conn.state === signalR.HubConnectionState.Disconnected) {
         void tentarConectar();
       }
     }, 30000);
 
     const listenersController = new AbortController();
     const reconectarSeDesconectado = () => {
-      if (connectionRef.current?.state === signalR.HubConnectionState.Disconnected) {
+      if (conn.state === signalR.HubConnectionState.Disconnected) {
         void tentarConectar();
       }
     };
@@ -224,10 +244,10 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
 
     // RN-04: Limpeza segura compatível com React 19 StrictMode
     return () => {
-      isCancelledRef.current = true;
-      if (retryTimerRef.current) {
-        clearInterval(retryTimerRef.current);
-        retryTimerRef.current = null;
+      cancelado = true;
+      if (retryTimer) {
+        clearInterval(retryTimer);
+        retryTimer = null;
       }
       listenersController.abort();
 
@@ -236,13 +256,8 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
       limparTemporizador(comentariosTimerRef);
       limparTemporizador(materiaisTimerRef);
 
-      if (
-        conn.state === signalR.HubConnectionState.Connected ||
-        conn.state === signalR.HubConnectionState.Reconnecting
-      ) {
-        void conn.stop().catch(() => {});
-      }
-      connectionRef.current = null;
+      // stop() também cancela a negociação/handshake em andamento.
+      encerramentoRef.current = Promise.all([encerramentoAnterior, conn.stop().catch(() => {})]).then(() => {});
       setConnection(null);
     };
   }, [

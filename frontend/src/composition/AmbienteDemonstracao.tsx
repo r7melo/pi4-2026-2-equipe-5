@@ -12,6 +12,8 @@ import { useGanttStore } from "@/features/cronograma/stores/useGanttStore";
 import { ConfirmDialog } from "@/shared/components/feedback/ConfirmDialog";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
+import { invalidacaoLocalCoberta } from './invalidacaoDemonstracao';
+import { invalidarConsultasMateriais } from '@/shared/lib/invalidacaoMateriais';
 
 /** Montagem mock: acompanha o agregado sem importar features na infraestrutura. */
 export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
@@ -27,7 +29,7 @@ export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
   useEffect(() => {
     let vivo = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    function sincronizar() {
+    function sincronizar(evento?: Event) {
       if (!vivo) return;
       try {
         const cenario = lerCenario();
@@ -44,14 +46,19 @@ export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
           }
           setGeracao(cenario.geracao);
         } else if (anterior.revisao !== cenario.revisao) {
-          if (cliente.isMutating()) { clearTimeout(timer); timer = setTimeout(sincronizar, 100); return; }
-          void cliente.invalidateQueries();
+          // O hook da movimentação já atualiza suas consultas. Um segundo refetch geral
+          // reiniciava materiais/conclusões e bloqueava frames após cada clique.
+          if (!invalidacaoLocalCoberta(cliente, evento, anterior.revisao, cenario.revisao)) {
+            if (cliente.isMutating()) { clearTimeout(timer); timer = setTimeout(sincronizar, 100); return; }
+            void invalidarConsultasMateriais(cliente);
+            void cliente.invalidateQueries({ predicate: consulta => consulta.queryKey[0] !== 'materiais' });
+          }
         }
         ultima.current = { geracao: cenario.geracao, revisao: cenario.revisao };
         setErro(""); setPronto(true);
       } catch (falha) { setErro(falha instanceof Error ? falha.message : "Não foi possível abrir a demonstração."); setPronto(true); }
     }
-    void iniciarCenario().then(sincronizar, sincronizar);
+    void iniciarCenario().then(() => sincronizar(), () => sincronizar());
     const storage = (evento: StorageEvent) => { if (evento.key === CHAVE_CENARIO || evento.key === null) sincronizar(); };
     window.addEventListener("storage", storage);
     window.addEventListener(EVENTO_CENARIO, sincronizar);

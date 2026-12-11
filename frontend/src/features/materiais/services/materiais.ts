@@ -56,6 +56,7 @@ export function listarMateriais(
 ): Promise<Material[]> {
   return executarNaSessao(sessao, async (origem) => {
     const { data } = await api.get<Material[]>(`/obras/${obraId}/materiais`, {
+      timeout: 15000,
       sessao403: origem,
       politica401: "sessao",
       suprimirToast403: true,

@@ -1,18 +1,20 @@
 import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
-import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useState, useMemo, useDeferredValue, useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useModoDisplay } from "@/shared/contexts/ModoDisplayContext";
 import {
   DndContext,
   DragOverlay,
-  closestCenter,
+  pointerWithin,
+  rectIntersection,
   KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
   type DragStartEvent,
   type DragEndEvent,
+  type CollisionDetection,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
-import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { Material } from "@/shared/types/materiais";
 import type { ObraKanbanCard } from "../types/kanban";
 import type { DrawerKanbanSlotProps } from "../types/gavetaKanban";
@@ -33,15 +35,27 @@ import {
   agruparObrasPorStatus,
   filtrarOrdenarObrasKanban,
   isObraConcluidaArquivada,
-  selecionarVisaoIntegral,
+  ordenarObrasPorPrazo,
 } from "./kanbanUtils";
 import { useConclusoesKanban } from "../hooks/useConclusoesKanban";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
+import { Menu } from "@base-ui/react/menu";
+import { ArrowRight } from "lucide-react";
+import { DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuGroup } from "@/shared/components/shadcn/dropdown-menu";
+import { useAuthStore } from "@/shared/stores/useAuthStore";
+import { useViewportKanban } from "../hooks/useVirtualizacaoColuna";
+import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { cn } from "@/shared/lib/utils";
 import { useKanbanFilterStore } from "@/features/kanban/stores/useKanbanFilterStore";
 
 interface KanbanBoardProps {
+  onIntencaoAbrirObra?: (id: number | null, imediata?: boolean) => void;
+  scrollRef: RefObject<HTMLElement | null>;
+  onObraIdsVisiveisChange?: (ids: number[]) => void;
+  onCandidatosMateriaisChange?: (ids: number[] | null) => void;
+  resumoMateriais?: ReadonlyMap<number, import("../types/kanban").ResumoMaterialKanban>;
+  materiaisPendentes?: number;
   obras: ObraKanbanCard[];
   somenteLeitura?: boolean;
   alocacoesAtivasSet?: Set<number>;
@@ -60,10 +74,37 @@ interface ConclusaoPendente {
 
 const MAPA_MATERIAIS_VAZIO = new Map<number, Material[]>();
 
+// Opções estáveis evitam recriar os ativadores e redesenhar todos os cards ao abrir a gaveta.
+const OPCOES_SENSOR_PONTEIRO = { activationConstraint: { distance: 6 } };
+const coordenadasColunas: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
+  if (event.code !== 'ArrowRight' && event.code !== 'ArrowLeft') return;
+  const atual = context.collisionRect;
+  if (!atual) return;
+  event.preventDefault();
+  const centro = atual.left + atual.width / 2;
+  const direcao = event.code === 'ArrowRight' ? 1 : -1;
+  const destinos = context.droppableContainers.getEnabled().map(c => context.droppableRects.get(c.id))
+    .filter(r => r && (r.left + r.width / 2 - centro) * direcao > 1)
+    .sort((a, b) => Math.abs(a!.left + a!.width / 2 - centro) - Math.abs(b!.left + b!.width / 2 - centro));
+  const destino = destinos[0];
+  if (!destino) return;
+  const topo = Math.max(destino.top, Math.min(atual.top, destino.bottom - atual.height));
+  return { x: currentCoordinates.x + destino.left + destino.width / 2 - centro, y: currentCoordinates.y + topo - atual.top };
+};
+const OPCOES_SENSOR_TECLADO = { coordinateGetter: coordenadasColunas };
+
 const COLUNAS_TODAS: ColunaKanbanId[] = [...COLUNAS_QUADRO_KANBAN.map((c) => c.id)];
+const colisoesEntreColunas: CollisionDetection = args => {
+  const colunas = args.droppableContainers.filter(c => COLUNAS_TODAS.includes(c.id as ColunaKanbanId));
+  const contexto = { ...args, droppableContainers: colunas };
+  const pointer = pointerWithin(contexto);
+  return pointer.length ? pointer : rectIntersection(contexto);
+};
 
 export default function KanbanBoard({
+  onIntencaoAbrirObra,
   obras,
+  scrollRef, onObraIdsVisiveisChange, onCandidatosMateriaisChange, resumoMateriais, materiaisPendentes = 0,
   somenteLeitura = false,
   alocacoesAtivasSet,
   onExcluirObra,
@@ -75,7 +116,10 @@ export default function KanbanBoard({
 }: KanbanBoardProps) {
   const hojeCivil = useHojeOperacional();
   const { conclusoes, falhas: falhasConclusoes, tentarNovamente } = useConclusoesKanban(obras);
-  const busca = useKanbanFilterStore((s) => s.busca);
+  const buscaAtual = useKanbanFilterStore((s) => s.busca);
+  const busca = useDeferredValue(buscaAtual);
+  const perfil = useAuthStore(s => s.usuario?.perfil?.nomePerfil);
+  const viewport = useViewportKanban(scrollRef);
   const categoriaFiltro = useKanbanFilterStore((s) => s.categoriaFiltro);
   const statusFiltro = useKanbanFilterStore((s) => s.statusFiltro);
   const materialFiltro = useKanbanFilterStore((s) => s.materialFiltro);
@@ -99,6 +143,43 @@ export default function KanbanBoard({
 
   const { lerEpoch, podeInteragir } = useModoDisplay();
   const epochRender = lerEpoch();
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a troca de epoch cancela a intenção anterior sem remontar o quadro
+  useEffect(() => () => onIntencaoAbrirObra?.(null), [epochRender, onIntencaoAbrirObra]);
+  const contextoMenu = useMemo(() => ({ epoch: epochRender, perfil, handle: Menu.createHandle<ObraKanbanCard>() }), [epochRender, perfil]);
+  const menuHandle = contextoMenu.handle;
+  useEffect(() => {
+    const el = scrollRef.current;
+    const fechar = () => menuHandle.close();
+    el?.addEventListener('scroll', fechar, { passive: true });
+    return () => el?.removeEventListener('scroll', fechar);
+  }, [scrollRef, menuHandle]);
+  const [menuCard, setMenuCard] = useState<ObraKanbanCard | null>(null);
+  const [focoCardId, setFocoCardId] = useState<number | null>(null);
+  const [focoUltimo, setFocoUltimo] = useState(false);
+  const [focoPedido, setFocoPedido] = useState<number | null>(null);
+  const [visiveisPorColuna, setVisiveisPorColuna] = useState<Record<string, number[]>>({});
+  const registrarVisiveis = useCallback((coluna: string, ids: number[]) => setVisiveisPorColuna(anterior =>
+    anterior[coluna]?.join(',') === ids.join(',') ? anterior : { ...anterior, [coluna]: ids }), []);
+  const visiveisChave = Object.values(visiveisPorColuna).flat().sort((a, b) => a - b).join(',');
+  useEffect(() => {
+    // O scroll não pode adiar a demanda até o usuário parar de mover o quadro.
+    const frame = requestAnimationFrame(() => { if (lerEpoch() === epochRender) onObraIdsVisiveisChange?.(visiveisChave ? visiveisChave.split(',').map(Number) : []); });
+    return () => cancelAnimationFrame(frame);
+  }, [visiveisChave, onObraIdsVisiveisChange, epochRender, lerEpoch]);
+  const [overridesOtimistas, setOverridesOtimistas] = useState(new Map<number, { card: ObraKanbanCard; token: symbol }>());
+  // Mudar apenas a coluna preserva a ordem por prazo, sem validar e ordenar tudo de novo.
+  const obrasOrdenadas = useMemo(() => ordenarObrasPorPrazo(obras), [obras]);
+  const baseOrdenada = useMemo(() => {
+    if (!overridesOtimistas.size) return obrasOrdenadas;
+    let prazoAlterado = false;
+    const projetadas = obrasOrdenadas.map(o => {
+      const override = overridesOtimistas.get(o.id)?.card;
+      if (override && override.dataFimEstimada !== o.dataFimEstimada) prazoAlterado = true;
+      return override ?? o;
+    });
+    // Uma edição concorrente de prazo ainda exige a ordenação estável da fonte original.
+    return prazoAlterado ? ordenarObrasPorPrazo(obras.map(o => overridesOtimistas.get(o.id)?.card ?? o)) : projetadas;
+  }, [obras, obrasOrdenadas, overridesOtimistas]);
   const montadoRef = useRef(true);
   const quadroRef = useRef<HTMLDivElement>(null);
   const dragEpochRef = useRef<number | null>(null);
@@ -112,14 +193,11 @@ export default function KanbanBoard({
   }, [somenteLeitura, podeInteragir, epochRender]);
 
   const moverCardMutation = useMoverCard();
+  const pendentesRef = useRef(new Set<number>());
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    })
+    useSensor(PointerSensor, OPCOES_SENSOR_PONTEIRO),
+    useSensor(KeyboardSensor, OPCOES_SENSOR_TECLADO)
   );
 
   // Destinos livres calculados dinamicamente durante o arraste
@@ -137,7 +215,7 @@ export default function KanbanBoard({
 
   const obrasFiltradas = useMemo(
     () =>
-      filtrarOrdenarObrasKanban(obras, {
+      filtrarOrdenarObrasKanban(baseOrdenada, {
         busca,
         categoriaFiltro,
         statusFiltro,
@@ -150,9 +228,10 @@ export default function KanbanBoard({
         mapaMateriais,
         exibirArquivadas,
         somenteLeitura,
+        resumoMateriais, baseOrdenada: true,
       }, hojeCivil, conclusoes),
     [
-      obras,
+      baseOrdenada, resumoMateriais,
       busca,
       categoriaFiltro,
       statusFiltro,
@@ -170,76 +249,72 @@ export default function KanbanBoard({
     ]
   );
 
-  const [itensColunas, setItensColunas] = useState<Record<ColunaKanbanId, ObraKanbanCard[]>>(() =>
-    agruparObrasPorStatus(obrasFiltradas)
-  );
-
-  const obrasAtuaisRef = useRef(obras);
-  const selecaoAtualRef = useRef(obrasFiltradas);
-  useLayoutEffect(() => {
-    obrasAtuaisRef.current = obras;
-    selecaoAtualRef.current = obrasFiltradas;
-  }, [obras, obrasFiltradas]);
-
-  // Função centralizada para restaurar itensColunas para o snapshot oficial
-  const restaurarEstadoOficial = useCallback(() => {
-    if (!montadoRef.current) return;
-    const selecao = podeInteragir()
-      ? selecaoAtualRef.current
-      : selecionarVisaoIntegral(obrasAtuaisRef.current, hojeCivil, conclusoes);
-    setItensColunas(agruparObrasPorStatus(selecao));
-  }, [podeInteragir, hojeCivil, conclusoes]);
-
-  // Flag anti-flicker: impede que activeCard === null reverta itensColunas antes do cache otimista resolver
+  const itensColunas = useMemo(() => agruparObrasPorStatus(obrasFiltradas), [obrasFiltradas]);
+  const candidatosMateriais = useMemo(() => !somenteLeitura && materialFiltro && materialFiltro !== 'Todos' ? filtrarOrdenarObrasKanban(baseOrdenada, {
+    busca, categoriaFiltro, statusFiltro, materialFiltro: '', alocacaoFiltro, alocacoesAtivasSet, apenasAtrasadas,
+    dataFimDe, dataFimAte, mapaMateriais: MAPA_MATERIAIS_VAZIO, exibirArquivadas, somenteLeitura, baseOrdenada: true,
+  }, hojeCivil, conclusoes).map(o => o.id) : null,
+  [baseOrdenada, busca, categoriaFiltro, statusFiltro, materialFiltro, alocacaoFiltro, alocacoesAtivasSet, apenasAtrasadas, dataFimDe, dataFimAte, exibirArquivadas, somenteLeitura, hojeCivil, conclusoes]);
+  useEffect(() => { onCandidatosMateriaisChange?.(candidatosMateriais); }, [candidatosMateriais, onCandidatosMateriaisChange]);
   const isDroppingRef = useRef(false);
   const ultimoEpochRef = useRef(epochRender);
-  const [epochAplicado, setEpochAplicado] = useState(epochRender);
-  if (epochAplicado !== epochRender) {
-    setEpochAplicado(epochRender);
-    setActiveCard(null);
-    setInitialContainer(null);
-    setDrawerObraId(null);
-    setConclusaoPendente(null);
-    setItensColunas(agruparObrasPorStatus(obrasFiltradas));
-  }
   useLayoutEffect(() => {
     if (ultimoEpochRef.current === epochRender) return;
     ultimoEpochRef.current = epochRender;
-    dragEpochRef.current = null;
-    isDroppingRef.current = false;
+    dragEpochRef.current = null; isDroppingRef.current = false;
+    setActiveCard(null); setInitialContainer(null); setDrawerObraId(null); setConclusaoPendente(null);
+    setOverridesOtimistas(new Map()); setMenuCard(null); setFocoCardId(null); setFocoPedido(null);
   }, [epochRender]);
-
-  useEffect(() => {
-    if (activeCard || isDroppingRef.current) return;
-
-    setItensColunas((prev) => {
-      const mudou = COLUNAS_TODAS.some((coluna) => {
-        const novosCards = obrasFiltradas.filter((o) => resolverColunaKanban(o) === coluna);
-        const cardsAtuais = prev[coluna] || [];
-        if (novosCards.length !== cardsAtuais.length) return true;
-        return novosCards.some((c, i) => {
-          const atual = cardsAtuais[i];
-          if (!atual || c.id !== atual.id) return true;
-          return (
-            c !== atual ||
-            c.status !== atual.status ||
-            c.subStatusPosObra !== atual.subStatusPosObra ||
-            c.clienteNome !== atual.clienteNome ||
-            c.valorTotal !== atual.valorTotal ||
-            c.quantidadePaineis !== atual.quantidadePaineis ||
-            c.categoria !== atual.categoria ||
-            c.dataFimEstimada !== atual.dataFimEstimada ||
-            c.endereco !== atual.endereco ||
-            c.observacoes !== atual.observacoes
-          );
-        });
-      });
-
-      if (!mudou) return prev;
-
-      return agruparObrasPorStatus(obrasFiltradas);
+  const ordemLogica = useMemo(() => COLUNAS_TODAS.filter(id => viewport.width >= 768 || id === colunaMobileAtiva).flatMap(id => itensColunas[id].map(c => c.id)), [itensColunas, viewport.width, colunaMobileAtiva]);
+  const colunaAncora = useMemo(() => COLUNAS_TODAS.filter(id => viewport.width >= 768 || id === colunaMobileAtiva)
+    .reduce((maior, id) => itensColunas[id].length > itensColunas[maior].length ? id : maior, viewport.width >= 768 ? COLUNAS_TODAS[0] : colunaMobileAtiva),
+  [itensColunas, viewport.width, colunaMobileAtiva]);
+  const ajusteScrollRef = useRef<{ frame: number; delta: number; coluna: ColunaKanbanId; epoch: number } | null>(null);
+  const ajustarScroll = useCallback((coluna: ColunaKanbanId, delta: number) => {
+    if (coluna !== colunaAncora || !montadoRef.current) return;
+    const anterior = ajusteScrollRef.current;
+    if (anterior && anterior.coluna === coluna && anterior.epoch === epochRender) { anterior.delta += delta; return; }
+    if (anterior) cancelAnimationFrame(anterior.frame);
+    const ajuste = { frame: 0, delta, coluna, epoch: epochRender };
+    ajuste.frame = requestAnimationFrame(() => {
+      if (ajusteScrollRef.current !== ajuste) return;
+      ajusteScrollRef.current = null;
+      if (montadoRef.current && lerEpoch() === ajuste.epoch && scrollRef.current) scrollRef.current.scrollTop += ajuste.delta;
     });
-  }, [obrasFiltradas, activeCard]);
+    ajusteScrollRef.current = ajuste;
+  }, [colunaAncora, epochRender, lerEpoch, scrollRef]);
+  useLayoutEffect(() => () => {
+    const ajuste = ajusteScrollRef.current;
+    if (ajuste?.coluna === colunaAncora && ajuste.epoch === epochRender) { cancelAnimationFrame(ajuste.frame); ajusteScrollRef.current = null; }
+  }, [colunaAncora, epochRender]);
+  const navegar = useCallback((id: number, direcao: number) => {
+    const indice = ordemLogica.indexOf(id), proximo = ordemLogica[indice + direcao];
+    if (indice < 0 || proximo == null) return false;
+    setFocoUltimo(direcao < 0); setFocoPedido(proximo); return true;
+  }, [ordemLogica]);
+  useEffect(() => {
+    const focar = (evento: Event) => {
+      const id = (evento as CustomEvent<number>).detail;
+      if (!somenteLeitura && podeInteragir(epochRender) && ordemLogica.includes(id)) { setFocoUltimo(false); setFocoPedido(id); }
+    };
+    window.addEventListener('kanban:focarobra', focar);
+    return () => window.removeEventListener('kanban:focarobra', focar);
+  }, [ordemLogica, somenteLeitura, podeInteragir, epochRender]);
+  useLayoutEffect(() => {
+    // Foco precisa sair de um card removido antes da próxima pintura.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (focoCardId != null && !ordemLogica.includes(focoCardId)) { quadroRef.current?.focus({ preventScroll: true }); setFocoCardId(null); }
+    // oxlint-disable-next-line react/set-state-in-effect -- sincroniza o menu com a remoção do seu acionador
+    if (menuCard && !ordemLogica.includes(menuCard.id)) { menuHandle.close(); setMenuCard(null); }
+  }, [focoCardId, ordemLogica, menuCard, menuHandle]);
+  const fixados = useMemo(() => [...new Set([focoCardId, focoPedido, menuCard?.id, activeCard?.id].filter((id): id is number => id != null))], [focoCardId, focoPedido, menuCard, activeCard]);
+  const headerArquivadas = useMemo(() => !somenteLeitura && totalArquivadasConcluidas > 0 && !busca.trim() ? (
+    <TooltipTexto texto="Alternar exibição de obras concluídas há mais de 30 dias"><button type="button" onClick={() => {
+      if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
+    }} className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer">
+      {exibirArquivadas ? 'Ocultar arquivadas' : `+${totalArquivadasConcluidas} arquivadas`}
+    </button></TooltipTexto>
+  ) : undefined, [somenteLeitura, totalArquivadasConcluidas, busca, podeInteragir, epochRender, setExibirArquivadas, exibirArquivadas]);
 
   const findContainer = useCallback(
     (id: string | number): ColunaKanbanId | null => {
@@ -258,10 +333,10 @@ export default function KanbanBoard({
   );
 
   const handleDragStart = (event: DragStartEvent) => {
+    onIntencaoAbrirObra?.(null);
     if (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender)) return;
-    const cardId = Number(event.active.id);
-    const card = obras.find((o) => o.id === cardId);
-    if (card) {
+    const card = event.active.data.current?.card as ObraKanbanCard | undefined;
+    if (card && String(card.id) === String(event.active.id)) {
       dragEpochRef.current = epochRender;
       setActiveCard(card);
       setInitialContainer(resolverColunaKanban(card));
@@ -274,7 +349,6 @@ export default function KanbanBoard({
     setActiveCard(null);
     setInitialContainer(null);
     isDroppingRef.current = false;
-    restaurarEstadoOficial();
   };
 
   // Execução da movimentação de status/sub-status na API e no estado otimista
@@ -286,36 +360,24 @@ export default function KanbanBoard({
         status: novoStatus,
         subStatusPosObra,
       };
-      const colunaDestino = resolverColunaKanban(cardAtualizado);
-
-      setItensColunas((prev) => {
-        const next = { ...prev };
-        for (const coluna of Object.keys(next) as ColunaKanbanId[]) {
-          next[coluna] = (next[coluna] || []).filter((c) => String(c.id) !== String(card.id));
-        }
-        next[colunaDestino] = [...(next[colunaDestino] || []), cardAtualizado];
-        return next;
-      });
-
+      if (pendentesRef.current.has(card.id)) return;
+      pendentesRef.current.add(card.id);
+      const token = Symbol();
+      setOverridesOtimistas(prev => { const next = new Map(prev); next.set(card.id, { card: cardAtualizado, token }); return next; });
       isDroppingRef.current = true;
-      moverCardMutation.mutate(
-        {
-          cardId: card.id,
-          novoStatus,
-          subStatusPosObra,
-          epochInicio: epochRender,
-        },
-        {
-          onError: () => {
-            restaurarEstadoOficial();
-          },
-          onSettled: () => {
-            if (montadoRef.current && podeInteragir(epochRender)) isDroppingRef.current = false;
-          },
-        }
-      );
+      void moverCardMutation.mutateAsync({ cardId: card.id, novoStatus, subStatusPosObra, epochInicio: epochRender })
+        .catch(() => { /* O hook apresenta o erro e executa o rollback. */ })
+        .finally(() => {
+          pendentesRef.current.delete(card.id);
+          if (!montadoRef.current) return;
+          setOverridesOtimistas(prev => {
+            if (prev.get(card.id)?.token !== token) return prev;
+            const next = new Map(prev); next.delete(card.id); return next;
+          });
+          if (podeInteragir(epochRender)) isDroppingRef.current = false;
+        });
     },
-    [moverCardMutation, restaurarEstadoOficial, somenteLeitura, podeInteragir, epochRender]
+    [moverCardMutation, somenteLeitura, podeInteragir, epochRender]
   );
 
   const aplicarMovimentacaoColuna = useCallback(
@@ -361,8 +423,7 @@ export default function KanbanBoard({
   const handleCancelarConclusao = useCallback(() => {
     if (!montadoRef.current || !podeInteragir(epochRender)) return;
     setConclusaoPendente(null);
-    restaurarEstadoOficial();
-  }, [restaurarEstadoOficial, podeInteragir, epochRender]);
+  }, [podeInteragir, epochRender]);
 
   const handleFecharDrawer = useCallback(() => {
     if (podeInteragir(epochRender)) setDrawerObraId(null);
@@ -381,31 +442,45 @@ export default function KanbanBoard({
     setInitialContainer(null);
 
     if (!over || !card || !containerOrigem) {
-      restaurarEstadoOficial();
-      return;
+        return;
     }
 
     const overContainer = findContainer(over.id);
     if (!overContainer || overContainer === containerOrigem) {
-      restaurarEstadoOficial();
-      return;
+        return;
     }
 
     aplicarMovimentacaoColuna(card, overContainer, false);
   };
 
-  const RenderDrawer = renderDrawer;
 
   return (
     <DndContext
       key={epochRender}
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={colisoesEntreColunas}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
     >
-      <div className="w-full space-y-4">
+      <div className="w-full space-y-4" aria-busy={busca !== buscaAtual}
+        onPointerOverCapture={e => {
+          if (e.pointerType !== 'mouse' || e.buttons || activeCard || somenteLeitura || !podeInteragir(epochRender)) return;
+          const card = (e.target as HTMLElement).closest<HTMLElement>('[data-card-id]');
+          if (!card || e.relatedTarget instanceof Node && card.contains(e.relatedTarget)) return;
+          onIntencaoAbrirObra?.(Number(card.dataset.cardId));
+        }}
+        onPointerOutCapture={e => {
+          const card = (e.target as HTMLElement).closest<HTMLElement>('[data-card-id]');
+          if (card && !(e.relatedTarget instanceof Node && card.contains(e.relatedTarget)) && !card.contains(document.activeElement)) onIntencaoAbrirObra?.(null);
+        }}
+        onFocusCapture={e => {
+        const id = Number((e.target as HTMLElement).closest<HTMLElement>('[data-card-id]')?.dataset.cardId);
+        if (!id) onIntencaoAbrirObra?.(null);
+        else if (!somenteLeitura && podeInteragir(epochRender) && (e.target as HTMLElement).matches(':focus-visible')) onIntencaoAbrirObra?.(id, true);
+        setFocoCardId(id || null); if (id) setFocoPedido(null);
+      }} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget)) { setFocoCardId(null); onIntencaoAbrirObra?.(null); } }}>
+        {materiaisPendentes > 0 && materialFiltro && <FeedbackLoading mensagem={`Verificando materiais de ${materiaisPendentes} obras. Resultados parciais.`} />}
         {falhasConclusoes && <FeedbackErro mensagem="Não foi possível confirmar a conclusão de algumas obras. Elas permanecem visíveis." onTentarNovamente={tentarNovamente} />}
         {erroMateriais && <FeedbackErro mensagem="Não foi possível carregar os materiais de algumas obras." onTentarNovamente={() => onRecarregarMateriais?.()} />}
         {/* Seletor de Colunas para Telas Mobile */}
@@ -442,7 +517,8 @@ export default function KanbanBoard({
 
         {/* As 7 Colunas Operacionais Verticais com Grid Responsivo */}
         <div ref={quadroRef} data-kanban-board role="region" aria-label="Quadro de obras" tabIndex={-1} className="overflow-x-auto pb-4 custom-scrollbar outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-          <div className="grid grid-cols-1 md:grid-cols-7 gap-3 min-w-0 md:min-w-[1792px] items-start">
+          {/* Repete a trilha da main (6 colunas em pelo menos 1536px), acrescentando a sétima. */}
+          <div className="grid grid-cols-1 md:grid-cols-7 gap-3 min-w-0 md:w-[calc(max(100%,1536px)*7/6+2px)] items-start">
             {COLUNAS_QUADRO_KANBAN.map((col) => {
               const cardsDaColuna = itensColunas[col.id] || [];
               const colunaOrigem = activeCard ? resolverColunaKanban(activeCard) : null;
@@ -455,33 +531,21 @@ export default function KanbanBoard({
                 <KanbanColumn
                   key={col.id}
                   id={col.id}
+                  materiaisIncompletos={Boolean(materialFiltro) && (materiaisPendentes > 0 || erroMateriais)}
+                  viewport={viewport} scrollRef={scrollRef} fixados={fixados} focoId={focoPedido} focoUltimo={focoUltimo} onVisiveis={registrarVisiveis} onNavegar={navegar} onAjustarScroll={ajustarScroll}
+                  perfil={perfil} hojeCivil={hojeCivil} epochRender={epochRender} podeInteragir={podeInteragir} menuHandle={menuHandle} onMenuCard={setMenuCard}
                   title={col.label}
                   badge={col.badge}
                   cards={cardsDaColuna}
                   somenteLeitura={somenteLeitura}
                   onSelectCard={handleSelectCard}
-                  onMoverCard={handleMoverCard}
                   isDestinoValido={isDestinoValido}
                   isDestinoInvalido={isDestinoInvalido}
-                  mapaMateriais={mapaMateriais}
+                  mapaMateriais={mapaMateriais} resumoMateriais={resumoMateriais}
                   alocacoesAtivasSet={alocacoesAtivasSet}
                   onExcluirCard={onExcluirObra}
                   isVisivelMobile={colunaMobileAtiva === col.id}
-                  headerAction={
-                    !somenteLeitura && col.id === "Concluido" && totalArquivadasConcluidas > 0 && !busca.trim() ? (
-                      <TooltipTexto texto="Alternar exibição de obras concluídas há mais de 30 dias">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (montadoRef.current && podeInteragir(epochRender)) setExibirArquivadas(!exibirArquivadas);
-                          }}
-                          className="text-[10px] font-semibold text-success bg-success-light hover:bg-success-border/40 px-1.5 py-0.5 rounded-full border border-success-border transition-colors cursor-pointer"
-                        >
-                          {exibirArquivadas ? "Ocultar arquivadas" : `+${totalArquivadasConcluidas} arquivadas`}
-                        </button>
-                      </TooltipTexto>
-                    ) : undefined
-                  }
+                  headerAction={col.id === 'Concluido' ? headerArquivadas : undefined}
                 />
               );
             })}
@@ -489,21 +553,32 @@ export default function KanbanBoard({
         </div>
       </div>
 
+      <Menu.Root key={`${epochRender}/${perfil}`} handle={menuHandle} onOpenChange={(open, details) => {
+        if (open && (!montadoRef.current || somenteLeitura || !podeInteragir(epochRender) || (perfil !== 'Administrador' && perfil !== 'Engenharia'))) { details.cancel(); return; }
+        if (!open) setMenuCard(null);
+      }}>
+        {({ payload: card }) => card ? <DropdownMenuContent align="end" className="min-w-44 w-max" onClick={e => e.stopPropagation()}>
+          <DropdownMenuGroup><DropdownMenuLabel className="border-b border-border-subtle mb-1">Mover para</DropdownMenuLabel>
+          {obterDestinosLivres(resolverColunaKanban(card)).map(destino => <DropdownMenuItem key={destino} onClick={() => {
+            if (montadoRef.current && podeInteragir(epochRender) && (perfil === 'Administrador' || perfil === 'Engenharia')) handleMoverCard(card, destino);
+          }} className="data-highlighted:bg-info-light data-highlighted:text-info">
+            <span>{COLUNAS_QUADRO_KANBAN.find(c => c.id === destino)?.label}</span><ArrowRight className="w-3 h-3 text-subtle-foreground" aria-hidden="true" />
+          </DropdownMenuItem>)}
+          </DropdownMenuGroup></DropdownMenuContent> : null}
+      </Menu.Root>
       <DragOverlay dropAnimation={null}>
-        {!somenteLeitura && activeCard ? <KanbanCardOverlay card={activeCard} /> : null}
+        {!somenteLeitura && activeCard ? <KanbanCardOverlay card={activeCard} hojeCivil={hojeCivil} /> : null}
       </DragOverlay>
 
       {!somenteLeitura && (
         <>
-          {RenderDrawer && drawerCard ? (
-            <RenderDrawer
-              card={drawerCard}
-              isOpen={Boolean(drawerCard)}
-              onClose={handleFecharDrawer}
-              onMoverCard={handleMoverCardNaGaveta}
-              renderizarAcoesObra={renderizarAcoesObra}
-            />
-          ) : null}
+          {renderDrawer && drawerCard ? renderDrawer({
+            card: drawerCard,
+            isOpen: Boolean(drawerCard),
+            onClose: handleFecharDrawer,
+            onMoverCard: handleMoverCardNaGaveta,
+            renderizarAcoesObra,
+          }) : null}
           <ModalConfirmarConclusao
             obra={conclusaoPendente?.card ?? null}
             destinoSubStatus={conclusaoPendente?.destinoSubStatus ?? null}

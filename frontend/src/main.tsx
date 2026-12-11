@@ -13,8 +13,11 @@ const useMock = MOCK_ATIVO;
 let ambiente: AplicacaoProps["ambiente"];
 
 if (useMock) {
-  await import("./shared/api/mock");
-  ambiente = (await import("./composition/AmbienteDemonstracao")).AmbienteDemonstracao;
+  const [, moduloAmbiente] = await Promise.all([
+    import("./shared/api/mock"),
+    import("./composition/AmbienteDemonstracao"),
+  ]);
+  ambiente = moduloAmbiente.AmbienteDemonstracao;
 }
 
 createRoot(document.getElementById("root")!).render(

@@ -1,33 +1,18 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
+import { RegiaoCarregamento } from '@/shared/components/feedback/RegiaoCarregamento';
 import type { AplicacaoProps } from "@/shared/types/demonstracao";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Login from "@/features/auth/pages/Login";
-import EsqueciSenha from "@/features/auth/pages/EsqueciSenha";
-import RedefinirSenha from "@/features/auth/pages/RedefinirSenha";
-import Configuracoes from "@/features/auth/pages/Configuracoes";
-import SemPermissao from "@/features/auth/pages/SemPermissao";
-import PaginaNaoEncontrada from "@/features/auth/pages/PaginaNaoEncontrada";
 import { resolverTituloRota } from "@/shared/lib/rotasSessao";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
-import { Kanban, Equipes } from "@/composition/RotasOperacionais";
-import CadastrarObra from "@/features/obras/pages/CadastrarObra";
-import AndamentoHomologacao from "@/features/homologacao/pages/AndamentoHomologacao";
-import LinkInstaladores from "@/features/instalador/pages/LinkInstaladores";
-import DetalheObra from "@/features/obras/pages/DetalheObra";
-import MateriaisObra from "@/features/materiais/pages/MateriaisObra";
-import { Relatorios } from "@/composition/RotasRelatorios";
-import Financeiro from "@/features/financeiro/pages/Financeiro";
-import Produtos from "@/features/produtos/pages/Produtos";
-import Clientes from "@/features/clientes/pages/Clientes";
-import CronogramaPublico from "@/features/cronograma/pages/CronogramaPublico";
-import { Usuarios, CadastroUsuario } from "@/composition/RotasUsuarios";
+import { paginas } from '@/composition/rotasCarregaveis';
+import { PrepararPaginas } from '@/composition/PrepararPaginas';
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { PortalAvisos } from "@/shared/components/feedback/PortalAvisos";
 import { ReloadPrompt } from "@/shared/components/pwa/ReloadPrompt";
 import ProtectedRoute from "@/features/auth/components/ProtectedRoute";
-import DashboardLayout from "@/shared/layouts/DashboardLayout";
 import { useThemeStore, aplicarTemaNoDOM } from "@/shared/stores/useThemeStore";
 import SessionLifecycleSentinel from "@/features/auth/components/SessionLifecycleSentinel";
 import { ApiModeSwitcher } from "@/shared/components/dev/ApiModeSwitcher";
@@ -35,6 +20,32 @@ import { RastreadorHistoricoNavegacao } from "@/shared/hooks/useVoltarSeguro";
 import { TooltipProvider } from "@/shared/components/shadcn/tooltip";
 import { AmbienteTemporal } from "@/composition/AmbienteTemporal";
 import { RegiaoTemporal } from "@/shared/components/feedback/RegiaoTemporal";
+
+const { Componente: DashboardLayout } = paginas.layout;
+const { Componente: SemPermissao } = paginas.semPermissao;
+const { Componente: PaginaNaoEncontrada } = paginas.naoEncontrada;
+const { Componente: Kanban } = paginas.kanban;
+const { Componente: Equipes } = paginas.equipes;
+const { Componente: Configuracoes } = paginas.configuracoes;
+const { Componente: EsqueciSenha } = paginas.esqueciSenha;
+const { Componente: RedefinirSenha } = paginas.redefinirSenha;
+const { Componente: CadastrarObra } = paginas.cadastrarObra;
+const { Componente: AndamentoHomologacao } = paginas.homologacao;
+const { Componente: LinkInstaladores } = paginas.instalador;
+const { Componente: DetalheObra } = paginas.detalheObra;
+const { Componente: MateriaisObra } = paginas.materiaisObra;
+const { Componente: Relatorios } = paginas.relatorios;
+const { Componente: Financeiro } = paginas.financeiro;
+const { Componente: Produtos } = paginas.produtos;
+const { Componente: Clientes } = paginas.clientes;
+const { Componente: CronogramaPublico } = paginas.cronogramaPublico;
+const { Componente: Usuarios } = paginas.usuarios;
+const { Componente: CadastroUsuario } = paginas.cadastroUsuario;
+
+// Cada tela carrega seu código ao ser aberta, preservando o layout durante a espera.
+function comCarregamento(conteudo: ReactNode) {
+  return <RegiaoCarregamento>{conteudo}</RegiaoCarregamento>;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,10 +75,11 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delay={250}>
-      <PortalAvisos><Toaster richColors position="top-right" theme={tema} toastOptions={{ className: "avisos-acesso" }} /></PortalAvisos>
+      <PortalAvisos><Toaster richColors closeButton position="top-right" theme={tema} toastOptions={{ className: "avisos-acesso", closeButtonAriaLabel: "Fechar aviso" }} /></PortalAvisos>
       <ReloadPrompt />
       <BrowserRouter>
         <MetadadosRota />
+        <PrepararPaginas />
         <RastreadorHistoricoNavegacao />
         <Ambiente>
         <AmbienteTemporal>
@@ -76,64 +88,64 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
           {/* Rotas Públicas (sem Sidebar, sem DashboardLayout) */}
           <Route path="/" element={<Login />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
-          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
-          <Route path="/cronograma/compartilhado/:token" element={<RegiaoTemporal><CronogramaPublico /></RegiaoTemporal>} />
+          <Route path="/esqueci-senha" element={comCarregamento(<EsqueciSenha />)} />
+          <Route path="/redefinir-senha" element={comCarregamento(<RedefinirSenha />)} />
+          <Route path="/cronograma/compartilhado/:token" element={comCarregamento(<RegiaoTemporal><CronogramaPublico /></RegiaoTemporal>)} />
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/sem-permissao" element={<SemPermissao />} />
+            <Route path="/sem-permissao" element={comCarregamento(<SemPermissao />)} />
           </Route>
 
           {/* Rota Mobile Standalone (layout próprio, sem Sidebar) */}
           <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
-            <Route path="/linkparainstaladores" element={<RegiaoTemporal><LinkInstaladores /></RegiaoTemporal>} />
+            <Route path="/linkparainstaladores" element={comCarregamento(<RegiaoTemporal><LinkInstaladores /></RegiaoTemporal>)} />
           </Route>
 
           {/* Rotas Privadas (Protegidas por JWT com DashboardLayout) */}
           <Route element={<ProtectedRoute />}>
-            <Route element={<DashboardLayout />}>
+            <Route element={comCarregamento(<DashboardLayout />)}>
               {/* Kanban: Visível para Admin, Engenharia e Financeiro */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/kanban" element={<RegiaoTemporal><Kanban /></RegiaoTemporal>} />
-                <Route path="/configuracoes" element={<Configuracoes />} />
+                <Route path="/kanban" element={comCarregamento(<RegiaoTemporal><Kanban /></RegiaoTemporal>)} />
+                <Route path="/configuracoes" element={comCarregamento(<Configuracoes />)} />
               </Route>
 
               {/* Equipes (Gantt): Visível para Admin, Engenharia e Financeiro */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/equipes" element={<RegiaoTemporal><Equipes /></RegiaoTemporal>} />
+                <Route path="/equipes" element={comCarregamento(<RegiaoTemporal><Equipes /></RegiaoTemporal>)} />
               </Route>
 
               {/* Gestão de Obras e Clientes: Apenas Admin e Engenharia */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia"]} />}>
-                <Route path="/clientes" element={<Clientes />} />
-                <Route path="/cadastrarobra" element={<RegiaoTemporal><CadastrarObra /></RegiaoTemporal>} />
-                <Route path="/acompanharhomologacao" element={<AndamentoHomologacao />} />
+                <Route path="/clientes" element={comCarregamento(<Clientes />)} />
+                <Route path="/cadastrarobra" element={comCarregamento(<RegiaoTemporal><CadastrarObra /></RegiaoTemporal>)} />
+                <Route path="/acompanharhomologacao" element={comCarregamento(<AndamentoHomologacao />)} />
               </Route>
 
               {/* Detalhe da Obra: Admin, Engenharia e Financeiro (RF-03/11) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/obras/:id" element={<RegiaoTemporal><DetalheObra /></RegiaoTemporal>} />
+                <Route path="/obras/:id" element={comCarregamento(<RegiaoTemporal><DetalheObra /></RegiaoTemporal>)} />
               </Route>
 
               {/* Materiais da Obra: Admin, Engenharia e Financeiro (RF-06) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
-                <Route path="/obras/:id/materiais" element={<MateriaisObra />} />
+                <Route path="/obras/:id/materiais" element={comCarregamento(<MateriaisObra />)} />
               </Route>
 
               {/* Cadastro de usuários: apenas Administrador (RF-01) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador"]} />}>
-                <Route path="/usuarios" element={<RegiaoTemporal><Usuarios /></RegiaoTemporal>} />
-                <Route path="/usuarios/novo" element={<CadastroUsuario />} />
+                <Route path="/usuarios" element={comCarregamento(<RegiaoTemporal><Usuarios /></RegiaoTemporal>)} />
+                <Route path="/usuarios/novo" element={comCarregamento(<CadastroUsuario />)} />
               </Route>
 
               {/* Relatórios, Financeiro e Catálogo de Produtos: Admin e Financeiro (RF-14/15/25) */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Financeiro"]} />}>
-                <Route path="/relatorios" element={<RegiaoTemporal><Relatorios /></RegiaoTemporal>} />
-                <Route path="/financeiro" element={<Financeiro />} />
-                <Route path="/produtos" element={<Produtos />} />
+                <Route path="/relatorios" element={comCarregamento(<RegiaoTemporal><Relatorios /></RegiaoTemporal>)} />
+                <Route path="/financeiro" element={comCarregamento(<Financeiro />)} />
+                <Route path="/produtos" element={comCarregamento(<Produtos />)} />
               </Route>
             </Route>
-            <Route path="*" element={<PaginaNaoEncontrada />} />
+            <Route path="*" element={comCarregamento(<PaginaNaoEncontrada />)} />
           </Route>
         </Routes>
       </AmbienteTemporal>

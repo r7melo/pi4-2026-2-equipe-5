@@ -226,6 +226,15 @@ body {
 }
 
 /* Sonner: usar os mesmos tokens de contraste nos dois temas. */
+[data-sonner-toaster],
+[data-sonner-toaster] [data-sonner-toast].avisos-acesso {
+  pointer-events: none;
+}
+
+[data-sonner-toast].avisos-acesso :is(button, a, input, select, textarea, [role="button"]) {
+  pointer-events: auto;
+}
+
 [data-sonner-toast].avisos-acesso {
   --normal-bg: var(--surface);
   --normal-text: var(--foreground);

@@ -8,7 +8,7 @@ import { ExportarDetalhesInstalacao } from "@/features/obras/components/Exportar
 import type { ExportarDetalhesInstalacaoProps } from "@/features/obras/types/exportacaoInstalacao";
 import { lerAutorizacaoInstalacao, assinarAutorizacaoInstalacao } from "./autorizacaoInstalacao";
 
-export function AcoesInstalacao({ obraId }: Pick<ExportarDetalhesInstalacaoProps, "obraId">) {
+export function AcoesInstalacao({ obraId, somenteIcone }: Pick<ExportarDetalhesInstalacaoProps, "obraId" | "somenteIcone">) {
   const relogio = useRelogioTemporal();
   const usuario = useAuthStore((s) => s.usuario);
   const autorizacao = useSyncExternalStore(assinarAutorizacaoInstalacao, lerAutorizacaoInstalacao, lerAutorizacaoInstalacao);
@@ -24,5 +24,5 @@ export function AcoesInstalacao({ obraId }: Pick<ExportarDetalhesInstalacaoProps
   }, [autorizacao, epoch, pathname, podeInteragir, relogio]);
   if (usuario?.perfil?.nomePerfil !== "Administrador") return null;
   return <ExportarDetalhesInstalacao key={`${obraId}:${epoch}:${autorizacao.geracao}`} obraId={obraId}
-    contextoValido={contextoValido} sinalContexto={autorizacao.signal} />;
+    contextoValido={contextoValido} sinalContexto={autorizacao.signal} somenteIcone={somenteIcone} />;
 }

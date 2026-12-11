@@ -12,7 +12,6 @@ import { lerDadosCenario } from "../core/estadoCenario";
 import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiros";
 import { FalhaRelatorioFinanceiro } from "../geradores/prepararFinanceiro";
-import { gerarExcelRelatorio, gerarPdfRelatorio } from "../pdfGenerator";
 import { dataCivilValida } from "@/shared/lib/datas/civil";
 import type { AtualizarCustosPayload } from "@/shared/types/relatorios";
 
@@ -123,10 +122,11 @@ export function registrarFinanceiro(mock: MockAdapter): void {
     const obras = obterObrasArmazenadas().map(obra => Object.assign({}, obra, { dataInicioReal: detalhes[obra.id]?.dataInicioReal, dataInicioEstimada: detalhes[obra.id]?.dataInicioEstimada }));
     const relatorios = lerDadosCenario<Record<number, ApuracaoFinanceiraEntrada>>("mock_relatorios_v1");
     try {
-      const blob =
-        params.formato === "pdf"
-          ? await gerarPdfRelatorio(obras, relatorios, obraId, contexto)
-          : gerarExcelRelatorio(obras, relatorios, obraId, contexto);
+      // Entrar no sistema não deve aguardar bibliotecas usadas apenas na exportação.
+      const gerar = params.formato === "pdf"
+        ? (await import("../geradores/financeiroPdf")).gerarPdfRelatorio
+        : (await import("../geradores/financeiroExcel")).gerarExcelRelatorio;
+      const blob = await gerar(obras, relatorios, obraId, contexto);
       return [200, blob, { "Content-Type": blob.type }];
     } catch (erro) {
       if (erro instanceof FalhaRelatorioFinanceiro) {

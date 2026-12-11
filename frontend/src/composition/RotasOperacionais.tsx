@@ -1,9 +1,11 @@
 import { MOCK_ATIVO } from '@/shared/lib/modoApi';
 import { useComentariosKanban } from '@/features/kanban/hooks/useComentariosKanban';
 import type { TipoComentario } from '@/features/kanban/types/comentarios';
-import { useMemo, useCallback } from "react";
+import { lazy, Suspense, useMemo, useCallback, useState } from "react";
+import { carregarPaginaEquipes } from './carregarCronograma';
 import KanbanPage from "@/features/kanban/pages/Kanban";
-import EquipesPage from "@/features/cronograma/pages/Equipes";
+import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
+
 import { AcoesInstalacao } from "./AcoesInstalacao";
 import type { RenderizarAcoesObra } from "@/shared/types/acoesObra";
 import { useExcluirObra } from "@/features/obras/hooks/useExcluirObra";
@@ -20,10 +22,13 @@ import {
   podeGerenciarCadastroMaterial,
 } from "@/shared/constants/statusLogistico";
 import { useMateriais } from "@/features/materiais/hooks/useMateriais";
-import { useMateriaisObras } from "@/features/materiais/hooks/useMateriaisObras";
+import { useObrasKanban } from "./hooks/useObrasKanban";
+import { usePreCarregarGaveta } from "./hooks/usePreCarregarGaveta";
+import { useMateriaisKanban } from "./hooks/useMateriaisKanban";
 import { PainelMateriaisObra } from "@/features/materiais/components/PainelMateriaisObra";
 import { PainelEquipeTemporal } from "@/features/cronograma/components/PainelEquipeTemporal";
 import KanbanTaskDrawer from "@/features/kanban/components/KanbanTaskDrawer";
+import { calcularStatusGargalo } from "@/features/kanban/components/kanbanUtils";
 import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import type {
   DrawerKanbanSlotProps,
@@ -36,9 +41,12 @@ import type {
 import type { ObraGanttResumo } from "@/features/cronograma/types/visaoCronograma";
 import type { ObraKanbanCard } from "@/features/kanban/types/kanban";
 
+const EquipesPage = lazy(carregarPaginaEquipes);
+
 const renderizarAcoesInstalacao: RenderizarAcoesObra = (obraId) => (
   <AcoesInstalacao obraId={obraId} />
 );
+const renderizarAcoesGavetaKanban: RenderizarAcoesObra = obraId => <AcoesInstalacao obraId={obraId} somenteIcone />;
 
 function KanbanDrawerConcreto({
   card,
@@ -67,7 +75,8 @@ function KanbanDrawerConcreto({
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
   const podeGerenciarMateriais = podeGerenciarCadastroMaterial(perfil);
   const podeAlterarStatusDrawer = podeAlterarStatusEmEdicaoCadastral(perfil);
-  const { data: materiaisDrawer } = useMateriais(idConsulta);
+  const { data: materiaisDrawer, isError: erroMateriaisDrawer } = useMateriais(idConsulta);
+  const statusMaterial = useMemo(() => erroMateriaisDrawer ? undefined : calcularStatusGargalo(materiaisDrawer), [materiaisDrawer, erroMateriaisDrawer]);
 
   const editarObraMutacao = useEditarObra();
   const excluirObraMutacao = useExcluirObra();
@@ -220,6 +229,7 @@ function KanbanDrawerConcreto({
 
   const focoRetorno = useCallback(() => {
     if (obraId > 0) {
+      window.dispatchEvent(new CustomEvent('kanban:focarobra', { detail: obraId }));
       const cardEl = document.querySelector<HTMLElement>(`[data-card-id="${obraId}"]`);
       if (cardEl && cardEl.isConnected) return cardEl;
     }
@@ -254,6 +264,7 @@ function KanbanDrawerConcreto({
       onRecarregarComentarios={() => { void consultaComentarios.refetch(); }}
       focoRetorno={focoRetorno}
       totalMateriais={materiaisDrawer?.length ?? 0}
+      statusMaterial={statusMaterial}
       renderAbaMateriais={renderAbaMateriais}
       renderSecaoEquipe={renderSecaoEquipe}
     />
@@ -261,8 +272,9 @@ function KanbanDrawerConcreto({
 }
 
 export function Kanban() {
+  const prepararGaveta = usePreCarregarGaveta();
   const hojeCivil = useHojeOperacional();
-  const { data: obrasData, isLoading: loadingObras, isError: erroObras, refetch: refetchObras } = useObras();
+  const { data: obrasData, isLoading: loadingObras, isError: erroObras, refetch: refetchObras, progresso, isFetching } = useObrasKanban();
   const { data: programacoes } = useProgramacoes();
   const excluirObraMutacao = useExcluirObra();
 
@@ -289,12 +301,12 @@ export function Kanban() {
     }));
   }, [obrasData]);
 
-  const obraIds = useMemo(() => obras.map((o) => Number(o.id)), [obras]);
-  const { mapaMateriais, isError: erroMateriais, refetchErros } = useMateriaisObras(obraIds);
-  const handleRecarregarMateriais = useCallback(() => {
-    void refetchErros();
-  }, [refetchErros]);
-
+  const [visiveis, setVisiveis] = useState<number[]>([]);
+  const [candidatosMateriais, setCandidatosMateriais] = useState<number[] | null>(null);
+  const idsAtuais = useMemo(() => new Set(obras.map(o => o.id)), [obras]);
+  const visiveisAtuais = useMemo(() => visiveis.filter(id => idsAtuais.has(id)), [visiveis, idsAtuais]);
+  const candidatosAtuais = useMemo(() => candidatosMateriais?.filter(id => idsAtuais.has(id)) ?? null, [candidatosMateriais, idsAtuais]);
+  const { mapaMateriais, resumo, erroMateriais, pendentes, tentarNovamente } = useMateriaisKanban(visiveisAtuais, candidatosAtuais);
   const alocacoesAtivasSet = useMemo(() => {
     if (!programacoes) return new Set<number>();
 
@@ -323,17 +335,20 @@ export function Kanban() {
 
   return (
     <KanbanPage
+        onIntencaoAbrirObra={prepararGaveta}
       obras={obras}
+      onObraIdsVisiveisChange={setVisiveis} onCandidatosMateriaisChange={setCandidatosMateriais}
+      resumoMateriais={resumo} materiaisPendentes={candidatosMateriais ? pendentes : 0} progressoObras={progresso} atualizandoObras={isFetching}
       carregandoObras={loadingObras}
       erroObras={erroObras}
       onRecarregarObras={() => void refetchObras()}
       mapaMateriais={mapaMateriais}
       erroMateriais={erroMateriais}
-      onRecarregarMateriais={handleRecarregarMateriais}
+      onRecarregarMateriais={tentarNovamente}
       alocacoesAtivasSet={alocacoesAtivasSet}
       onExcluirObra={handleExcluirObra}
       renderDrawer={renderDrawer}
-      renderizarAcoesObra={renderizarAcoesInstalacao}
+      renderizarAcoesObra={renderizarAcoesGavetaKanban}
     />
   );
 }
@@ -363,11 +378,11 @@ export function Equipes() {
   }, [obrasData]);
 
   return (
-    <EquipesPage
+    <Suspense fallback={<FeedbackLoading mensagem="Carregando cronograma..." />}><EquipesPage
       renderizarAcoesObra={renderizarAcoesInstalacao}
       obras={obras}
       carregandoObras={loadingObras}
       mapaHomologacoes={homologacoesMap}
-    />
+    /></Suspense>
   );
 }

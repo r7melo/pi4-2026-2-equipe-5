@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao";
 import { capturarSessaoOperacional, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { statusHttp } from "@/shared/lib/sessaoOperacao";
@@ -12,6 +12,7 @@ import {
   excluirMaterial,
 } from "../services/materiais";
 import type { CriarMaterialPayload } from "@/shared/types/materiais";
+import { invalidarConsultasMateriais } from "@/shared/lib/invalidacaoMateriais";
 import type {
   AlterarMaterial,
   AlterarStatusMaterial,
@@ -21,17 +22,19 @@ import type {
 function useInvalidarMateriais() {
   const queryClient = useQueryClient();
   // O prefixo ["materiais"] sincroniza quadro Kanban, painel lateral e /obras/:id/materiais.
-  return () => queryClient.invalidateQueries({ queryKey: ["materiais"] });
+  return () => invalidarConsultasMateriais(queryClient);
 }
 
-export function useMateriais(obraId: number) {
-  return useQuery({
+export function opcoesMateriaisObra(obraId: number, sessao = capturarSessaoOperacional()) {
+  return queryOptions({
     queryKey: ["materiais", obraId],
-    queryFn: ({ signal }) => listarMateriais(obraId, undefined, signal),
+    queryFn: ({ signal }) => listarMateriais(obraId, sessao, signal),
     staleTime: 1000 * 30,
     enabled: obraId > 0,
   });
 }
+
+export function useMateriais(obraId: number) { return useQuery(opcoesMateriaisObra(obraId)); }
 
 export function useProdutosCatalogoAtivos(habilitado = true) {
   const sessao = capturarSessaoOperacional();

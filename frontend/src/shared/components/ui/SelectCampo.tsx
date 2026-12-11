@@ -21,6 +21,7 @@ export interface SelectCampoProps<T extends string = string> {
   onChange: (valor: T) => void;
   opcoes: ReadonlyArray<OpcaoSelect<T>>;
   placeholder?: string;
+  rotuloSelecionado?: string;
   disabled?: boolean;
   invalido?: boolean;
   ariaLabel?: string;
@@ -38,6 +39,7 @@ export function SelectCampo<T extends string = string>({
   onChange,
   opcoes,
   placeholder,
+  rotuloSelecionado,
   disabled = false,
   invalido = false,
   ariaLabel,
@@ -75,7 +77,7 @@ export function SelectCampo<T extends string = string>({
           className,
         )}
       >
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder}>{rotuloSelecionado}</SelectValue>
       </SelectTrigger>
       <SelectContent align={align}>
         {opcoes.map((op) => (

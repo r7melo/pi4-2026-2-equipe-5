@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { StatusLogistico } from "@/shared/types/materiais";
 import type { ColunaKanbanId, StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 import type { ObraKanbanCard } from "./kanban";
 import type { TipoComentario } from "./comentarios";
@@ -101,6 +102,7 @@ export interface KanbanTaskDrawerProps {
   isEnviandoComentario?: boolean;
   focoRetorno?: () => HTMLElement | null;
   totalMateriais?: number;
+  statusMaterial?: StatusLogistico;
   renderAbaMateriais?: (obraId: number) => ReactNode;
   renderSecaoEquipe?: (canEdit: boolean) => ReactNode;
 }

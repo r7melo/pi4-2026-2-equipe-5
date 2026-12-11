@@ -43,3 +43,5 @@ export interface KanbanColumnData {
   titulo: string;
   cards: ObraKanbanCard[];
 }
+
+export interface ResumoMaterialKanban { status?: import("@/shared/types/materiais").StatusLogistico; estado: "pronto" | "erro" | "pendente" }

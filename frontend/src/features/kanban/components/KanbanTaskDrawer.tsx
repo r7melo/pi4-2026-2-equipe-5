@@ -11,7 +11,7 @@ import { Drawer } from "@/shared/components/ui/Drawer";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
 import { TooltipTexto } from "@/shared/components/ui/TooltipTexto";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/shadcn/tabs";
-import { COLUNAS_QUADRO_KANBAN, resolverColunaKanban } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_QUADRO_KANBAN, resolverColunaKanban, type ColunaKanbanId } from "@/shared/constants/kanbanStatus";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { getCategoriaBadgeStyle } from "./kanbanUtils";
 import ModalExcluirObra from "./ModalExcluirObra";
@@ -22,9 +22,16 @@ import type { KanbanTaskDrawerProps, AbaDrawerKanban, HistoricoItemKanban, Comen
 
 export type { KanbanTaskDrawerProps } from "../types/gavetaKanban";
 import { cn } from "@/shared/lib/utils";
+import { obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
 
 const HISTORICO_VAZIO: HistoricoItemKanban[] = [];
 const COMENTARIOS_VAZIOS: ComentarioItemKanban[] = [];
+const ROTULOS_COMPACTOS: Partial<Record<ColunaKanbanId, string>> = {
+  MaterialComprado: "Comprado",
+  Separado: "Separado",
+  Assistencia: "Assistência",
+  AssistenciaConcluida: "Assist. Concluída",
+};
 
 const ABAS_DRAWER: { id: AbaDrawerKanban; label: string }[] = [
   { id: "dados", label: "Dados" },
@@ -41,7 +48,7 @@ export default function KanbanTaskDrawer({
   onSalvarObra, isSalvandoObra = false, onExcluirObra, isExcluindoObra = false,
   onAdicionarComentario, isEnviandoComentario = false, focoRetorno,
   onEditarComentario, onExcluirComentario, erroComentarios, onRecarregarComentarios,
-  totalMateriais = 0, renderAbaMateriais, renderSecaoEquipe,
+  totalMateriais = 0, statusMaterial, renderAbaMateriais, renderSecaoEquipe,
 }: KanbanTaskDrawerProps) {
   const navigate = useNavigate();
   const [abaAtiva, setAbaAtiva] = useState<AbaDrawerKanban>("dados");
@@ -112,7 +119,8 @@ export default function KanbanTaskDrawer({
   const statusAtual = detalheObra?.status ?? card.status;
   const subStatusAtual = detalheObra?.subStatusPosObra ?? card.subStatusPosObra ?? null;
   const colunaAtual = resolverColunaKanban({ status: statusAtual, subStatusPosObra: subStatusAtual });
-  const isPosObraConcluida = statusAtual === "Concluido" && subStatusAtual != null;
+  const isObraConcluida = statusAtual === "Concluido";
+  const metaMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
   const qtdPaineis = detalheObra?.quantidadePaineis ?? card.quantidadePaineis;
   const qtdInversores = detalheObra?.quantidadeInversores;
   const inversoresResumo =
@@ -126,28 +134,28 @@ export default function KanbanTaskDrawer({
   const subtituloResumo = [card.cidade, `${qtdPaineis} painéis`, inversoresResumo, janelaResumo]
     .filter(Boolean)
     .join(" · ");
+  const contadores: Partial<Record<AbaDrawerKanban, number>> = {
+    materiais: totalMateriais, historico: historico.length, comentarios: comentarios.length,
+  };
 
   const headerGaveta = (
-    <div className="flex items-center gap-2 flex-wrap min-w-0 min-h-8">
-      <h2 className="text-base font-semibold text-foreground truncate">{card.clienteNome}</h2>
+    <div className="min-w-0 space-y-1.5">
+      <h2 title={card.clienteNome} className="text-base font-semibold text-foreground truncate">{card.clienteNome}</h2>
+      <div className="flex items-center gap-1.5 flex-wrap" aria-label="Classificação da obra">
       <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0", getCategoriaBadgeStyle(card.categoria))}>
         {card.categoria}
       </span>
-      {isPosObraConcluida && (
+      {isObraConcluida && (
         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
           Concluída
         </span>
       )}
-      {isPosObraConcluida && (
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
-          Concluída
+      {metaMaterial && (
+        <span title={`Materiais: ${metaMaterial.rotulo}`} className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0", metaMaterial.badgeClasse)}>
+          {metaMaterial.rotulo}
         </span>
       )}
-      {isPosObraConcluida && (
-        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">
-          Concluída
-        </span>
-      )}
+      </div>
     </div>
   );
 
@@ -165,13 +173,15 @@ export default function KanbanTaskDrawer({
         focoRetorno={focoRetorno}
       >
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="px-5 pt-2.5 pb-1 bg-surface-subtle flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <p className="text-xs text-muted-foreground min-w-0 wrap-anywhere tabular-nums">
+          <div className="px-5 pt-2.5 pb-1 bg-surface-subtle grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 shrink-0">
+            <p title={subtituloResumo} className="text-xs text-muted-foreground min-w-0 h-8 leading-4 line-clamp-2 wrap-anywhere tabular-nums">
               {subtituloResumo}
             </p>
 
             <SelectCampo
               ariaLabel="Etapa da obra"
+              title={COLUNAS_QUADRO_KANBAN.find(col => col.id === colunaAtual)?.label}
+              rotuloSelecionado={ROTULOS_COMPACTOS[colunaAtual]}
               valor={colunaAtual}
               disabled={!canEdit || !onMoverCard}
               onChange={(novaColuna) => {
@@ -202,27 +212,23 @@ export default function KanbanTaskDrawer({
                 <TabsTrigger
                   key={aba.id}
                   value={aba.id}
-                  className="controle-compacto py-2 px-0.5 shrink-0"
+                  className="controle-compacto h-9 py-2 px-0.5 shrink-0"
                 >
                   {aba.id === "dados" && <FileText className="w-3.5 h-3.5" aria-hidden="true" />}
                   {aba.id === "materiais" && <Package className="w-3.5 h-3.5" aria-hidden="true" />}
                   {aba.id === "historico" && <History className="w-3.5 h-3.5" aria-hidden="true" />}
                   {aba.id === "comentarios" && <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />}
                   <span>{aba.label}</span>
-                  {aba.id === "materiais" && totalMateriais > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-foreground-secondary font-bold tabular-nums">{totalMateriais}</span>
-                  )}
-                  {aba.id === "historico" && historico.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-foreground-secondary font-bold tabular-nums">{historico.length}</span>
-                  )}
-                  {aba.id === "comentarios" && comentarios.length > 0 && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-foreground-secondary font-bold tabular-nums">{comentarios.length}</span>
+                  {aba.id !== "dados" && (
+                    <span aria-hidden={!contadores[aba.id] || undefined} title={String(contadores[aba.id] ?? 0)} className={cn("text-[10px] w-6 h-4 leading-4 text-center truncate shrink-0 rounded-full bg-muted text-foreground-secondary font-bold tabular-nums", !contadores[aba.id] && "invisible")}>
+                      {contadores[aba.id] ?? 0}
+                    </span>
                   )}
                 </TabsTrigger>
               ))}
             </TabsList>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 custom-scrollbar">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5 custom-scrollbar">
               <TabsContent value={abaAtiva}>
               {abaAtiva === "dados" && (
                 <>
@@ -236,7 +242,7 @@ export default function KanbanTaskDrawer({
                     </AlertBanner>
                   )}
                   <AbaDadosObra
-                    key={`${card.id}-${detalheObra?.id ?? "carregando"}-${isOpen}`}
+                    key={`${card.id}-${isOpen}`}
                     card={card} detalhe={detalheObra} canEdit={canEdit} equipeAlocada={equipeAlocada}
                     loadingDetalhe={carregandoDetalhe} onSalvar={onSalvarObra} isSalvando={isSalvandoObra}
                     renderSecaoEquipe={renderSecaoEquipe}

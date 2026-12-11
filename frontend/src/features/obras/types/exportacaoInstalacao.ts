@@ -23,6 +23,7 @@ export type EstadoExportacao =
   | { fase: "erro"; tentativa: number; formato: FormatoExportacaoInstalacao; mensagem: string };
 
 export interface ExportarDetalhesInstalacaoProps {
+  somenteIcone?: boolean;
   obraId: number;
   contextoValido: () => boolean;
   sinalContexto?: AbortSignal;

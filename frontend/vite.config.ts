@@ -3,11 +3,37 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import basicSsl from "@vitejs/plugin-basic-ssl";
+import compression from "@polka/compression";
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "preparo-modulos-iniciais-dev",
+      apply: "serve",
+      // No dev cada import custa uma ida à rede; estes módulos são comuns ao bootstrap real/mock.
+      // modulepreload antecipa a transferência, sem executar código nem alterar a ordem do main.
+      transformIndexHtml() {
+        return ["/src/App.tsx", "/src/features/auth/pages/Login.tsx", "/src/shared/api/api.ts"].map(href => ({
+          tag: "link",
+          attrs: { rel: "modulepreload", href },
+          injectTo: "head" as const,
+        }));
+      },
+    },
+    {
+      name: "compressao-http-dev",
+      configureServer(server) {
+        // O dev serve fontes e mapas grandes; comprimir evita cobrar esses bytes da rede.
+        const comprimir = compression({ level: 1, brotli: true, mimes: /javascript|^text\/(?:css|html)|\/json/i });
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== "GET" || req.headers.range || /^\/(?:api|hubs)(?:[/?]|$)/.test(req.url ?? "")) return next();
+          res.appendHeader("Vary", "Accept-Encoding");
+          comprimir(req, res, next);
+        });
+      },
+    },
     // Suporte a HTTPS local para testes no celular se USE_SSL=true
     ...(process.env.USE_SSL === "true" ? [basicSsl()] : []),
     VitePWA({
@@ -66,6 +92,10 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
     },
+  },
+  optimizeDeps: {
+    // O registro PWA usa import dinâmico; descobri-lo tarde reiniciava a primeira visita.
+    include: ["workbox-window"],
   },
   server: {
     host: true,

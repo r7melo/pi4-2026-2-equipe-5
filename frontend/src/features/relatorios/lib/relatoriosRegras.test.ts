@@ -33,7 +33,8 @@ vi.mock("@/shared/api/mock/dados/relatorios", () => ({
 }));
 vi.mock("@/shared/api/mock/dados/obras", () => ({ obterObrasArmazenadas: dados.obras }));
 vi.mock("@/shared/api/mock/core/estadoCenario", () => ({ lerDadosCenario: dados.cenario }));
-vi.mock("@/shared/api/mock/pdfGenerator", () => ({ gerarExcelRelatorio: dados.excel, gerarPdfRelatorio: dados.pdf }));
+vi.mock("@/shared/api/mock/geradores/financeiroPdf", () => ({ gerarPdfRelatorio: dados.pdf }));
+vi.mock("@/shared/api/mock/geradores/financeiroExcel", () => ({ gerarExcelRelatorio: dados.excel }));
 
 describe("Regras reais do cliente financeiro e do handler mock", () => {
   beforeEach(() => vi.clearAllMocks());

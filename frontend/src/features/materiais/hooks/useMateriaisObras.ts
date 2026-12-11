@@ -1,37 +1,32 @@
 import { useQueries } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { listarMateriais } from "../services/materiais";
 import type { Material } from "@/shared/types/materiais";
+import { assinarSessaoOperacional, capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
+
+export function estabilizarMapaMateriais(anterior: Map<number, Material[]>, proximo: Map<number, Material[]>) {
+  return anterior.size === proximo.size && [...proximo].every(([id, data]) => anterior.get(id) === data) ? anterior : proximo;
+}
 
 export function useMateriaisObras(obraIds: number[]) {
-  const queryDefs = useMemo(
-    () =>
-      obraIds.map((id) => ({
-        queryKey: ["materiais", id],
-        queryFn: ({ signal }: { signal: AbortSignal }) => listarMateriais(id, undefined, signal),
-        staleTime: 5 * 60 * 1000,
-        enabled: id > 0,
-      })),
-    [obraIds]
-  );
-
+  const sessao = useSyncExternalStore(assinarSessaoOperacional, capturarSessaoOperacional);
+  const chaveIds = [...new Set(obraIds)].filter(id => id > 0).sort((a, b) => a - b).join(',');
+  const ids = useMemo(() => chaveIds ? chaveIds.split(',').map(Number) : [], [chaveIds]);
+  const combine = useMemo(() => criarCombine(ids), [ids]);
   return useQueries({
-    queries: queryDefs,
-    combine: (results) => {
-      const mapa = new Map<number, Material[]>();
-      obraIds.forEach((id, index) => {
-        const res = results[index];
-        // Não expor dados em cache se a consulta falhou (evita falso gargalo).
-        if (res && res.data && !res.isError) {
-          mapa.set(id, res.data);
-        }
-      });
-      return {
-        mapaMateriais: mapa,
-        isLoading: results.some((r) => r.isLoading),
-        isError: results.some((r) => r.isError),
-        refetchErros: () => Promise.all(results.filter((r) => r.isError).map((r) => r.refetch())),
-      };
-    },
+    queries: ids.map(id => ({ queryKey: ["materiais", id, sessao],
+      queryFn: ({ signal }: { signal: AbortSignal }) => listarMateriais(id, sessao, signal), staleTime: 5 * 60_000, retry: false })),
+    combine,
   });
+}
+
+export function criarCombine(ids: number[]) {
+    let anterior = new Map<number, Material[]>();
+    return (results: { data?: Material[]; isError: boolean; isLoading: boolean; refetch: () => Promise<unknown> }[]) => {
+      const mapa = new Map<number, Material[]>();
+      results.forEach((res, index) => { if (res.data && !res.isError) mapa.set(ids[index], res.data); });
+      anterior = estabilizarMapaMateriais(anterior, mapa);
+      return { mapaMateriais: anterior, isLoading: results.some(r => r.isLoading), isError: results.some(r => r.isError),
+        refetchErros: () => Promise.all(results.filter(r => r.isError).map(r => r.refetch())) };
+    };
 }

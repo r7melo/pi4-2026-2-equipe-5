@@ -1,5 +1,6 @@
 import { normalizarDataCivilOpcional } from "@/shared/lib/datas/ausencia";
 import { historicoObraSchema } from "@/shared/lib/historicoObra";
+import { exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { api } from "@/shared/api/api";
 import { criarObraPayloadSchema } from "@/shared/types/obrasCadastro";
 import type {
@@ -17,8 +18,10 @@ export async function listarObras(params?: {
   clienteNome?: string;
   page?: number;
   pageSize?: number;
-}): Promise<ListaObras> {
-  const { data } = await api.get<ListaObras>("/obras", { params });
+}, contexto?: { sessao: number; signal?: AbortSignal }): Promise<ListaObras> {
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
+  const { data } = await api.get<ListaObras>("/obras", { params, ...(contexto ? { signal: contexto.signal, sessao403: contexto.sessao, politica401: "sessao" as const } : {}) });
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
   return { ...data, itens: data.itens.map(obra => Object.assign({}, obra, { dataFimEstimada: normalizarDataCivilOpcional(obra.dataFimEstimada, `previsão da obra #${obra.id}`) })) };
 }
 
@@ -35,8 +38,10 @@ export async function criarObra(payload: CriarObraPayload, sessao403?: number): 
 }
 
 /** GET /api/obras/{id} — Rota #14 do Contrato Oficial 07-api */
-export async function buscarObra(id: number): Promise<ObraDetalhe> {
-  const { data } = await api.get<ObraDetalhe>(`/obras/${id}`);
+export async function buscarObra(id: number, contexto?: { sessao: number; signal?: AbortSignal }): Promise<ObraDetalhe> {
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
+  const { data } = await api.get<ObraDetalhe>(`/obras/${id}`, contexto ? { signal: contexto.signal, sessao403: contexto.sessao, politica401: "sessao", timeout: 15000 } : undefined);
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
   return { ...data, dataInicioEstimada: normalizarDataCivilOpcional(data.dataInicioEstimada, "data inicial estimada"), dataFimEstimada: normalizarDataCivilOpcional(data.dataFimEstimada, "data final estimada") };
 }
 
@@ -47,8 +52,10 @@ export async function atualizarObra(id: number, payload: EditarObraPayload, sess
 }
 
 /** GET /api/obras/{id}/historico — Rota #21 do Contrato Oficial 07-api */
-export async function listarHistorico(obraId: number): Promise<HistoricoObra[]> {
-  const { data } = await api.get<unknown>(`/obras/${obraId}/historico`);
+export async function listarHistorico(obraId: number, contexto?: { sessao: number; signal?: AbortSignal }): Promise<HistoricoObra[]> {
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
+  const { data } = await api.get<unknown>(`/obras/${obraId}/historico`, contexto ? { signal: contexto.signal, sessao403: contexto.sessao, politica401: "sessao", timeout: 15000 } : undefined);
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
   return historicoObraSchema.array().parse(data);
 }
 

@@ -1,4 +1,4 @@
-import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
+import { memo } from "react";
 import { Sun, Calendar } from "lucide-react";
 import type { StatusLogistico } from "@/shared/types/materiais";
 import { obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
@@ -19,16 +19,16 @@ function getCategoriaCardBadgeStyle(categoria: string): string {
 
 export interface KanbanCardVisualProps {
   card: ObraKanbanCard;
+  hojeCivil: string;
   statusMaterial?: StatusLogistico;
   acaoDireita?: React.ReactNode;
 }
 
-export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCardVisualProps) {
-  const hojeCivil = useHojeOperacional();
+export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMaterial, acaoDireita, hojeCivil }: KanbanCardVisualProps) {
   const prazoRestante = calcularDiasRestantes(card.dataFimEstimada, card.status, hojeCivil);
   const iniciaisAutor = getIniciaisNome(card.atualizadoPor || "Carlos Administrador");
   const metaStatusMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
-  const isPosObraConcluida = card.status === "Concluido" && card.subStatusPosObra != null;
+  const isObraConcluida = card.status === "Concluido";
 
   return (
     <>
@@ -42,12 +42,12 @@ export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCa
           >
             {card.categoria}
           </span>
-          {isPosObraConcluida && (
+          {isObraConcluida && (
             <span className="px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap shrink-0 bg-success-light text-success">
               Concluída
             </span>
           )}
-          {metaStatusMaterial && (
+          {metaStatusMaterial && !isObraConcluida && (
             <span
               className={cn(
                 "px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap truncate",
@@ -102,6 +102,6 @@ export function KanbanCardVisual({ card, statusMaterial, acaoDireita }: KanbanCa
       </div>
     </>
   );
-}
+});
 
 export default KanbanCardVisual;

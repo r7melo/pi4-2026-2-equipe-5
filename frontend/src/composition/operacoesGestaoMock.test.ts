@@ -3,7 +3,7 @@ import MockAdapter from "axios-mock-adapter";
 import { api } from "@/shared/api/api";
 import { coordenarTransporteMock } from "@/shared/api/mock/core/coordenacao";
 import { CHAVE_CENARIO, geracaoCenario, iniciarCenario, lerBaseCenario, restaurarCenario } from "@/shared/api/mock/core/estadoCenario";
-import { consultarLinkCronograma } from "./linksCronograma";
+import { consultarLinkCronograma } from "@/shared/api/mock/dados/linksCronograma";
 import { MOCK_USUARIOS } from "@/shared/api/mock/dados/usuarios";
 import { registrarGestaoUsuarios } from "@/shared/api/mock/handlers/gestaoUsuarios";
 import { registrarUsuarios } from "@/shared/api/mock/handlers/usuarios";
@@ -19,6 +19,7 @@ import { hojeCivilOperacional } from "@/shared/lib/datas/instantes";
 import { capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import type { Usuario } from "@/shared/types/autorizacao";
+import { compactarCenario, descompactarCenario } from "@/shared/api/mock/core/persistenciaCenario";
 
 function criarStorageMemoria(): Storage {
   const mapa = new Map<string, string>();
@@ -178,12 +179,12 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
   });
 
   it("preserva cenário antigo até restauração explícita e publica somente contagens temporais", async () => {
-    const antigo = JSON.stringify({ ...JSON.parse(lerBaseCenario()!), massa: 1 });
+    const antigo = compactarCenario(JSON.stringify({ ...JSON.parse(descompactarCenario(lerBaseCenario()!)), massa: 1 }));
     localStorage.setItem(CHAVE_CENARIO, antigo);
     await expect(iniciarCenario()).rejects.toThrow(/incompatíveis/);
     expect(lerBaseCenario()).toBe(antigo);
     await restaurarCenario(antigo);
-    expect(JSON.parse(lerBaseCenario()!).massa).toBe(3);
+    expect(JSON.parse(descompactarCenario(lerBaseCenario()!)).massa).toBe(3);
     const publicas = consultarLinkCronograma({ dataInicio: "2000-01-01", dataFim: "2099-12-31" }, {});
     expect(publicas.length).toBeGreaterThan(0);
     for (const p of publicas) {
@@ -251,7 +252,7 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
     });
 
     const sessao = capturarSessaoOperacional();
-    const participacoes = await listarParticipacoesFuturasInstalador(4, sessao, "2026-12-04");
+    const participacoes = await listarParticipacoesFuturasInstalador(4, sessao, hoje);
     expect(participacoes).toEqual([
       {
         programacaoId: 102,

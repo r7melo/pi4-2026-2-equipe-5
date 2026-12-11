@@ -5,7 +5,7 @@ import { comentarioSchema, erroComentarioSchema, type AlteracaoComentario, type 
 
 export async function listarComentariosKanban(obraId: number, sessao403: number, signal?: AbortSignal, tipo?: TipoComentario) {
   const { data } = await api.get<unknown>(`/obras/${obraId}/comentarios`, {
-    params: { tipo }, signal, sessao403, politica401: "sessao",
+    params: { tipo }, signal, sessao403, politica401: "sessao", timeout: 15000,
   });
   return comentarioSchema.array().parse(data);
 }

@@ -21,6 +21,7 @@ export function coordenarTransporteMock(): void {
     try {
       const origem = config.geracaoDemonstracao ?? geracaoCenario();
       const caminho = path.replace(/\/+$/, "");
+      const movimentacao = config.method?.toLowerCase() === 'patch' ? /^\/obras\/(\d+)\/status$/.exec(caminho) : null;
       const tarefa = async () => {
           const metodo = (config.method ?? "get").toLowerCase();
           const publica = (metodo === "post" && ["/auth/login", "/auth/esqueci-senha", "/auth/redefinir-senha"].includes(caminho)) || (metodo === "get" && /^\/cronograma\/compartilhado\//.test(caminho));
@@ -31,7 +32,7 @@ export function coordenarTransporteMock(): void {
         };
       const resposta = config.method?.toLowerCase() === "get"
         ? await executarLeituraCenario(origem, tarefa)
-        : await executarTransacaoCenario(origem, tarefa, r => r.status < 400 || (/\/auth\/login\/?(?:\?.*)?$/.test(config.url ?? "") && [401, 423].includes(r.status)));
+        : await executarTransacaoCenario(origem, tarefa, r => r.status < 400 || (/\/auth\/login\/?(?:\?.*)?$/.test(config.url ?? "") && [401, 423].includes(r.status)), movimentacao ? { obraMovidaId: Number(movimentacao[1]) } : undefined);
       // Uma resposta de consulta antiga nao entra no cache de uma geracao nova.
       executarLeituraCenario(origem, () => undefined);
       resposta.config = config;

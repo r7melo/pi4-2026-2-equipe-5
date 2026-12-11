@@ -20,7 +20,14 @@ import type { ObraKanbanCard } from "@/features/kanban/types/kanban";
 import type { DrawerKanbanSlotProps } from "@/features/kanban/types/gavetaKanban";
 
 export interface KanbanProps {
+  onIntencaoAbrirObra?: (id: number | null, imediata?: boolean) => void;
   obras?: ObraKanbanCard[];
+  onObraIdsVisiveisChange?: (ids: number[]) => void;
+  onCandidatosMateriaisChange?: (ids: number[] | null) => void;
+  resumoMateriais?: ReadonlyMap<number, import("../types/kanban").ResumoMaterialKanban>;
+  materiaisPendentes?: number;
+  progressoObras?: { carregadas: number; total: number };
+  atualizandoObras?: boolean;
   carregandoObras?: boolean;
   erroObras?: boolean;
   onRecarregarObras?: () => void;
@@ -51,7 +58,9 @@ function useIsDesktop(): boolean {
 }
 
 export default function Kanban({
+  onIntencaoAbrirObra,
   obras: obrasExternas,
+  onObraIdsVisiveisChange, onCandidatosMateriaisChange, resumoMateriais, materiaisPendentes, progressoObras, atualizandoObras,
   carregandoObras = false,
   erroObras = false,
   onRecarregarObras,
@@ -65,6 +74,7 @@ export default function Kanban({
 }: KanbanProps = {}) {
   const { ativo: modoAtivo, elegivelParaModo, alturaSelo } = useModoDisplay();
   const navigate = useNavigate();
+  const scrollRef = useRef<HTMLElement>(null);
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
   const canCriarObra = perfil === "Administrador" || perfil === "Engenharia";
   const isDesktop = useIsDesktop();
@@ -167,12 +177,12 @@ export default function Kanban({
     if (carregandoObras) {
       return (
         <div className="flex-1 flex items-center justify-center min-h-[400px]">
-          <FeedbackLoading mensagem="Carregando fluxo de obras..." />
+          <FeedbackLoading mensagem={progressoObras?.total ? `Carregando obras: ${progressoObras.carregadas} de ${progressoObras.total}...` : "Carregando fluxo de obras..."} />
         </div>
       );
     }
 
-    if (erroObras) {
+    if (erroObras && obras.length === 0) {
       return (
         <div className="flex-1 flex items-center justify-center min-h-[400px]">
           <FeedbackErro
@@ -204,7 +214,10 @@ export default function Kanban({
 
     return (
       <KanbanBoard
+        onIntencaoAbrirObra={onIntencaoAbrirObra}
         obras={obras}
+        scrollRef={scrollRef} onObraIdsVisiveisChange={onObraIdsVisiveisChange} onCandidatosMateriaisChange={onCandidatosMateriaisChange}
+        resumoMateriais={resumoMateriais} materiaisPendentes={materiaisPendentes}
         somenteLeitura={modoAtivo}
         mapaMateriais={mapaMateriais}
         erroMateriais={erroMateriais}
@@ -303,11 +316,13 @@ export default function Kanban({
         </div>
       )}
 
-      <section className="flex-1 min-h-0 overflow-auto p-3 md:p-4 custom-scrollbar bg-background-app flex flex-col">
+      <section ref={scrollRef} data-kanban-scroll className="flex-1 min-h-0 overflow-auto p-3 md:p-4 custom-scrollbar bg-background-app flex flex-col">
         <div
           className="flex-1 flex flex-col"
           style={modoAtivo ? { paddingBottom: alturaSelo } : undefined}
         >
+          {erroObras && obras.length > 0 && <FeedbackErro mensagem="Não foi possível atualizar as obras. Exibindo a última lista completa." onTentarNovamente={onRecarregarObras} />}
+          {atualizandoObras && obras.length > 0 && <p role="status" className="text-xs text-muted-foreground">Atualizando obras...</p>}
           {renderContent()}
         </div>
       </section>

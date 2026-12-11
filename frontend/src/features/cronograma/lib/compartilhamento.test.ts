@@ -3,6 +3,7 @@ import { programacoesPublicasValidas } from "./compartilhamento";
 import { gerarDadosCenario } from "@/shared/api/mock/dados/gerarCenario";
 import { consultarLinkCronograma } from "@/shared/api/mock/dados/linksCronograma";
 import { CHAVE_CENARIO } from "@/shared/api/mock/core/estadoCenario";
+import { compactarCenario } from "@/shared/api/mock/core/persistenciaCenario";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +24,7 @@ describe("contrato público consumido pelo cronograma", () => {
       dados: gerarDadosCenario("2026-12-01"),
     });
     vi.stubGlobal("localStorage", {
-      getItem: (chave: string) => chave === CHAVE_CENARIO ? cenario : null,
+      getItem: (chave: string) => chave === CHAVE_CENARIO ? compactarCenario(cenario) : null,
     });
     const publicas = consultarLinkCronograma({ dataInicio: "2000-01-01", dataFim: "2099-12-31" }, {});
     expect(publicas.length).toBeGreaterThan(0);

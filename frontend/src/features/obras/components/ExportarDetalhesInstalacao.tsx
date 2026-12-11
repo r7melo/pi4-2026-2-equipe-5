@@ -10,8 +10,9 @@ import {
 import { useExportarInstalacao } from "../hooks/useExportarInstalacao";
 import type { ExportarDetalhesInstalacaoProps } from "../types/exportacaoInstalacao";
 import { descreverFaltanteInstalacao } from "@/shared/lib/instalacao";
+import { cn } from "@/shared/lib/utils";
 
-export function ExportarDetalhesInstalacao({ obraId, contextoValido, sinalContexto }: ExportarDetalhesInstalacaoProps) {
+export function ExportarDetalhesInstalacao({ obraId, contextoValido, sinalContexto, somenteIcone = false }: ExportarDetalhesInstalacaoProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const { estado, iniciar, confirmarParcial, cancelar, tentarNovamente } = useExportarInstalacao(obraId, contextoValido, sinalContexto);
   const estaOcupado = estado.fase === "verificando" || estado.fase === "gerando";
@@ -25,10 +26,10 @@ export function ExportarDetalhesInstalacao({ obraId, contextoValido, sinalContex
             disabled={estaOcupado}
             aria-label="Exportar detalhes da instalação"
             render={<Button variant="outline" size="sm"
-              className="controle-compacto h-7 px-2.5 text-xs font-medium flex items-center gap-1.5 cursor-pointer" />}
+              className={cn("controle-compacto text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer", somenteIcone ? "h-8 w-8 p-0" : "h-7 px-2.5")} />}
           >
-            {estaOcupado ? <Loader2 className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">Exportar</span>
+            {estaOcupado ? <Loader2 aria-hidden="true" className="w-3.5 h-3.5 motion-safe:animate-spin" /> : <Download aria-hidden="true" className="w-3.5 h-3.5" />}
+            {!somenteIcone && <span className="hidden sm:inline">Exportar</span>}
           </DropdownMenuTrigger>
         </TooltipTexto>
         <DropdownMenuContent

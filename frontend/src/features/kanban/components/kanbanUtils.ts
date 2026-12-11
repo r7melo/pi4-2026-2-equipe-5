@@ -31,18 +31,17 @@ export function agruparObrasPorStatus(
 }
 
 export function ordenarObrasPorPrazo(obras: ObraKanbanCard[]): ObraKanbanCard[] {
+  for (const obra of obras) {
+    if (obra.dataFimEstimada != null && !dataCivilValida(obra.dataFimEstimada)) throw new ErroTemporal("Foi recebido um prazo inválido.");
+  }
   return [...obras].sort((a, b) => {
-    if (a.dataFimEstimada == null) return b.dataFimEstimada == null ? 0 : 1;
-    if (b.dataFimEstimada == null) return -1;
-    const prazoA = a.dataFimEstimada;
-    const prazoB = b.dataFimEstimada;
-    if (!dataCivilValida(prazoA) || !dataCivilValida(prazoB)) throw new ErroTemporal("Foi recebido um prazo inválido.");
-    return prazoA.localeCompare(prazoB);
+    const x = a.dataFimEstimada, y = b.dataFimEstimada;
+    return x == null ? (y == null ? 0 : 1) : y == null ? -1 : x < y ? -1 : x > y ? 1 : 0;
   });
 }
 
-export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: string, conclusoes: ReadonlyMap<number, string> = new Map()): ObraKanbanCard[] {
-  return ordenarObrasPorPrazo(
+export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: string, conclusoes: ReadonlyMap<number, string> = new Map(), baseOrdenada = false): ObraKanbanCard[] {
+  const visiveis = (
     obras.filter(
       (obra) =>
         obra.status !== "Concluido" ||
@@ -50,6 +49,7 @@ export function selecionarVisaoIntegral(obras: ObraKanbanCard[], hojeCivil: stri
         !isObraConcluidaArquivada(conclusoes.get(obra.id), hojeCivil)
     )
   );
+  return baseOrdenada ? visiveis : ordenarObrasPorPrazo(visiveis);
 }
 
 export interface FiltrosKanbanBoard {
@@ -65,6 +65,8 @@ export interface FiltrosKanbanBoard {
   mapaMateriais: Map<number, Material[]>;
   exibirArquivadas: boolean;
   somenteLeitura: boolean;
+  resumoMateriais?: ReadonlyMap<number, { estado: "pronto" | "erro" | "pendente"; status?: StatusLogistico }>;
+  baseOrdenada?: boolean;
 }
 
 function correspondeFiltroMaterial(
@@ -89,13 +91,14 @@ export function filtrarOrdenarObrasKanban(
   hojeCivil: string,
   conclusoes: ReadonlyMap<number, string> = new Map(),
 ): ObraKanbanCard[] {
-  if (filtros.somenteLeitura) return selecionarVisaoIntegral(obras, hojeCivil, conclusoes);
+  if (filtros.somenteLeitura) return selecionarVisaoIntegral(obras, hojeCivil, conclusoes, filtros.baseOrdenada);
 
   const termo = filtros.busca.trim().toLowerCase();
+  const indice = indexarBusca(obras);
   const list = obras.filter((obra) => {
     if (termo) {
-      const matchCliente = obra.clienteNome.toLowerCase().includes(termo);
-      const matchId = String(obra.id).includes(termo);
+      const matchCliente = indice.get(obra.id)!.cliente.includes(termo);
+      const matchId = indice.get(obra.id)!.id.includes(termo);
       if (!matchCliente && !matchId) return false;
     }
 
@@ -109,8 +112,9 @@ export function filtrarOrdenarObrasKanban(
 
     if (filtros.materialFiltro && filtros.materialFiltro !== "Todos") {
       const mats = filtros.mapaMateriais.get(Number(obra.id));
-      if (!mats) return false;
-      const statusGargalo = calcularStatusGargalo(mats);
+      const resumo = filtros.resumoMateriais?.get(obra.id);
+      if (resumo ? resumo.estado !== "pronto" : !mats) return false;
+      const statusGargalo = resumo ? resumo.status : calcularStatusGargalo(mats);
       if (!correspondeFiltroMaterial(filtros.materialFiltro, statusGargalo)) return false;
     }
 
@@ -146,7 +150,7 @@ export function filtrarOrdenarObrasKanban(
     return true;
   });
 
-  return ordenarObrasPorPrazo(list);
+  return filtros.baseOrdenada ? list : ordenarObrasPorPrazo(list);
 }
 
 export function getCategoriaBadgeStyle(categoria: string) {
@@ -195,4 +199,11 @@ export function calcularStatusGargalo(materiaisObra?: Material[]): StatusLogisti
   if (!materiaisObra?.length) return undefined;
   if (materiaisObra.some(material => !statusLogisticoValido(material.statusLogistico))) return undefined;
   return STATUS_LOGISTICO_OPCOES.find(opcao => materiaisObra.some(material => material.statusLogistico === opcao.valor))?.valor;
+}
+
+const indicesBusca = new WeakMap<ObraKanbanCard[], Map<number, { cliente: string; id: string }>>();
+function indexarBusca(obras: ObraKanbanCard[]) {
+  let indice = indicesBusca.get(obras);
+  if (!indice) { indice = new Map(obras.map(o => [o.id, { cliente: o.clienteNome.toLowerCase(), id: String(o.id) }])); indicesBusca.set(obras, indice); }
+  return indice;
 }

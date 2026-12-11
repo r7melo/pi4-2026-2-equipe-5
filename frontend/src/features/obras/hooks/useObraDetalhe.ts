@@ -1,5 +1,6 @@
 import axios from "axios";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao";
 import { deveExibirErroLocal, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 
@@ -11,23 +12,27 @@ import {
 import type { EditarObraPayload } from "../types/obras";
 import { toast } from "sonner";
 
-export function useObraDetalhe(id: number) {
-  return useQuery({
+export function opcoesObraDetalhe(id: number, sessao = capturarSessaoOperacional()) {
+  return queryOptions({
     queryKey: ["obra", id],
-    queryFn: () => buscarObra(id),
+    queryFn: ({ signal }) => buscarObra(id, { sessao, signal }),
     staleTime: 1000 * 60,
     enabled: !!id,
   });
 }
 
-export function useHistoricoObra(id: number) {
-  return useQuery({
+export function useObraDetalhe(id: number) { return useQuery(opcoesObraDetalhe(id)); }
+
+export function opcoesHistoricoObra(id: number, sessao = capturarSessaoOperacional()) {
+  return queryOptions({
     queryKey: ["historico", id],
-    queryFn: () => listarHistorico(id),
+    queryFn: ({ signal }) => listarHistorico(id, { sessao, signal }),
     staleTime: 1000 * 30,
     enabled: !!id,
   });
 }
+
+export function useHistoricoObra(id: number) { return useQuery(opcoesHistoricoObra(id)); }
 
 export function useEditarObra() {
   const queryClient = useQueryClient();

@@ -25,6 +25,17 @@ interface AbaDadosObraProps {
   renderSecaoEquipe?: (canEdit: boolean) => ReactNode;
 }
 
+function criarCampos(card: ObraKanbanCard, detalhe?: ObraDetalheKanban) {
+  return {
+    endereco: detalhe?.endereco ?? card.endereco ?? "",
+    quantidadePaineis: detalhe?.quantidadePaineis ?? card.quantidadePaineis ?? 0,
+    quantidadeInversores: detalhe?.quantidadeInversores !== undefined ? String(detalhe.quantidadeInversores) : "",
+    previsaoFim: detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "",
+    observacoes: detalhe?.descricao ?? detalhe?.observacoes ?? card.observacoes ?? "",
+  };
+}
+type CamposDadosObra = ReturnType<typeof criarCampos>;
+
 export function AbaDadosObra({
   card,
   detalhe,
@@ -35,14 +46,27 @@ export function AbaDadosObra({
   isSalvando = false,
   renderSecaoEquipe,
 }: AbaDadosObraProps) {
-  const [formDados, setFormDados] = useState({
-    endereco: detalhe?.endereco ?? card.endereco ?? "",
-    quantidadePaineis: detalhe?.quantidadePaineis ?? card.quantidadePaineis ?? 0,
-    quantidadeInversores:
-      detalhe?.quantidadeInversores !== undefined ? String(detalhe.quantidadeInversores) : "",
-    previsaoFim: detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "",
-    observacoes: detalhe?.descricao ?? detalhe?.observacoes ?? card.observacoes ?? "",
-  });
+  const [formDados, setFormDados] = useState(() => criarCampos(card, detalhe));
+  const [detalheAnterior, setDetalheAnterior] = useState(detalhe);
+  const [editados, setEditados] = useState<ReadonlyMap<keyof CamposDadosObra, symbol>>(() => new Map());
+  // Hidratar os mesmos controles, sem remontar o formulário nem sobrescrever rascunhos.
+  if (detalhe !== detalheAnterior) {
+    setDetalheAnterior(detalhe);
+    if (detalhe) {
+      const novos = criarCampos(card, detalhe);
+      setFormDados(atual => ({
+        endereco: editados.has('endereco') ? atual.endereco : novos.endereco,
+        quantidadePaineis: editados.has('quantidadePaineis') ? atual.quantidadePaineis : novos.quantidadePaineis,
+        quantidadeInversores: editados.has('quantidadeInversores') ? atual.quantidadeInversores : novos.quantidadeInversores,
+        previsaoFim: editados.has('previsaoFim') ? atual.previsaoFim : novos.previsaoFim,
+        observacoes: editados.has('observacoes') ? atual.observacoes : novos.observacoes,
+      }));
+    }
+  }
+  const editarCampo = <K extends keyof CamposDadosObra>(campo: K, valor: CamposDadosObra[K]) => {
+    setFormDados(atual => ({ ...atual, [campo]: valor }));
+    setEditados(atual => new Map(atual).set(campo, Symbol()));
+  };
 
   const [erroEndereco, setErroEndereco] = useState(false);
   const [erroPrevisao, setErroPrevisao] = useState(false);
@@ -88,6 +112,8 @@ export function AbaDadosObra({
         dataFimEstimada: previsaoISO,
         descricao: formDados.observacoes.trim() || undefined,
       });
+      // Liberar só o rascunho confirmado; digitação durante o PUT continua protegida.
+      setEditados(atual => new Map([...atual].filter(([campo, versao]) => editados.get(campo) !== versao)));
     } catch {
       // Erro gerenciado no onError do hook
     }
@@ -109,7 +135,7 @@ export function AbaDadosObra({
               autoComplete="street-address"
               value={formDados.endereco}
               onChange={(e) => {
-                setFormDados({ ...formDados, endereco: e.target.value });
+                editarCampo('endereco', e.target.value);
                 if (erroEndereco) setErroEndereco(false);
               }}
               disabled={!canEdit || loadingDetalhe}
@@ -137,7 +163,7 @@ export function AbaDadosObra({
               min="1"
               step="1"
               value={formDados.quantidadePaineis}
-              onChange={(e) => setFormDados({ ...formDados, quantidadePaineis: Number(e.target.value) })}
+              onChange={(e) => editarCampo('quantidadePaineis', Number(e.target.value))}
               disabled={!canEdit || loadingDetalhe}
               className="w-full h-9 text-xs px-2.5 bg-surface-subtle focus:bg-surface text-foreground border border-border-strong rounded-lg tabular-nums disabled:bg-muted disabled:text-muted-foreground"
             />
@@ -154,7 +180,7 @@ export function AbaDadosObra({
               step="1"
               placeholder="—"
               value={formDados.quantidadeInversores}
-              onChange={(e) => setFormDados({ ...formDados, quantidadeInversores: e.target.value })}
+              onChange={(e) => editarCampo('quantidadeInversores', e.target.value)}
               disabled={!canEdit || loadingDetalhe}
               className="w-full h-9 text-xs px-2.5 bg-surface-subtle focus:bg-surface text-foreground border border-border-strong rounded-lg tabular-nums disabled:bg-muted disabled:text-muted-foreground"
             />
@@ -168,11 +194,11 @@ export function AbaDadosObra({
               id="campo-abadadosobra-2"
               valor={formDados.previsaoFim}
               onChange={(iso) => {
-                setFormDados({ ...formDados, previsaoFim: iso });
+                editarCampo('previsaoFim', iso);
                 if (erroPrevisao) setErroPrevisao(false);
               }}
               onLimpar={() => {
-                setFormDados({ ...formDados, previsaoFim: "" });
+                editarCampo('previsaoFim', "");
                 if (erroPrevisao) setErroPrevisao(false);
               }}
               invalido={erroPrevisao}
@@ -200,7 +226,7 @@ export function AbaDadosObra({
             id="campo-abadadosobra-obs"
             rows={3}
             value={formDados.observacoes}
-            onChange={(e) => setFormDados({ ...formDados, observacoes: e.target.value })}
+            onChange={(e) => editarCampo('observacoes', e.target.value)}
             disabled={!canEdit || loadingDetalhe}
             className="w-full text-xs p-2.5 bg-surface-subtle focus:bg-surface text-foreground border border-border-strong rounded-lg disabled:bg-muted disabled:text-muted-foreground placeholder-subtle-foreground"
             placeholder="Adicione observações de acesso, telhado ou orientações para a equipe..."
