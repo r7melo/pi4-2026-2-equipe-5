@@ -38,7 +38,15 @@ function criarGanttEmMemoria() {
     locale: { labels: { sentinel: "anterior" } },
     i18n: { setLocale: vi.fn() },
     plugins: vi.fn(), init: vi.fn(), render: vi.fn(), setSizes: vi.fn(),
-    refreshTask: vi.fn(),
+    batchUpdate: vi.fn((atualizar: () => void) => atualizar()),
+    refreshTask: vi.fn(), updateTask: vi.fn(),
+    getTaskCount: () => tarefas.size,
+    calculateDuration: ({ start_date, end_date }: { start_date: Date; end_date: Date }) => Math.round((end_date.getTime() - start_date.getTime()) / 86400000),
+    showTask: vi.fn((id: number) => {
+      const tarefa = instancia.getTask(id);
+      const inicio = tarefa.start_date instanceof Date ? tarefa.start_date : dataCivilParaGantt(tarefa.start_date);
+      scroll = { x: instancia.posFromDate(inicio), y: ordem.indexOf(id) * 32 };
+    }), selectTask: vi.fn(),
     attachEvent(nome: string, callback: CallbackEvento) {
       const id = String(++sequencia);
       eventos.set(id, { nome, callback });
@@ -91,8 +99,8 @@ function criarGanttEmMemoria() {
 }
 
 const tarefasBase: GanttTask[] = [
-  { id: 1, text: "Obra A", start_date: "2026-12-01", end_date: "2026-12-04", dataFimInclusiva: "2026-12-03", integrantesIds: [10] },
-  { id: 2, text: "Obra B", start_date: "2026-12-08", end_date: "2026-12-11", dataFimInclusiva: "2026-12-10", integrantesIds: [10] },
+  { id: 1, text: "Obra A", start_date: "2026-12-01", end_date: "2026-12-04", dataFimInclusiva: "2026-12-03", duration: 3, integrantesIds: [10] },
+  { id: 2, text: "Obra B", start_date: "2026-12-08", end_date: "2026-12-11", dataFimInclusiva: "2026-12-10", duration: 3, integrantesIds: [10] },
 ];
 
 describe("controladorGantt pela interface pública", () => {
@@ -158,6 +166,149 @@ describe("controladorGantt pela interface pública", () => {
     expect(props.onReorder).toHaveBeenCalledExactlyOnceWith(1, "2026-12-07");
     expect(obterPeriodoCivilGantt(fake.instancia.getTask(1))).toEqual({ dataInicio: "2026-12-07", dataFim: "2026-12-09" });
     expect(props.tarefas).toEqual(tarefasBase);
+  });
+
+  it("mantém o pedido de foco até uma busca deferida devolver a tarefa", () => {
+    props = { ...props, tarefas: [props.tarefas[0]] };
+    const controlador = montar(); const foco = { id: 2, token: 1 };
+    controlador.atualizar({ ...props, focarTarefa: foco });
+    expect(fake.instancia.showTask).not.toHaveBeenCalled();
+    const completas = { ...props, tarefas: structuredClone(tarefasBase), focarTarefa: foco };
+    controlador.atualizar(completas);
+    expect(fake.instancia.showTask).toHaveBeenCalledExactlyOnceWith(2);
+    expect(fake.instancia.selectTask).toHaveBeenCalledExactlyOnceWith(2);
+    controlador.atualizar(completas);
+    expect(fake.instancia.showTask).toHaveBeenCalledTimes(1);
+  });
+
+  it("atualiza somente a tarefa alterada e não recarrega uma lista equivalente", () => {
+    const controlador = montar();
+    fake.instancia.parse.mockClear(); fake.instancia.clearAll.mockClear();
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas) });
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.updateTask).not.toHaveBeenCalled();
+    const novas = structuredClone(props.tarefas); novas[0].text = 'Nome atualizado';
+    novas[0].integrantesIds = [20, 30]; novas[0].temConflito = true; novas[0].resumoConflito = 'Aviso atual';
+    controlador.atualizar({ ...props, tarefas: novas });
+    expect(fake.instancia.updateTask).toHaveBeenCalledExactlyOnceWith(1);
+    expect(fake.instancia.batchUpdate).toHaveBeenLastCalledWith(expect.any(Function), true);
+    expect(fake.instancia.refreshTask).toHaveBeenCalledExactlyOnceWith(1);
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.clearAll).not.toHaveBeenCalled();
+    expect(fake.instancia.getTask(1)).toMatchObject({ text: 'Nome atualizado', integrantesIds: [20, 30], temConflito: true, resumoConflito: 'Aviso atual' });
+    fake.instancia.getTask(1).integrantesIds!.push(99);
+    expect(novas[0].integrantesIds).toEqual([20, 30]);
+    const semAviso = structuredClone(novas); delete semAviso[0].resumoConflito; semAviso[0].temConflito = false;
+    controlador.atualizar({ ...props, tarefas: semAviso });
+    expect(fake.instancia.getTask(1).resumoConflito).toBeUndefined();
+    expect(fake.instancia.getTask(1).integrantesIds).toEqual([20, 30]);
+  });
+
+  it("restaura datas autoritativas após alteração local e preserva foco e scroll", () => {
+    const controlador = montar();
+    fake.instancia.scrollTo(132, 70);
+    fake.instancia.parse.mockClear();
+    fake.instancia.getTask(1).start_date = dataCivilParaGantt('2026-12-20');
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas), focarTarefa: { id: 2, token: 1 } });
+    expect(obterPeriodoCivilGantt(fake.instancia.getTask(1))).toEqual({ dataInicio: '2026-12-01', dataFim: '2026-12-03' });
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.updateTask).toHaveBeenCalledExactlyOnceWith(1);
+    expect(fake.instancia.showTask).toHaveBeenCalledExactlyOnceWith(2);
+    fake.instancia.scrollTo(132, 70);
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas) });
+    expect(fake.instancia.getScrollState()).toEqual({ x: 132, y: 70 });
+  });
+
+  it.each(['publico', 'apresentacao'] as const)("recompõe a régua automática ao reagendar em %s", (modo) => {
+    props = { ...props, modo };
+    const controlador = montar();
+    fake.instancia.parse.mockClear(); fake.instancia.render.mockClear();
+    const novas = structuredClone(props.tarefas);
+    novas[0].start_date = '2027-04-05'; novas[0].end_date = '2027-04-08'; novas[0].dataFimInclusiva = '2027-04-07';
+    controlador.atualizar({ ...props, tarefas: novas });
+    expect(fake.instancia.render).toHaveBeenCalledOnce();
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.refreshTask).not.toHaveBeenCalled();
+    fake.instancia.render.mockClear();
+    controlador.atualizar({ ...props, tarefas: novas.map(t => ({ ...t, text: 'Equipe atualizada' })) });
+    expect(fake.instancia.render).not.toHaveBeenCalled();
+  });
+
+  it("mantém o render de zoom e grade mesmo quando a lista equivalente não exige parse", () => {
+    const controlador = montar();
+    fake.instancia.parse.mockClear(); fake.instancia.render.mockClear();
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas), nivelZoom: 'month', mostrarGrade: false });
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.render).toHaveBeenCalledTimes(1);
+    expect(fake.adapter.config.show_grid).toBe(false);
+  });
+
+  it("reconstrói quando mudam conjunto, ordem ou hierarquia", () => {
+    const controlador = montar();
+    fake.instancia.parse.mockClear();
+    controlador.atualizar({ ...props, tarefas: [props.tarefas[1]] });
+    expect(fake.instancia.getChildren(0)).toEqual([2]);
+    controlador.atualizar({ ...props, tarefas: [...props.tarefas].reverse() });
+    expect(fake.instancia.getChildren(0)).toEqual([2, 1]);
+    controlador.atualizar({ ...props, tarefas: [
+      { ...props.tarefas[0], id: 'equipe-1', type: 'project' },
+      { ...props.tarefas[0], parent: 'equipe-1' },
+    ] });
+    expect(fake.instancia.parse).toHaveBeenCalledTimes(3);
+    expect(fake.instancia.getChildren('equipe-1')).toEqual([1]);
+  });
+
+  it("reconstrói dados que dependem da inferência de duração do fornecedor", () => {
+    const controlador = montar(); fake.instancia.parse.mockClear();
+    const semDuracao = structuredClone(props.tarefas); delete semDuracao[0].duration;
+    controlador.atualizar({ ...props, tarefas: semDuracao });
+    expect(fake.instancia.parse).toHaveBeenCalledOnce();
+  });
+
+  it("reconhece duração normalizada pelo fornecedor sem reconstruir lista equivalente", () => {
+    props = { ...props, tarefas: Array.from({ length: 65 }, (_, i) => ({ ...tarefasBase[0], id: i + 1, start_date: '2026-12-04', end_date: '2026-12-09', dataFimInclusiva: '2026-12-08', duration: 3 })) };
+    const controlador = montar();
+    fake.instancia.eachTask(t => { t.duration = 5; });
+    fake.instancia.parse.mockClear();
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas) });
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.updateTask).not.toHaveBeenCalled();
+    expect(props.tarefas[0].duration).toBe(3);
+    expect(fake.instancia.getTask(1).duration).toBe(5);
+  });
+
+  it("usa reconstrução única em lote grande sem truncar alterações", () => {
+    props = { ...props, tarefas: Array.from({ length: 100 }, (_, i) => ({ ...tarefasBase[0], id: i + 1 })) };
+    const controlador = montar(); fake.instancia.parse.mockClear();
+    controlador.atualizar({ ...props, tarefas: props.tarefas.map(t => ({ ...t, text: 'Lote completo' })) });
+    expect(fake.instancia.parse).toHaveBeenCalledOnce();
+    expect(fake.instancia.updateTask).not.toHaveBeenCalled();
+    expect(fake.instancia.getTask(100).text).toBe('Lote completo');
+  });
+
+  it("consolida a régua operacional e o buffer de navegação em um render", () => {
+    props = { ...props, modo: 'operacao', hojeCivil: '2026-12-12', janelaDatas: { inicio: '2026-12-01', fim: '2026-12-31' } };
+    const controlador = montar(); fake.instancia.render.mockClear(); fake.instancia.parse.mockClear();
+    controlador.atualizar({ ...props, tarefas: structuredClone(props.tarefas), nivelZoom: 'month' });
+    expect(fake.instancia.parse).not.toHaveBeenCalled();
+    expect(fake.instancia.render).toHaveBeenCalledOnce();
+    expect(fake.instancia.config.scales).toBeDefined();
+  });
+
+  it("na remontagem dá prioridade à tarefa sobre um pedido antigo de Hoje", () => {
+    props = { ...props, focarData: dataCivilParaGantt("2026-12-01"), focarTarefa: { id: 2, token: 1 } };
+    montar();
+    expect(fake.instancia.getScrollState()).toEqual({ x: fake.instancia.posFromDate(dataCivilParaGantt("2026-12-08")), y: 32 });
+  });
+
+  it("consolida configuração e restaura a presença original das opções do singleton", () => {
+    const controlador = montar();
+    expect(fake.adapter.config.smart_rendering).toBe(true);
+    fake.instancia.render.mockClear();
+    controlador.atualizar({ ...props, nivelZoom: "month", mostrarGrade: false, hojeCivil: "2026-12-08" });
+    expect(fake.instancia.render).toHaveBeenCalledTimes(1);
+    controlador.destruir();
+    expect(Object.hasOwn(fake.adapter.config, "smart_rendering")).toBe(false);
   });
 
   it.each(["epoch", "permissao"])("cancela arraste horizontal por mudança de %s e restaura dados", (motivo) => {

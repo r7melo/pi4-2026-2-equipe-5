@@ -1,16 +1,19 @@
 import { hojeCivilOperacional } from "@/shared/lib/datas/instantes";
 import { cenarioSchema, type Cenario } from "./contratosCenario";
-import { gerarDadosCenario } from "../dados/gerarCenario";
+import { prepararCenarioSemBloquear } from "./prepararCenarioSemBloquear";
 import { registrarEfeitoDemonstracao, registrarContextoDemonstracao } from "@/shared/lib/contextoDemonstracao";
-import { compactarCenario, descompactarCenario } from "./persistenciaCenario";
+import { descompactarCenario } from "./persistenciaCenario";
+import { descartarAcervoObsoleto } from "./descartarAcervoObsoleto";
 
-export const CHAVE_CENARIO = "mock_demonstracao_v1";
+// Identificador persistido mantido para preservar a massa e as sessões já em uso.
+export const CHAVE_CENARIO = "mock_demonstracao_overcharge_v2";
 export const EVENTO_CENARIO = "demonstracao:alterada";
 export interface ContextoGravacaoCenario { obraMovidaId?: number }
 const TRAVA = "zl-demonstracao-v1";
 let transacao: Cenario | undefined;
 let somenteLeitura = false;
 let cache: { raw: string; estado: Cenario } | undefined;
+let leituraEmVoo: { raw: string; promessa: Promise<void> } | undefined;
 
 export class FalhaCenario extends Error {
   constructor(mensagem: string) { super(mensagem); this.name = "FalhaCenario"; }
@@ -30,14 +33,38 @@ export function lerCenario(): Cenario {
   }
   catch { throw new FalhaCenario("Os dados da demonstração são incompatíveis ou estão danificados. Restaure para continuar."); }
 }
+/** Pré-hidrata os caminhos assíncronos sem jamais publicar uma imagem canônica ultrapassada. */
+export async function prepararLeituraCenario(): Promise<void> {
+  for (;;) {
+    const raw = lerBaseCenario();
+    if (raw === null || cache?.raw === raw) return;
+    const trabalho = leituraEmVoo?.raw === raw ? leituraEmVoo : {
+      raw,
+      promessa: prepararCenarioSemBloquear({ tipo: "ler", raw }).then(({ estado }) => {
+        if (lerBaseCenario() !== raw) return;
+        Object.freeze(estado.dados); Object.freeze(estado);
+        cache = { raw, estado };
+      }),
+    };
+    leituraEmVoo = trabalho;
+    try {
+      // oxlint-disable-next-line no-await-in-loop
+      await trabalho.promessa;
+    } catch {
+      if (lerBaseCenario() === raw) throw new FalhaCenario("Os dados da demonstração são incompatíveis ou estão danificados. Restaure para continuar.");
+    } finally { if (leituraEmVoo === trabalho) leituraEmVoo = undefined; }
+  }
+}
 export function geracaoCenario(): string { return (transacao ?? lerCenario()).geracao; }
 registrarContextoDemonstracao(() => {
   try { return lerCenario().geracao; } catch { return ""; }
 });
 function publicar(contexto?: ContextoGravacaoCenario): void { window.dispatchEvent(new CustomEvent(EVENTO_CENARIO, { detail: contexto })); }
-function confirmar(estado: Cenario, contexto?: ContextoGravacaoCenario): void {
-  const validado = cenarioSchema.parse(estado);
-  const raw = compactarCenario(JSON.stringify(validado));
+async function confirmar(estado: Cenario | undefined, contexto?: ContextoGravacaoCenario): Promise<void> {
+  // O worker libera a interface, mas a trava só termina após a gravação canônica e sua publicação.
+  const { estado: validado, raw } = await prepararCenarioSemBloquear(estado
+    ? { tipo: "salvar", estado }
+    : { tipo: "novo", dataBase: dataLocalCenario(), geracao: crypto.randomUUID() });
   try { localStorage.setItem(CHAVE_CENARIO, raw); }
   catch { throw new FalhaCenario("Não foi possível salvar a demonstração. Verifique o espaço e a permissão de armazenamento e tente novamente."); }
   Object.freeze(validado.dados); Object.freeze(validado);
@@ -64,22 +91,19 @@ function mensagemLegado(): string | undefined {
 export function dataLocalCenario(): string {
   return hojeCivilOperacional();
 }
-function novoCenario(): Cenario {
-  const dataBase = dataLocalCenario();
-  return { versao: 1, massa: 3, geracao: crypto.randomUUID(), dataBase, revisao: 0, dados: gerarDadosCenario(dataBase) };
-}
 export async function iniciarCenario(): Promise<void> {
-  await coordenar(() => {
-    if (lerBaseCenario() !== null) { lerCenario(); return; }
+  await coordenar(async () => {
+    descartarAcervoObsoleto(localStorage);
+    if (lerBaseCenario() !== null) { await prepararLeituraCenario(); lerCenario(); return; }
     const legado = mensagemLegado();
     if (legado) throw new FalhaCenario(legado);
-    confirmar(novoCenario());
+    await confirmar(undefined);
   });
 }
 export async function restaurarCenario(baseConfirmada: string | null): Promise<void> {
-  await coordenar(() => {
+  await coordenar(async () => {
     if (lerBaseCenario() !== baseConfirmada) throw new FalhaCenario("A demonstração mudou. Confira o cenário atual e confirme novamente.");
-    confirmar(novoCenario());
+    await confirmar(undefined);
   });
 }
 /** Leituras e efeitos de um handler usam a mesma imagem, com commit unico. */
@@ -92,9 +116,9 @@ export async function executarTransacaoCenario<T>(origem: string, tarefa: () => 
     try {
       const resultado = await tarefa();
       const proximo = transacao;
-      if (deveConfirmar(resultado) && JSON.stringify(proximo.dados) !== JSON.stringify(estado.dados)) {
+      if (deveConfirmar(resultado) && (Object.keys(proximo.dados).length !== Object.keys(estado.dados).length || Object.keys(proximo.dados).some(chave => proximo.dados[chave] !== estado.dados[chave]))) {
         proximo.revisao++;
-        confirmar(proximo, contexto);
+        await confirmar(proximo, contexto);
       }
       return resultado;
     } finally { transacao = undefined; }

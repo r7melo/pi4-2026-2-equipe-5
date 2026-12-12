@@ -3,8 +3,14 @@ import type { DataCivil } from "@/shared/types/tempo";
 /** Datas civis do contrato, sem conversão pelo fuso do navegador. */
 export function dataCivilValida(valor: unknown): valor is DataCivil {
   if (typeof valor !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(valor) || valor.startsWith("0000-")) return false;
-  const data = new Date(valor + "T12:00:00Z");
-  return Number.isFinite(data.getTime()) && data.toISOString().slice(0, 10) === valor;
+  // A agenda valida muitas vezes as mesmas datas; checar os limites evita criar Date em cada passagem.
+  const ano = Number(valor.slice(0, 4));
+  const mes = Number(valor.slice(5, 7));
+  const dia = Number(valor.slice(8, 10));
+  if (mes < 1 || mes > 12 || dia < 1) return false;
+  const limite = mes === 2 ? (ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0) ? 29 : 28)
+    : mes === 4 || mes === 6 || mes === 9 || mes === 11 ? 30 : 31;
+  return dia <= limite;
 }
 
 export function periodoCivilValido(inicio: unknown, fim: unknown): inicio is string {

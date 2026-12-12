@@ -1,6 +1,8 @@
 import type { Usuario } from "@/shared/types/autorizacao";
 import { z } from "zod";
 import { lerGestao, gravarGestao } from "./estadoGestao";
+import { armazenamentoCenario } from '../core/estadoCenario';
+import { CHAVE_GESTAO } from './estadoGestao';
 
 export type MockUsuario = Usuario & { ativo?: boolean };
 
@@ -157,7 +159,20 @@ export function listarContasBaseMock(): MockUsuario[] {
   return resultado;
 }
 
+// Cada requisição autentica o operador; reutilizar o índice evita reconstruir todo o cadastro.
+// O conteúdo persistido é a chave para que mudanças de conta e perfil tenham efeito imediato.
+let indiceUsuarios: { raw: string | null; porEmail: Map<string, MockUsuario> } | undefined;
 export function buscarUsuarioPorEmailMock(email: string): MockUsuario | undefined {
   const alvo = email.trim().toLowerCase();
-  return listarContasBaseMock().find((usuario) => usuario.email.toLowerCase() === alvo);
+  const raw = armazenamentoCenario.getItem(CHAVE_GESTAO);
+  if (!indiceUsuarios || indiceUsuarios.raw !== raw) {
+    const porEmail = new Map<string, MockUsuario>();
+    for (const usuario of listarContasBaseMock()) {
+      const chave = usuario.email.toLowerCase();
+      if (!porEmail.has(chave)) porEmail.set(chave, usuario);
+    }
+    indiceUsuarios = { raw, porEmail };
+  }
+  const usuario = indiceUsuarios.porEmail.get(alvo);
+  return usuario ? { ...usuario, perfil: { ...usuario.perfil, permissoes: [...usuario.perfil.permissoes] } } : undefined;
 }

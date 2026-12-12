@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { Building2 } from "lucide-react";
+import { Building2, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Button } from "@/shared/components/ui/Button";
 import { AlertBanner } from "@/shared/components/ui/AlertBanner";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
@@ -23,7 +24,9 @@ export default function Clientes() {
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
   const podeGerenciar = perfil === "Administrador" || perfil === "Engenharia";
 
-  const [busca, setBusca] = useState("");
+  const [filtros, setFiltros] = useState({ busca: "", pagina: 1 });
+  const { busca, pagina } = filtros;
+  const setBusca = (busca: string) => setFiltros({ busca, pagina: 1 });
   const buscaDebounced = useDeferredValue(busca);
   const [desktop, setDesktop] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -47,13 +50,21 @@ export default function Clientes() {
     texto: string;
   } | null>(null);
 
-  const { data, isLoading, isError, error, refetch } = useClientes({
+  const { data, isLoading, isError, isFetching, error, refetch } = useClientes({
     nome: buscaDebounced,
-    page: 1,
+    page: pagina,
     pageSize: 100,
   });
 
   const clientes = data?.itens ?? [];
+  const total = data?.total ?? 0;
+  const totalPaginas = Math.max(1, Math.ceil(total / 100));
+  const mudarPagina = (pagina: number) => setFiltros(atual => ({ ...atual, pagina }));
+  useEffect(() => {
+    if (!data || data.itens.length || pagina <= totalPaginas) return;
+    const frame = requestAnimationFrame(() => setFiltros(atual => ({ ...atual, pagina: totalPaginas })));
+    return () => cancelAnimationFrame(frame);
+  }, [data, pagina, totalPaginas]);
   function abrirDialogo(proximo: DialogoCliente) {
     // WebKit não foca botões ao clicar; o diálogo precisa registrar seu acionador.
     origemFoco.current?.focus({ preventScroll: true });
@@ -73,7 +84,7 @@ export default function Clientes() {
       }}
     >
       <ControlesClientes
-        busca={busca} onBuscaChange={setBusca} quantidade={clientes.length}
+        busca={busca} onBuscaChange={setBusca} quantidade={total}
         exibirQuantidade={!isLoading && !isError} desktop={desktop}
         podeGerenciar={podeGerenciar} onNovo={abrirNovoCliente}
       />
@@ -148,6 +159,21 @@ export default function Clientes() {
           />
         )}
       </div>
+
+      {data && !isError && total > 0 && (
+        <nav aria-label="Paginação de clientes" className="shrink-0 border-t border-border-subtle bg-surface pl-3 pr-16 sm:pl-5 py-2">
+          <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="tabular-nums" aria-live="polite">Mostrando {(pagina - 1) * 100 + 1}–{Math.min(pagina * 100, total)} de {total} {total === 1 ? "cliente" : "clientes"}</span>
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="outline" className="h-7 px-2" aria-label="Primeira página de clientes" disabled={pagina <= 1 || isFetching} onClick={() => mudarPagina(1)}><ChevronsLeft className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+              <Button size="sm" variant="outline" className="h-7 px-2.5" aria-label="Página anterior de clientes" disabled={pagina <= 1 || isFetching} onClick={() => mudarPagina(pagina - 1)}>Anterior</Button>
+              <span className="tabular-nums px-1">{pagina}/{totalPaginas}</span>
+              <Button size="sm" variant="outline" className="h-7 px-2.5" aria-label="Próxima página de clientes" disabled={pagina >= totalPaginas || isFetching} onClick={() => mudarPagina(pagina + 1)}>Próxima</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2" aria-label="Última página de clientes" disabled={pagina >= totalPaginas || isFetching} onClick={() => mudarPagina(totalPaginas)}><ChevronsRight className="w-3.5 h-3.5" aria-hidden="true" /></Button>
+            </div>
+          </div>
+        </nav>
+      )}
 
       {(dialogo.tipo === "cadastro" || dialogo.tipo === "edicao") && (
         <ModalCliente

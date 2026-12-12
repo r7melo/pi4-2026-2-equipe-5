@@ -2,7 +2,7 @@ import { cadastrarObraCenario, detalheCenario, editarDetalheCenario, registrarDa
 import { resolverUsuarioAutenticadoMock } from "../core/auth";
 import type MockAdapter from "axios-mock-adapter";
 import { extrairQueryParams, extrairDados } from "../core/http";
-import { obterObrasArmazenadas, atualizarStatusObraArmazenada } from "../dados/obras";
+import { obterObrasArmazenadas, obterPaginaObrasArmazenadas, atualizarStatusObraArmazenada } from "../dados/obras";
 import type { StatusObra, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 import { COLUNAS_KANBAN } from "@/shared/constants/kanbanStatus";
 import { adicionarHistoricoArmazenado } from "../dados/registros";
@@ -21,27 +21,19 @@ export function registrarObras(mock: MockAdapter): void {
     }
 
     const params = extrairQueryParams(config);
-    let itens = obterObrasArmazenadas();
   
-    if (params.status) {
-      itens = itens.filter((o) => o.status === params.status);
+    const page = params.page === undefined ? 1 : Number(params.page);
+    const pageSize = params.pageSize === undefined ? 200 : Number(params.pageSize);
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1) {
+      return [400, { error: { code: 'INVALID_PARAMETER', message: 'Página e tamanho devem ser inteiros positivos.' } }];
     }
-  
-    if (params.clienteNome) {
-      const termo = params.clienteNome.toLowerCase().trim();
-      itens = itens.filter((o) => o.clienteNome.toLowerCase().includes(termo));
-    }
-  
-    const page = Number(params.page) || 1;
-    const pageSize = Number(params.pageSize) || 200;
   
     return [
       200,
       {
         page,
         pageSize,
-        total: itens.length,
-        itens,
+        ...obterPaginaObrasArmazenadas(page, pageSize, params.status, params.clienteNome),
       },
     ];
   });

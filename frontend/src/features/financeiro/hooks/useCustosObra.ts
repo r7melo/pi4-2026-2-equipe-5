@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao } from "@/shared/hooks/useMutacaoSessao";
 import { exigirSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
@@ -68,7 +69,7 @@ export function useAtualizarCustosObra(obraId: number) {
       void queryClient.invalidateQueries({ queryKey: ["custos", obraAlvo] });
       void queryClient.invalidateQueries({ queryKey: ["relatorio-custo", obraAlvo] });
       void queryClient.invalidateQueries({ queryKey: ["dre"] });
-      void queryClient.invalidateQueries({ queryKey: ["obras"] });
+      void invalidarConsultasObras(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["obra", obraAlvo] });
       void queryClient.invalidateQueries({ queryKey: ["historico", obraAlvo] });
     },

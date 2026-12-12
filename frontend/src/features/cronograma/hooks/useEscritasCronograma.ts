@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { QueryObserver, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -94,7 +95,8 @@ export function obterCoordenadorEscritasCronograma(
         },
         invalidarRelacionadas: (chaves) => {
           for (const chave of chaves) {
-            void cliente.invalidateQueries({ queryKey: [chave] });
+            if (chave === "obras") void invalidarConsultasObras(cliente);
+            else void cliente.invalidateQueries({ queryKey: [chave] });
           }
         },
         lerObrasResumo: () => lerObrasResumoDoCache(cliente),

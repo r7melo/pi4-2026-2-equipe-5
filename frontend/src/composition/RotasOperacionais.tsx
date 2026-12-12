@@ -1,7 +1,7 @@
-import { MOCK_ATIVO } from '@/shared/lib/modoApi';
 import { useComentariosKanban } from '@/features/kanban/hooks/useComentariosKanban';
 import type { TipoComentario } from '@/features/kanban/types/comentarios';
-import { lazy, Suspense, useMemo, useCallback, useState } from "react";
+import { lazy, Suspense, useMemo, useCallback, useState, useSyncExternalStore } from "react";
+import { assinarSessaoOperacional, capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { carregarPaginaEquipes } from './carregarCronograma';
 import KanbanPage from "@/features/kanban/pages/Kanban";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
@@ -9,7 +9,6 @@ import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import { AcoesInstalacao } from "./AcoesInstalacao";
 import type { RenderizarAcoesObra } from "@/shared/types/acoesObra";
 import { useExcluirObra } from "@/features/obras/hooks/useExcluirObra";
-import { useObras, useHomologacoesObras } from "@/features/obras/hooks/useObras";
 import { useProgramacoes } from "@/features/cronograma/hooks/useProgramacoes";
 import {
   useObraDetalhe,
@@ -22,7 +21,7 @@ import {
   podeGerenciarCadastroMaterial,
 } from "@/shared/constants/statusLogistico";
 import { useMateriais } from "@/features/materiais/hooks/useMateriais";
-import { useObrasKanban } from "./hooks/useObrasKanban";
+import { useCatalogoOperacionalObras } from "./hooks/useCatalogoOperacionalObras";
 import { usePreCarregarGaveta } from "./hooks/usePreCarregarGaveta";
 import { useMateriaisKanban } from "./hooks/useMateriaisKanban";
 import { PainelMateriaisObra } from "@/features/materiais/components/PainelMateriaisObra";
@@ -57,6 +56,7 @@ function KanbanDrawerConcreto({
   renderizarAcoesObra,
 }: DrawerKanbanSlotProps & { obras: ObraKanbanCard[] }) {
   const hojeCivil = useHojeOperacional();
+  const sessao = useSyncExternalStore(assinarSessaoOperacional, capturarSessaoOperacional);
   const cardEfetivo = useMemo(() => {
     if (!card) return null;
     return obras.find((o) => Number(o.id) === Number(card.id)) ?? card;
@@ -216,7 +216,7 @@ function KanbanDrawerConcreto({
   const renderSecaoEquipe = useCallback(
     (canEdit: boolean) => (
       <PainelEquipeTemporal
-        key={alocacao ? `${alocacao.id}-${alocacao.dataInicio}-${alocacao.dataFim}` : "sem-prog"}
+        key={`${sessao}-${alocacao?.id ?? "sem-prog"}`}
         programacao={alocacao}
         canEdit={canEdit}
         variante="kanban"
@@ -224,7 +224,7 @@ function KanbanDrawerConcreto({
         obrasPorId={obrasResumoConflito}
       />
     ),
-    [alocacao, programacoes, obrasResumoConflito]
+    [sessao, alocacao, programacoes, obrasResumoConflito]
   );
 
   const focoRetorno = useCallback(() => {
@@ -274,7 +274,7 @@ function KanbanDrawerConcreto({
 export function Kanban() {
   const prepararGaveta = usePreCarregarGaveta();
   const hojeCivil = useHojeOperacional();
-  const { data: obrasData, isLoading: loadingObras, isError: erroObras, refetch: refetchObras, progresso, isFetching } = useObrasKanban();
+  const { data: obrasData, isLoading: loadingObras, isError: erroObras, refetch: refetchObras, progresso, isFetching } = useCatalogoOperacionalObras("kanban");
   const { data: programacoes } = useProgramacoes();
   const excluirObraMutacao = useExcluirObra();
 
@@ -354,15 +354,8 @@ export function Kanban() {
 }
 
 export function Equipes() {
-  const { data: programacoes } = useProgramacoes();
-  const { data: obrasData, isLoading: loadingObras } = useObras({ pageSize: 1000 });
-
-  const obraIdsUnicos = useMemo(() => {
-    if (!programacoes) return [];
-    return Array.from(new Set(programacoes.map((p) => p.obraId)));
-  }, [programacoes]);
-
-  const { data: homologacoesMap } = useHomologacoesObras(MOCK_ATIVO ? obraIdsUnicos : []);
+  const catalogo = useCatalogoOperacionalObras("cronograma");
+  const { data: obrasData, isLoading: loadingObras } = catalogo;
 
   const obras: ObraGanttResumo[] | undefined = useMemo(() => {
     if (!obrasData?.itens) return undefined;
@@ -382,7 +375,10 @@ export function Equipes() {
       renderizarAcoesObra={renderizarAcoesInstalacao}
       obras={obras}
       carregandoObras={loadingObras}
-      mapaHomologacoes={homologacoesMap}
+      erroObras={catalogo.error}
+      aoRecarregarObras={() => { void catalogo.refetch(); }}
+      sincronizandoObras={catalogo.isFetching}
+      podeUsarCatalogo={catalogo.podeUsar}
     /></Suspense>
   );
 }

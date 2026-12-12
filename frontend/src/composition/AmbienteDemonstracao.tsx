@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { RotateCcw } from "lucide-react";
 import type { AmbienteAplicacaoProps } from "@/shared/types/demonstracao";
-import { CHAVE_CENARIO, EVENTO_CENARIO, iniciarCenario, lerBaseCenario, lerCenario, restaurarCenario } from "@/shared/api/mock/core/estadoCenario";
+import { CHAVE_CENARIO, EVENTO_CENARIO, iniciarCenario, lerBaseCenario, lerCenario, prepararLeituraCenario, restaurarCenario } from "@/shared/api/mock/core/estadoCenario";
 import { tokenDemonstracaoVigente } from "@/shared/lib/contextoDemonstracao";
 import { invalidarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
@@ -14,6 +14,7 @@ import FeedbackErro from "@/shared/components/feedback/FeedbackErro";
 import FeedbackLoading from "@/shared/components/feedback/FeedbackLoading";
 import { invalidacaoLocalCoberta } from './invalidacaoDemonstracao';
 import { invalidarConsultasMateriais } from '@/shared/lib/invalidacaoMateriais';
+import { invalidarConsultasObras } from '@/shared/lib/invalidacaoObras';
 
 /** Montagem mock: acompanha o agregado sem importar features na infraestrutura. */
 export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
@@ -29,9 +30,11 @@ export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
   useEffect(() => {
     let vivo = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    function sincronizar(evento?: Event) {
+    async function executarSincronizacao(evento?: Event) {
       if (!vivo) return;
       try {
+        await prepararLeituraCenario();
+        if (!vivo) return;
         const cenario = lerCenario();
         const anterior = ultima.current;
         if (anterior.geracao !== cenario.geracao) {
@@ -51,13 +54,15 @@ export function AmbienteDemonstracao({ children }: AmbienteAplicacaoProps) {
           if (!invalidacaoLocalCoberta(cliente, evento, anterior.revisao, cenario.revisao)) {
             if (cliente.isMutating()) { clearTimeout(timer); timer = setTimeout(sincronizar, 100); return; }
             void invalidarConsultasMateriais(cliente);
-            void cliente.invalidateQueries({ predicate: consulta => consulta.queryKey[0] !== 'materiais' });
+            void invalidarConsultasObras(cliente);
+            void cliente.invalidateQueries({ predicate: consulta => !['materiais', 'obras'].includes(String(consulta.queryKey[0])) });
           }
         }
         ultima.current = { geracao: cenario.geracao, revisao: cenario.revisao };
         setErro(""); setPronto(true);
-      } catch (falha) { setErro(falha instanceof Error ? falha.message : "Não foi possível abrir a demonstração."); setPronto(true); }
+      } catch (falha) { if (vivo) { setErro(falha instanceof Error ? falha.message : "Não foi possível abrir a demonstração."); setPronto(true); } }
     }
+    function sincronizar(evento?: Event) { void executarSincronizacao(evento); }
     void iniciarCenario().then(() => sincronizar(), () => sincronizar());
     const storage = (evento: StorageEvent) => { if (evento.key === CHAVE_CENARIO || evento.key === null) sincronizar(); };
     window.addEventListener("storage", storage);

@@ -1,4 +1,4 @@
-import type { ObraDetalhe, ObraCard, DadosHomologacao } from "@/shared/types/obras";
+import type { ObraDetalhe, ObraCard } from "@/shared/types/obras";
 import type { Material } from "@/shared/types/materiais";
 import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiros";
 import type { Programacao } from "@/shared/types/programacoes";
@@ -15,8 +15,6 @@ export function excluirObraArmazenada(id: number): boolean {
   salvarObrasArmazenadas(obterObrasArmazenadas().filter(o => o.id !== id));
   salvarDadosCenario("mock_materiais", lerDadosCenario<Material[]>("mock_materiais").filter(m => m.obraId !== id));
   salvarDadosCenario("mock_programacoes_v4", lerDadosCenario<Programacao[]>("mock_programacoes_v4").filter(p => p.obraId !== id));
-  const homologacoes = lerDadosCenario<Record<number, DadosHomologacao>>("mock_homologacoes_v1");
-  delete homologacoes[id]; salvarDadosCenario("mock_homologacoes_v1", homologacoes);
   const relatorios = lerDadosCenario<Record<number, ApuracaoFinanceiraEntrada>>("mock_relatorios_v1");
   delete relatorios[id]; salvarDadosCenario("mock_relatorios_v1", relatorios);
   // Historico e comentarios permanecem vinculados ao tombstone, fora das publicacoes ativas.

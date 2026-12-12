@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { invalidarConsultasMateriais } from "@/shared/lib/invalidacaoMateriais";
 import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
 import { MOCK_ATIVO } from "@/shared/lib/modoApi";
@@ -52,7 +53,7 @@ export function SignalRProvider({ children }: SignalRProviderProps) {
       // RN-05: Proteção Anti-Flicker no Kanban (verifica mutação otimista em trânsito)
       const mutacoesAtivas = queryClient.isMutating({ mutationKey: ["obras"] });
       if (mutacoesAtivas === 0) {
-        void queryClient.invalidateQueries({ queryKey: ["obras"] });
+        void invalidarConsultasObras(queryClient);
         void queryClient.invalidateQueries({ queryKey: ["obra"] });
       }
     }, 100);

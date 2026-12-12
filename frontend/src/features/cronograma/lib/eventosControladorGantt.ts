@@ -22,9 +22,6 @@ export function registrarEventosControladorGantt(
     } catch {
       // Silencia exceções
     }
-    document.querySelectorAll(".gantt_tooltip").forEach((el) => {
-      (el as HTMLElement).style.display = "none";
-    });
   };
 
   const listenersController = new AbortController();
@@ -82,8 +79,8 @@ export function registrarEventosControladorGantt(
   });
 
   const handleDocumentMouseMove = (e: MouseEvent) => {
-    const tooltipEl = document.querySelector<HTMLElement>(".gantt_tooltip");
-    if (!tooltipEl || tooltipEl.style.display === "none") return;
+    const tooltipEl = gantt.ext?.tooltips?.tooltip?.getNode?.();
+    if (!tooltipEl?.isConnected || tooltipEl.style.display === "none") return;
 
     const target = e.target as Element | null;
     const estaSobreBarra = Boolean(target?.closest?.(".gantt_task_line"));

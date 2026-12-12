@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { MovimentoJaPendente, reservarMovimento } from "../lib/reservasMovimento";
 import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
 import { useLayoutEffect, useRef } from "react";
@@ -89,7 +90,7 @@ export function useMoverCard() {
       invalidarConclusoes(Number(variables.cardId));
       // Revalida tanto obras quanto programações (sincronização Kanban <-> Gantt RF-10)
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["obras"] }),
+        invalidarConsultasObras(queryClient),
         queryClient.invalidateQueries({ queryKey: ["obra"] }),
         queryClient.invalidateQueries({ queryKey: ["historico", Number(variables.cardId)] }),
         queryClient.invalidateQueries({ queryKey: ["programacoes"] }),

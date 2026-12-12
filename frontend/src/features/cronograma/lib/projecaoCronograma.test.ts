@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as datasGantt from "./datasGantt";
 import type { Programacao } from "@/shared/types/programacoes";
 import type { ProgramacaoCompartilhada } from "@/shared/types/compartilhamentoCronograma";
 import type { GanttFiltrosAvancados } from "../types/gantt";
 import type { ObraGanttResumo } from "../types/visaoCronograma";
 import { obterPeriodoCivilGantt } from "./datasGantt";
-import { projetarCronograma, projetarCronogramaPublico } from "./projecaoCronograma";
+import { criarPreparadorBaseCronograma, filtrarProjetarCronograma, projetarCronograma, projetarCronogramaPublico } from "./projecaoCronograma";
 
 function programacao(
   id: number, obraId: number, dataInicio: string, dataFim: string,
@@ -36,6 +37,37 @@ function cenario() {
   ];
   return { programacoes, obras, hojeCivil: "2026-12-05" };
 }
+
+describe("reutilização dos derivados", () => {
+  it("equivale à projeção sem cache, inclusive após mutação em memória e Date externo", () => {
+    const entrada = cenario();
+    const preparar = criarPreparadorBaseCronograma();
+    const projetar = () => filtrarProjetarCronograma(preparar(entrada), entrada);
+    const inicial = projetar();
+    expect(inicial).toEqual(projetarCronograma(entrada));
+    (inicial.tarefas[0].start_date as Date).setFullYear(1999);
+    expect(projetar()).toEqual(projetarCronograma(entrada));
+    entrada.programacoes[0].equipe.integrantes[0].dataEntrada = "2026-12-03";
+    entrada.programacoes[0].equipe.pessoasPrevistas = 3;
+    expect(projetar()).toEqual(projetarCronograma(entrada));
+    entrada.programacoes[0].dataFim = "2026-12-07";
+    expect(projetar()).toEqual(projetarCronograma(entrada));
+  });
+  it("busca quente e atualização de outra programação preservam cobertura já calculada", () => {
+    const entrada = cenario(); const preparar = criarPreparadorBaseCronograma();
+    const calcular = vi.spyOn(datasGantt, "dataCivilParaGantt");
+    try {
+      const base = preparar(entrada);
+      filtrarProjetarCronograma(base, entrada);
+      expect(calcular).toHaveBeenCalledTimes(4);
+      filtrarProjetarCronograma(base, { ...entrada, filtros: { termoBusca: "Aurora" } });
+      expect(calcular).toHaveBeenCalledTimes(4);
+      const novas = [...entrada.programacoes]; novas[0] = { ...novas[0], dataFim: "2026-12-07" };
+      filtrarProjetarCronograma(preparar({ ...entrada, programacoes: novas }), entrada);
+      expect(calcular).toHaveBeenCalledTimes(5);
+    } finally { calcular.mockRestore(); }
+  });
+});
 
 describe("projetarCronograma — interface interna", () => {
   const casos: [string, GanttFiltrosAvancados, number[]][] = [

@@ -29,6 +29,7 @@ export function FormularioReagendamento({
   avisoReagendamento = null,
 }: FormularioReagendamentoProps) {
   const [dataInicioRascunho, setDataInicioRascunho] = useState(dataInicio);
+  const [edicaoLocal, setEdicaoLocal] = useState({ versao: 0, suja: false });
   const [erroDataInicio, setErroDataInicio] = useState<string | null>(null);
   const [avisoAjuste, setAvisoAjuste] = useState<string | null>(null);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
@@ -76,13 +77,15 @@ export function FormularioReagendamento({
     setMensagemSucesso(null);
     setSalvandoLocal(false);
     setRevisao(null);
+    setEdicaoLocal(atual => ({ versao: atual.versao + 1, suja: false }));
   } else if (dataInicio !== prevTarefaInfo.dataInicio) {
     setPrevTarefaInfo({
       id: tarefaId,
       dataInicio,
     });
-    if (!revisao) setDataInicioRascunho(dataInicio);
+    if (!revisao && !edicaoLocal.suja) setDataInicioRascunho(dataInicio);
   }
+  if (!edicaoLocal.suja && !revisao && dataInicioRascunho !== dataInicio) setDataInicioRascunho(dataInicio);
 
   useEffect(() => {
     const contador = operacaoContador;
@@ -93,6 +96,7 @@ export function FormularioReagendamento({
   }, []);
 
   const handleDataChange = (iso: string) => {
+    setEdicaoLocal(atual => ({ versao: atual.versao + 1, suja: true }));
     setRevisao(null);
     setMensagemSucesso(null);
 
@@ -132,6 +136,7 @@ export function FormularioReagendamento({
     const operacaoAtual = ++operacaoContador.current;
     const sessaoOrigem = capturarSessaoOperacional();
     const tarefaIdOrigem = tarefaId;
+    const versaoEnviada = edicaoLocal.versao;
 
     try {
       const sucesso = await onReagendar(tarefaIdOrigem, dataFinal, assinaturaRevisada);
@@ -139,6 +144,7 @@ export function FormularioReagendamento({
         return;
       }
       if (sucesso === true) {
+        setEdicaoLocal(atual => atual.versao === versaoEnviada ? { ...atual, suja: false } : atual);
         setMensagemSucesso("Data inicial atualizada com sucesso.");
       } else if (sucesso === false) {
         setErroDataInicio("Não foi possível atualizar a data inicial.");

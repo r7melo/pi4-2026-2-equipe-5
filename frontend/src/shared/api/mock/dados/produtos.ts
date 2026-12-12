@@ -1,10 +1,11 @@
 import { geracaoCenario } from "../core/estadoCenario";
 import type { CriarProdutoPayload, EditarProdutoPayload, Produto } from "@/shared/types/produtos";
+import { VOLUME_CENARIO } from "./volumeCenario";
 
 const STORAGE_PREFIX_PRODUTOS = "mock_produtos_catalogo_";
 const memoriaPorGeracao = new Map<string, Produto[]>();
 
-const CATALOGO_INICIAL: Produto[] = [
+const CATALOGO_BASE: Produto[] = [
   {
     id: 1,
     nome: "Painel Solar Monocristalino 550W",
@@ -62,6 +63,16 @@ const CATALOGO_INICIAL: Produto[] = [
     ativo: false,
   },
 ];
+
+export function gerarCatalogoProdutos(quantidade: number): Produto[] { return [
+  ...CATALOGO_BASE,
+  ...Array.from({ length: quantidade - CATALOGO_BASE.length }, (_, indice) => {
+    const base = CATALOGO_BASE[indice % (CATALOGO_BASE.length - 1)];
+    const id = CATALOGO_BASE.length + indice + 1;
+    return { ...base, id, nome: `${base.nome} — Modelo ${String(id).padStart(4, "0")}`, precoUnitario: Math.round((base.precoUnitario! + indice * 0.5) * 100) / 100 };
+  }),
+]; }
+const CATALOGO_INICIAL = gerarCatalogoProdutos(VOLUME_CENARIO.produtos);
 
 function obterGeracaoSegura(): string {
   try {

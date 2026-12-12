@@ -15,6 +15,7 @@ vi.mock("@/shared/api/mock/core/auth", () => ({
 }));
 vi.mock("@/shared/api/mock/dados/materiais", () => ({
   obterMateriaisArmazenados: vi.fn(() => [repositorio.material]),
+  obterMateriaisDaObraArmazenados: (id: number) => [repositorio.material].filter(m => m.obraId === id),
   removerMaterialArmazenado: vi.fn(),
   atualizarMaterialArmazenado: repositorio.atualizar,
   adicionarMaterialArmazenado: repositorio.adicionar,

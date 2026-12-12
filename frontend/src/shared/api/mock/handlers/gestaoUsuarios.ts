@@ -3,7 +3,8 @@ import { z } from "zod";
 import { EMAIL_USUARIO } from "@/shared/constants/emailUsuario";
 import { extrairQueryParams, extrairDados } from "../core/http";
 import { resolverUsuarioAutenticadoMock, erroUsuarioMock } from "../core/auth";
-import { contasEfetivas, itemUsuario, modificarUsuario, FalhaGestao } from "../dados/operacoesGestao";
+import { contasEfetivas, modificarUsuario, FalhaGestao } from "../dados/operacoesGestao";
+import { lerGestao } from "../dados/estadoGestao";
 const perfis = z.enum(["Administrador", "Engenharia", "Financeiro", "InstaladorCampo"]);
 const revisao = z.string().min(1);
 const edicao = z.object({
@@ -32,7 +33,9 @@ export function registrarGestaoUsuarios(mock: MockAdapter): void {
       const f = filtros.data;
       const termo = (f.nome ?? f.busca ?? "").toLowerCase();
       const itens = contasEfetivas().filter(u => (!f.perfil || u.perfil === f.perfil) && (f.ativo === "todos" || u.ativo === (f.ativo === "true")) && (u.nome + " " + u.email).toLowerCase().includes(termo)).sort((a,b) => a.nome.localeCompare(b.nome) || a.id-b.id);
-      return [200, { page: f.page, pageSize: f.pageSize, total: itens.length, itens: itens.slice((f.page-1)*f.pageSize, f.page*f.pageSize).map(u => itemUsuario(u.id)) }];
+      // A página usa a mesma imagem de contas: reconstruir o cadastro por linha congela listas grandes.
+      const revisoes = lerGestao().revisoes;
+      return [200, { page: f.page, pageSize: f.pageSize, total: itens.length, itens: itens.slice((f.page-1)*f.pageSize, f.page*f.pageSize).map(u => ({ ...u, revisao: revisoes[u.id] ?? "0" })) }];
     } catch { return erroUsuarioMock(500, "INTERNAL_ERROR", "Não foi possível listar usuários."); }
   });
   for (const metodo of ["put", "patch"] as const) {

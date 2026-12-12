@@ -60,7 +60,9 @@ export async function listarHistorico(obraId: number, contexto?: { sessao: numbe
 }
 
 /** GET /api/obras/{id}/homologacao — Rota de Homologação (RF-17) */
-export async function obterHomologacaoObra(obraId: number): Promise<DadosHomologacao> {
-  const { data } = await api.get<DadosHomologacao>(`/obras/${obraId}/homologacao`);
+export async function obterHomologacaoObra(obraId: number, contexto?: { sessao: number; signal?: AbortSignal }): Promise<DadosHomologacao> {
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
+  const { data } = await api.get<DadosHomologacao>(`/obras/${obraId}/homologacao`, contexto ? { signal: contexto.signal, sessao403: contexto.sessao, politica401: "sessao" } : undefined);
+  if (contexto) exigirSessaoOperacional(contexto.sessao);
   return data;
 }

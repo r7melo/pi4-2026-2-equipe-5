@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
@@ -10,6 +10,7 @@ import {
   formatarConflitoIntegrante,
   formatarOcupacoesInstalador,
   type ResumoObraConflito,
+  type MapaConflitosCronograma,
 } from '@/shared/lib/conflitosCronograma';
 import { useHojeOperacional } from "@/shared/hooks/useHojeOperacional";
 import {
@@ -40,6 +41,7 @@ export interface PainelEquipeTemporalProps {
   variante?: 'cronograma' | 'kanban';
   programacoes?: readonly Programacao[];
   obrasPorId?: ReadonlyMap<number, ResumoObraConflito>;
+  mapaConflitosPreparado?: MapaConflitosCronograma;
 }
 
 export function PainelEquipeTemporal({
@@ -49,6 +51,7 @@ export function PainelEquipeTemporal({
   variante = 'cronograma',
   programacoes,
   obrasPorId,
+  mapaConflitosPreparado,
 }: PainelEquipeTemporalProps) {
   const prefixo = useId();
   const cliente = useQueryClient();
@@ -62,6 +65,26 @@ export function PainelEquipeTemporal({
   const [erro, setErro] = useState('');
   const hoje = useHojeOperacional();
   const [sucesso, setSucesso] = useState('');
+  const [origem, setOrigem] = useState({ id: p?.id, inicio: p?.dataInicio, fim: p?.dataFim, previstas: p?.equipe?.pessoasPrevistas });
+  type Campo = 'previstas' | 'entrada' | 'saida' | 'usuarioId' | 'saidaRemocao';
+  const [sujos, setSujos] = useState<Record<Campo, boolean>>({ previstas: false, entrada: false, saida: false, usuarioId: false, saidaRemocao: false });
+  const versoes = useRef<Record<Campo, number>>({ previstas: 0, entrada: 0, saida: 0, usuarioId: 0, saidaRemocao: 0 });
+  const contextoMontado = useRef({ id: p?.id, vivo: false });
+  const operacaoParticipacao = useRef<{ id: number | undefined; sessao: number; alteracao: AlteracaoEquipeTemporal } | null>(null);
+  useLayoutEffect(() => {
+    contextoMontado.current = { id: p?.id, vivo: true };
+    return () => { contextoMontado.current.vivo = false; };
+  }, [p?.id]);
+  function editarCampo(campo: Campo, valor: string) {
+    ({ previstas: setPrevistas, entrada: setEntrada, saida: setSaida, usuarioId: setUsuarioId, saidaRemocao: setSaidaRemocao })[campo](valor);
+    versoes.current[campo]++;
+    setSujos(atual => ({ ...atual, [campo]: true }));
+  }
+  function descartarCampos(campos: Campo[]) {
+    campos.forEach(campo => { versoes.current[campo]++; });
+    setSujos(atual => Object.assign({}, atual, Object.fromEntries(campos.map(campo => [campo, false]))));
+  }
+  const painel = useMemo(() => p?.equipe ? resumirPainelTemporal(p) : null, [p]);
 
   const verificarPermissao = useCallback(() => {
     if (!canEdit) return false;
@@ -95,8 +118,8 @@ export function PainelEquipeTemporal({
   }, [consulta.data, equipe, obrasPorId]);
 
   const mapaConflitos = useMemo(
-    () => (programacoes?.length ? detectarConflitosProgramacoes(programacoes, obrasPorId) : null),
-    [programacoes, obrasPorId],
+    () => mapaConflitosPreparado ?? (programacoes?.length ? detectarConflitosProgramacoes(programacoes, obrasPorId) : null),
+    [mapaConflitosPreparado, programacoes, obrasPorId],
   );
 
   const conflitoSelecionado = useMemo(() => {
@@ -117,6 +140,44 @@ export function PainelEquipeTemporal({
 
   const nome = (campo: string) => `${prefixo}-${campo}`;
   const isKanban = variante === 'kanban';
+
+  if (p && (origem.id !== p.id || origem.inicio !== p.dataInicio || origem.fim !== p.dataFim || origem.previstas !== p.equipe?.pessoasPrevistas)) {
+    const mudouId = origem.id !== p.id;
+    if (mudouId) {
+      setPrevistas(String(p.equipe?.pessoasPrevistas ?? 1)); setEntrada(p.dataInicio); setSaida(p.dataFim);
+      setUsuarioId(''); setSaidaRemocao('');
+      setSujos({ previstas: false, entrada: false, saida: false, usuarioId: false, saidaRemocao: false });
+    }
+    if (mudouId || origem.inicio !== p.dataInicio || origem.fim !== p.dataFim) {
+      setEdicao(null); setRemocao(null);
+      if (!mudouId) setErro('O período da programação mudou. Confira as datas antes de salvar.');
+    }
+    setOrigem({ id: p.id, inicio: p.dataInicio, fim: p.dataFim, previstas: p.equipe?.pessoasPrevistas });
+  }
+  if (p) {
+    if (!sujos.previstas && previstas !== String(p.equipe?.pessoasPrevistas ?? 1)) setPrevistas(String(p.equipe?.pessoasPrevistas ?? 1));
+    if (!sujos.entrada && entrada !== p.dataInicio) setEntrada(p.dataInicio);
+    if (!sujos.saida && saida !== p.dataFim) setSaida(p.dataFim);
+  }
+  for (const alvo of [edicao, remocao]) {
+    if (!alvo || !p?.equipe) continue;
+    const atual = p.equipe.integrantes.find(i => i.usuarioId === alvo.usuarioId);
+    if (!atual || atual.dataEntrada !== alvo.dataEntrada || atual.dataSaida !== alvo.dataSaida) {
+      const operacao = operacaoParticipacao.current;
+      const enviada = operacao?.alteracao;
+      const confirmaPropriaEscrita = operacao?.id === p.id && sessaoOperacionalVigente(operacao.sessao) &&
+        enviada && enviada.tipo !== 'previstas' && enviada.usuarioId === alvo.usuarioId &&
+        (enviada.tipo === 'datas'
+          ? atual?.dataEntrada === enviada.dataEntrada && atual?.dataSaida === enviada.dataSaida
+          : enviada.tipo === 'remover' && (enviada.dataSaida
+            ? atual?.dataEntrada === alvo.dataEntrada && atual?.dataSaida === enviada.dataSaida : !atual));
+      // O GET autoritativo pode chegar antes do await da escrita; só seu resultado exato pertence a ela.
+      if (confirmaPropriaEscrita) continue;
+      if (alvo === edicao) setEdicao(null);
+      if (alvo === remocao) setRemocao(null);
+      setErro('A participação mudou. Confira os dados antes de editar novamente.');
+    }
+  }
 
   if (!p) {
     return (
@@ -141,25 +202,44 @@ export function PainelEquipeTemporal({
   }
 
   if (!equipe) return <FeedbackErro mensagem="Equipe temporal não informada pelo servidor." />;
-  const { resumo, diasFaltantes, equipeCompleta } = resumirPainelTemporal(p);
+  const { resumo, diasFaltantes, equipeCompleta } = painel!;
   const vinculoIniciado = remocao ? situacaoParticipacao(remocao, hoje).iniciada : false;
 
   async function salvar(alteracao: AlteracaoEquipeTemporal) {
     const sessao = capturarSessaoOperacional();
+    const idOrigem = p?.id;
+    const enviadas = { ...versoes.current };
+    const campos: Campo[] = alteracao.tipo === 'previstas' ? ['previstas']
+      : alteracao.tipo === 'remover' ? ['saidaRemocao'] : ['entrada', 'saida', 'usuarioId'];
     const avisoConflito =
       (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') && conflitoSelecionado
         ? `${conflitoSelecionado.nome} (${conflitoSelecionado.detalhe}).`
         : '';
     setErro(''); setSucesso('');
+    const operacao = { id: idOrigem, sessao, alteracao };
+    operacaoParticipacao.current = operacao;
     try {
       if (!await mutacao.salvar(alteracao)) return;
-      if (!sessaoOperacionalVigente(sessao) || !verificarPermissao()) return;
+      const perfilAtual = useAuthStore.getState().usuario?.perfil?.nomePerfil;
+      if (!sessaoOperacionalVigente(sessao) || !contextoMontado.current.vivo || contextoMontado.current.id !== idOrigem ||
+          (perfilAtual !== 'Administrador' && perfilAtual !== 'Engenharia')) return;
+      const limpos = campos.filter(campo => versoes.current[campo] === enviadas[campo]);
+      setSujos(atual => Object.assign({}, atual, Object.fromEntries(limpos.map(campo => [campo, false]))));
       if (avisoConflito) {
         toast.warning('Conflito de agenda', { description: avisoConflito });
       }
-      setSucesso('Equipe atualizada.'); setEdicao(null); setUsuarioId(''); setRemocao(null);
+      setSucesso('Equipe atualizada.');
+      if (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') {
+        if (limpos.includes('usuarioId')) setUsuarioId('');
+        if (limpos.includes('entrada') && limpos.includes('saida')) setEdicao(null);
+      }
+      if (alteracao.tipo === 'remover' && limpos.includes('saidaRemocao')) { setRemocao(null); setSaidaRemocao(''); }
     } catch (falha) {
-      if (sessaoOperacionalVigente(sessao) && verificarPermissao()) { setErro(mensagemEquipe(falha, cliente)); void consulta.refetch(); }
+      const perfilAtual = useAuthStore.getState().usuario?.perfil?.nomePerfil;
+      if (sessaoOperacionalVigente(sessao) && contextoMontado.current.vivo && contextoMontado.current.id === idOrigem &&
+          (perfilAtual === 'Administrador' || perfilAtual === 'Engenharia')) { setErro(mensagemEquipe(falha, cliente)); void consulta.refetch(); }
+    } finally {
+      if (operacaoParticipacao.current === operacao) operacaoParticipacao.current = null;
     }
   }
 
@@ -263,8 +343,8 @@ export function PainelEquipeTemporal({
                   onClick={() => {
                     if (!verificarPermissao()) return;
                     setEdicao(i);
-                    setEntrada(i.dataEntrada);
-                    setSaida(i.dataSaida);
+                    editarCampo('entrada', i.dataEntrada);
+                    editarCampo('saida', i.dataSaida);
                     setErro('');
                   }}
                   label={`Editar datas de ${i.nome}`}
@@ -279,7 +359,7 @@ export function PainelEquipeTemporal({
                   onClick={() => {
                     if (!verificarPermissao()) return;
                     setRemocao(i);
-                    setSaidaRemocao('');
+                    editarCampo('saidaRemocao', '');
                     setErro('');
                   }}
                   label={`Remover ou encerrar ${i.nome}`}
@@ -300,7 +380,7 @@ export function PainelEquipeTemporal({
           <label htmlFor={nome('previstas')} className="block text-[11px] font-medium text-muted-foreground mb-1">
             Pessoas previstas
           </label>
-          <input id={nome('previstas')} name="pessoasPrevistas" className={campoDataClass} type="number" min="1" step="1" required value={previstas} disabled={mutacao.isPending || mutacao.incerta} onChange={e => setPrevistas(e.target.value)} />
+          <input id={nome('previstas')} name="pessoasPrevistas" className={campoDataClass} type="number" min="1" step="1" required value={previstas} disabled={mutacao.isPending || mutacao.incerta} onChange={e => editarCampo('previstas', e.target.value)} />
         </div>
         <Button
           type="submit"
@@ -334,9 +414,9 @@ export function PainelEquipeTemporal({
             dataInicial={entrada}
             dataFinal={saida}
             onChange={(inicio, fim) => {
-              setEntrada(inicio);
-              setSaida(fim);
-              setUsuarioId('');
+              editarCampo('entrada', inicio);
+              editarCampo('saida', fim);
+              editarCampo('usuarioId', '');
               setErro('');
             }}
             ariaLabel="Período do integrante"
@@ -353,7 +433,7 @@ export function PainelEquipeTemporal({
             direcao="cima"
             compacto={false}
             desabilitado={mutacao.isPending || mutacao.incerta || consulta.isFetching || !consulta.isSuccess}
-            onSelecionar={val => { setUsuarioId(val); setErro(''); }}
+            onSelecionar={val => { editarCampo('usuarioId', val); setErro(''); }}
           />
         </div>}
         {consulta.isLoading && <FeedbackLoading mensagem="Consultando disponibilidade..." />}
@@ -380,6 +460,8 @@ export function PainelEquipeTemporal({
               className="h-9 text-foreground-secondary border-border-subtle hover:bg-surface-subtle shadow-none"
               onClick={() => {
                 setEdicao(null);
+                descartarCampos(['entrada', 'saida', 'usuarioId']);
+                setUsuarioId('');
                 setEntrada(p.dataInicio);
                 setSaida(p.dataFim);
                 setErro('');
@@ -412,8 +494,8 @@ export function PainelEquipeTemporal({
           <DatePickerBR
             id={nome('encerrar')}
             valor={saidaRemocao}
-            onChange={iso => { setSaidaRemocao(iso); setErro(''); }}
-            onLimpar={!vinculoIniciado ? () => { setSaidaRemocao(''); setErro(''); } : undefined}
+            onChange={iso => { editarCampo('saidaRemocao', iso); setErro(''); }}
+            onLimpar={!vinculoIniciado ? () => { editarCampo('saidaRemocao', ''); setErro(''); } : undefined}
           />
           {erro && <p role="alert" className="text-xs text-destructive">{erro}</p>}
         </div>

@@ -116,22 +116,15 @@ export function GanttToolbar({
       </div>
 
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        {!modoAtivo && onAbrirConflitos && (
+        {!modoAtivo && onAbrirConflitos && totalConflitos > 0 && (
           <button
             type="button"
             onClick={onAbrirConflitos}
-            className={cn(
-              "controle-compacto h-7 px-2.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 tabular-nums transition-colors",
-              totalConflitos > 0
-                ? "border-warning-border bg-warning-light text-warning hover:opacity-90"
-                : "border-success-border bg-success-light text-success hover:opacity-90"
-            )}
+            className="controle-compacto h-7 px-2.5 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 tabular-nums transition-colors border-warning-border bg-warning-light text-warning hover:opacity-90"
           >
-            {totalConflitos > 0 && <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {totalConflitos > 0
-                ? `${totalConflitos} ${totalConflitos === 1 ? "aviso de conflito" : "avisos de conflito"}`
-                : "Sem conflitos"}
+              {totalConflitos} {totalConflitos === 1 ? "aviso de conflito" : "avisos de conflito"}
             </span>
           </button>
         )}

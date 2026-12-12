@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import type { QueryClient } from "@tanstack/react-query";
 
 export interface ReferenciaTemporizador {
@@ -28,7 +29,7 @@ export function agendarInvalidacaoProgramacoes(
       void queryClient.invalidateQueries({ queryKey: ["equipes"] });
       void queryClient.invalidateQueries({ queryKey: ["ocupacao"] });
       void queryClient.invalidateQueries({ queryKey: ["disponibilidade"] });
-      void queryClient.invalidateQueries({ queryKey: ["obras"] });
+      void invalidarConsultasObras(queryClient);
     } else {
       agendarInvalidacaoProgramacoes(queryClient, timerRef, atrasoMs);
     }

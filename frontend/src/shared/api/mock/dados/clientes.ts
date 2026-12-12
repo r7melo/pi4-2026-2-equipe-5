@@ -175,7 +175,25 @@ function carregarRegistrosInternos(): ClienteMockRegistro[] {
 }
 
 export function obterClientesArmazenados(): Cliente[] {
-  return carregarRegistrosInternos().map(enriquecerCliente);
+  const registros = carregarRegistrosInternos();
+  const porId = new Map<number, number>();
+  const porNomeDetalhe = new Map<string, number>();
+  const porNomeCard = new Map<string, number>();
+  try {
+    for (const detalhe of Object.values(obterDetalhesArmazenados())) {
+      const nome = detalhe.cliente.nome.toLowerCase();
+      porId.set(detalhe.cliente.id, (porId.get(detalhe.cliente.id) ?? 0) + 1);
+      porNomeDetalhe.set(nome, (porNomeDetalhe.get(nome) ?? 0) + 1);
+    }
+    for (const obra of obterObrasArmazenadas()) {
+      const nome = obra.clienteNome.toLowerCase();
+      porNomeCard.set(nome, (porNomeCard.get(nome) ?? 0) + 1);
+    }
+  } catch { /* Testes isolados podem consultar apenas o catálogo de clientes. */ }
+  return registros.map(({ obrasBase, ...cliente }) => ({ ...cliente, quantidadeObras: Math.max(
+    porId.get(cliente.id) ?? 0, porNomeDetalhe.get(cliente.nome.toLowerCase()) ?? 0,
+    porNomeCard.get(cliente.nome.toLowerCase()) ?? 0, obrasBase ?? 0,
+  ) }));
 }
 
 export function buscarClientePorIdMock(id: number): Cliente | undefined {

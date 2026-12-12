@@ -5,7 +5,7 @@ import { salvarDadosCenario } from '../core/estadoCenario';
 import { periodoCivilValido, diasUteisCivis, dataFimDiasUteisCivil, diaUtilCivil, somarDiasCivisUTC } from '@/shared/lib/datas/civil';
 import { hojeCivilOperacional } from '@/shared/lib/datas/instantes';
 import type { Programacao, CriarProgramacaoPayload } from '@/shared/types/programacoes';
-import type { EquipeTemporal, AlteracaoEquipeTemporal, OcupacaoGantt } from '@/shared/types/equipeTemporal';
+import type { EquipeTemporal, AlteracaoEquipeTemporal, OcupacaoGantt, DisponibilidadeInstalador } from '@/shared/types/equipeTemporal';
 
 export class FalhaEquipeTemporal extends Error {
   status: number;
@@ -23,9 +23,19 @@ export function disponibilidadeTemporal(inicio: string, fim: string) {
     obterObrasArmazenadas().filter(o => o.status === 'Concluido').map(o => Number(o.id))
   );
   const progs = obterProgramacoesArmazenadas().filter(p => !obrasConcluidas.has(Number(p.obraId)));
-  return instaladoresEfetivos().map(i => {
-    const ocupacoes = progs.flatMap(p => p.equipe.integrantes.filter(m => m.usuarioId === i.id && m.dataEntrada <= fim && m.dataSaida >= inicio)
-      .map(m => ({ obraId: p.obraId, dataInicio: m.dataEntrada, dataFim: m.dataSaida })));
+  const instaladores = instaladoresEfetivos();
+  // Abrir a gaveta não deve reler a mesma agenda para cada instalador da massa completa.
+  const porUsuario = new Map<number, DisponibilidadeInstalador['ocupacoes']>(instaladores.map(i => [i.id, []]));
+  for (const p of progs) {
+    for (const m of p.equipe.integrantes) {
+      const ocupacoes = porUsuario.get(m.usuarioId);
+      if (ocupacoes && m.dataEntrada <= fim && m.dataSaida >= inicio) {
+        ocupacoes.push({ obraId: p.obraId, dataInicio: m.dataEntrada, dataFim: m.dataSaida });
+      }
+    }
+  }
+  return instaladores.map(i => {
+    const ocupacoes = porUsuario.get(i.id)!;
     return { usuarioId: i.id, nome: i.nome, ocupado: ocupacoes.length > 0, ocupacoes };
   });
 }

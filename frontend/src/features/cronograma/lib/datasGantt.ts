@@ -54,19 +54,13 @@ export function fimCivilParaGanttExclusivo(iso: string): Date {
   if (!dataCivilValida(iso)) {
     throw new RangeError(`Data civil final inválida: ${String(iso)}`);
   }
-  if (iso === "9999-12-31") {
-    return new Date(10000, 0, 1, 0, 0, 0, 0);
-  }
-  let proximoDia: string;
-  try {
-    proximoDia = somarDiasCivisUTC(iso, 1);
-  } catch {
-    throw new RangeError(`Data final exclusiva excede intervalo civil de 0001 a 9999: ${iso}`);
-  }
-  if (!dataCivilValida(proximoDia)) {
-    throw new RangeError(`Data final exclusiva fora do intervalo civil de 0001 a 9999: ${String(proximoDia)}`);
-  }
-  return dataCivilParaGantt(proximoDia);
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  // Avança no calendário local, sem somar 24h: a fronteira exclusiva precisa acompanhar mudanças de fuso.
+  const data = new Date(0);
+  data.setHours(12, 0, 0, 0);
+  data.setFullYear(ano, mes - 1, dia + 1);
+  data.setHours(0, 0, 0, 0);
+  return data;
 }
 
 export function fimGanttParaCivilInclusivo(data: Date): string {

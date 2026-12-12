@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao } from "@/shared/hooks/useMutacaoSessao";
 import { exigirSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
@@ -16,7 +17,7 @@ export function useExcluirObra() {
       await cliente.cancelQueries({ queryKey: ["obra", id] });
       if (!sessaoOperacionalVigente(sessao)) return;
       cliente.removeQueries({ queryKey: ["obra", id] });
-      void cliente.invalidateQueries({ queryKey: ["obras"] });
+      void invalidarConsultasObras(cliente);
       void cliente.invalidateQueries({ queryKey: ["programacoes"] });
     },
   });

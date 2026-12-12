@@ -21,6 +21,7 @@ export const CONFIGURACOES_GANTT = [
   "show_grid",
   "show_links",
   "show_progress",
+  "smart_rendering",
   "tooltip_hide_timeout",
   "tooltip_timeout",
   "work_time",

@@ -21,6 +21,12 @@ import { useAuthStore } from "@/shared/stores/useAuthStore";
 import type { Usuario } from "@/shared/types/autorizacao";
 import { compactarCenario, descompactarCenario } from "@/shared/api/mock/core/persistenciaCenario";
 
+// Estes casos verificam contratos de gestão; volume de carga é coberto separadamente.
+vi.mock("@/shared/api/mock/dados/volumeCenario", async importar => ({
+  ...await importar<typeof import("@/shared/api/mock/dados/volumeCenario")>(),
+  VOLUME_CENARIO: { obras: 200, clientes: 200, usuarios: 200, produtos: 200 },
+}));
+
 function criarStorageMemoria(): Storage {
   const mapa = new Map<string, string>();
   return {

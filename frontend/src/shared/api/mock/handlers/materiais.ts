@@ -1,6 +1,7 @@
 import type MockAdapter from "axios-mock-adapter";
 import {
   obterMateriaisArmazenados,
+  obterMateriaisDaObraArmazenados,
   adicionarMaterialArmazenado,
   atualizarMaterialArmazenado,
   removerMaterialArmazenado,
@@ -53,8 +54,7 @@ export function registrarMateriais(mock: MockAdapter): void {
     if (!usuario) return erroNaoAutenticado;
     const match = config.url?.match(/\/obras\/(\d+)\/materiais/);
     const obraId = match ? Number(match[1]) : 0;
-    const itens = obterMateriaisArmazenados()
-      .filter((m) => m.obraId === obraId)
+    const itens = obterMateriaisDaObraArmazenados(obraId)
       .map((m) => serializarMaterialPorPerfil(m, usuario.perfil.nomePerfil));
     return [200, itens];
   });

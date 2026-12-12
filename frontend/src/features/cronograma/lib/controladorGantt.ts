@@ -30,7 +30,16 @@ export function criarControladorGantt(
 ): ControladorGantt {
   const controle = criarEstadoControlador(propsIniciais);
   const snapshot = capturarSnapshotGantt(gantt);
-  const { posicionarOperacao, sincronizarDados } = criarSincronizacaoGantt(gantt, container, controle);
+  let focoPendente: PropriedadesGantt["focarTarefa"];
+  let focoAplicado: PropriedadesGantt["focarTarefa"];
+  let atualizando = false;
+  function aplicarFoco() {
+    if (atualizando || !controle.inicializado || !focoPendente || focoPendente === focoAplicado || controle.gesto || controle.interacao || controle.interacaoVertical || !gantt.isTaskExists(focoPendente.id)) return;
+    gantt.showTask(focoPendente.id);
+    gantt.selectTask(focoPendente.id);
+    focoAplicado = focoPendente;
+  }
+  const { posicionarOperacao, sincronizarDados } = criarSincronizacaoGantt(gantt, container, controle, aplicarFoco);
   configurarDhtmlxBase(gantt, {
     mostrarGrade: controle.mostrarGrade,
     temOnSelectTask: () => Boolean(controle.onSelectTask),
@@ -80,62 +89,63 @@ export function criarControladorGantt(
     gantt.config.drag_resize = false;
     gantt.config.order_branch = canDrag;
 
+    focoPendente = props.focarTarefa;
+    if (!focoPendente) focoAplicado = undefined;
+    const dadosMudaram = primeiraAtualizacao || anterior?.tarefas !== tarefas;
+    const parseNesteCiclo = dadosMudaram && !controle.gesto && !controle.interacao && !controle.interacaoVertical && gantt.getState().drag_id == null;
+    const scrollAntes = gantt.getScrollState();
+    const posicaoAntes = controle.posicaoOperacao;
+    let precisaRender = false;
+
     // Eventos de render internos não devem sobrescrever a posição salva pelo usuário.
     controle.mutacaoInterna = true;
     try {
       if (primeiraAtualizacao || anterior?.mostrarGrade !== props.mostrarGrade) {
         gantt.config.show_grid = mostrarGrade;
-        gantt.render();
+        precisaRender = true;
       }
       if (janelaDatas && (primeiraAtualizacao ||
           anterior?.janelaDatas?.inicio !== janelaDatas.inicio || anterior?.janelaDatas?.fim !== janelaDatas.fim)) {
-        const posicao = controle.posicaoOperacao;
-        const scroll = gantt.getScrollState();
         gantt.config.start_date = dataJanelaParaGantt(janelaDatas.inicio);
         gantt.config.end_date = fimJanelaParaGanttExclusivo(janelaDatas.fim);
-        gantt.render();
-        if (controle.modo === "operacao" && posicao) posicionarOperacao(posicao, scroll.y);
-        else gantt.scrollTo(scroll.x, scroll.y);
+        precisaRender = true;
       }
       if (primeiraAtualizacao || anterior?.nivelZoom !== nivelZoom) {
-        const posicao = controle.posicaoOperacao;
-        const scroll = gantt.getScrollState();
         aplicarConfiguracaoZoom(gantt, nivelZoom, () => controle.hojeCivil);
-        gantt.render();
-        if (controle.modo === "operacao" && posicao) posicionarOperacao(posicao, scroll.y);
+        precisaRender = true;
       }
-      if (focarData && (primeiraAtualizacao || anterior?.focarData !== focarData)) {
-        if (controle.modo !== "operacao") gantt.showDate(focarData);
-        else {
-          const visual = controle.obterEstadoVisual?.();
-          if (visual?.ultimoFocoSolicitado !== focarData) {
-            if (visual) {
-              visual.ultimoFocoSolicitado = focarData;
-              controle.salvarEstadoVisual?.(visual);
-            }
-            posicionarOperacao(focarData, gantt.getScrollState().y, true);
-          }
-        }
-      }
-      if (hojeCivil && (primeiraAtualizacao || anterior?.hojeCivil !== hojeCivil)) {
-        const posicao = controle.posicaoOperacao;
-        const scroll = gantt.getScrollState();
+      if (hojeCivil && (primeiraAtualizacao || anterior?.hojeCivil !== hojeCivil)) precisaRender = true;
+      if (precisaRender && !parseNesteCiclo) {
         gantt.render();
-        if (controle.modo === "operacao" && posicao) posicionarOperacao(posicao, scroll.y);
+        if (controle.modo === "operacao" && posicaoAntes) posicionarOperacao(posicaoAntes, scrollAntes.y);
+        else gantt.scrollTo(scrollAntes.x, scrollAntes.y);
       }
     } finally {
       controle.mutacaoInterna = false;
     }
 
-    if (primeiraAtualizacao || anterior?.tarefas !== tarefas) sincronizarDados(tarefas);
-    if (
-      props.focarTarefa &&
-      props.focarTarefa !== anterior?.focarTarefa &&
-      gantt.isTaskExists(props.focarTarefa.id)
-    ) {
-      gantt.showTask(props.focarTarefa.id);
-      gantt.selectTask(props.focarTarefa.id);
-    }
+    atualizando = true;
+    try {
+      if (dadosMudaram) sincronizarDados(tarefas, precisaRender);
+      controle.mutacaoInterna = true;
+      try {
+        if (focarData && (primeiraAtualizacao || anterior?.focarData !== focarData)) {
+          if (controle.modo !== "operacao") gantt.showDate(focarData);
+          else {
+            const visual = controle.obterEstadoVisual?.();
+            if (visual?.ultimoFocoSolicitado !== focarData) {
+              if (visual) {
+                visual.ultimoFocoSolicitado = focarData;
+                controle.salvarEstadoVisual?.(visual);
+              }
+              posicionarOperacao(focarData, gantt.getScrollState().y, true);
+            }
+          }
+        }
+      } finally { controle.mutacaoInterna = false; }
+    } finally { atualizando = false; }
+
+    aplicarFoco();
     if (primeiraAtualizacao || Boolean(anterior?.janelaDatas) !== Boolean(janelaDatas)) {
       limparQa?.();
       limparQa = janelaDatas ? registrarCosturaQa({

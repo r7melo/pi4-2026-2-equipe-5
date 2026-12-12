@@ -1,8 +1,9 @@
-import { useState, useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listarObras } from "@/features/obras/services/obras";
 import type { ListaObras } from "@/shared/types/obras";
-import { assinarSessaoOperacional, capturarSessaoOperacional, exigirSessaoOperacional } from "@/shared/lib/sessaoOperacao";
+import { cederAoNavegador } from "@/shared/lib/cederAoNavegador";
+import { assinarSessaoOperacional, capturarSessaoOperacional, exigirSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
 
 export async function carregarPaginasObras(
   ler: (page: number) => Promise<ListaObras>,
@@ -32,21 +33,32 @@ export async function carregarPaginasObras(
     if (itens.length > total) throw new Error("A lista de obras está incompleta ou inconsistente.");
     progresso(itens.length, total);
     if (itens.length === total) return { page: 1, pageSize: itens.length, total, itens };
+    // oxlint-disable-next-line no-await-in-loop
+    await cederAoNavegador();
   }
 }
 
-export function useObrasKanban() {
+export function useCatalogoOperacionalObras(destino: "kanban" | "cronograma") {
+  const cliente = useQueryClient();
   const sessao = useSyncExternalStore(assinarSessaoOperacional, capturarSessaoOperacional);
   const [progresso, setProgresso] = useState({ sessao, carregadas: 0, total: 0 });
+  const podeUsar = useCallback((obraId?: number) => {
+    if (!sessaoOperacionalVigente(sessao)) return false;
+    const atual = cliente.getQueryState<ListaObras>(["obras", destino === "kanban" ? "kanbanIntegral" : "cronogramaIntegral", sessao]);
+    if (!atual?.data || atual.status !== "success" || atual.isInvalidated || atual.fetchStatus !== "idle") return false;
+    if (obraId === undefined) return true;
+    const obra = atual.data.itens.find(o => o.id === obraId);
+    return Boolean(obra && ["Separado", "EmAndamento", "Assistencia"].includes(obra.status) && (obra.quantidadePaineis ?? 0) > 0);
+  }, [cliente, destino, sessao]);
   const consulta = useQuery({
-    queryKey: ["obras", "kanbanIntegral", sessao],
+    queryKey: ["obras", destino === "kanban" ? "kanbanIntegral" : "cronogramaIntegral", sessao],
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) => carregarPaginasObras(
-      page => listarObras({ page, pageSize: 200 }, { sessao, signal }),
+      page => listarObras({ page, pageSize: destino === "kanban" ? 200 : 1000 }, { sessao, signal }),
       () => { signal.throwIfAborted(); exigirSessaoOperacional(sessao); },
       (carregadas, total) => setProgresso({ sessao, carregadas, total }),
     ),
   });
-  return { ...consulta, progresso: progresso.sessao === sessao ? progresso : { carregadas: 0, total: 0 } };
+  return { ...consulta, podeUsar, progresso: progresso.sessao === sessao ? progresso : { carregadas: 0, total: 0 } };
 }

@@ -24,4 +24,10 @@ export function lerGestao(): EstadoGestao {
 export function gravarGestao(estado: EstadoGestao): void {
   armazenamentoCenario.setItem(CHAVE_GESTAO, JSON.stringify(schema.parse(estado)));
 }
-export function revisaoAcesso(email: string): number { return lerGestao().acessos[email] ?? 0; }
+// A revogação é conferida em cada requisição, sem revalidar todas as contas quando nada mudou.
+let indiceAcessos: { raw: string | null; acessos: Record<string, number> } | undefined;
+export function revisaoAcesso(email: string): number {
+  const raw = armazenamentoCenario.getItem(CHAVE_GESTAO);
+  if (!indiceAcessos || indiceAcessos.raw !== raw) indiceAcessos = { raw, acessos: lerGestao().acessos };
+  return indiceAcessos.acessos[email] ?? 0;
+}

@@ -6,6 +6,18 @@ const STORAGE_KEY = "mock_obras_v3";
 
 export function obterObrasArmazenadas(): ObraCard[] { return lerDadosCenario<ObraCard[]>("mock_obras_v3"); }
 
+// Reutilizar a leitura entre páginas evita decodificar todo o acervo para cada fatia.
+// A cópia fica restrita à resposta; os caminhos de escrita continuam isolados do índice.
+let indiceLeitura: { raw: string | null; obras: ObraCard[] } | undefined;
+export function obterPaginaObrasArmazenadas(page: number, pageSize: number, status?: string, clienteNome?: string) {
+  const raw = armazenamentoCenario.getItem(STORAGE_KEY);
+  if (!indiceLeitura || indiceLeitura.raw !== raw) indiceLeitura = { raw, obras: obterObrasArmazenadas() };
+  let itens = indiceLeitura.obras;
+  if (status) itens = itens.filter(o => o.status === status);
+  if (clienteNome) { const termo = clienteNome.toLowerCase().trim(); itens = itens.filter(o => o.clienteNome.toLowerCase().includes(termo)); }
+  return { total: itens.length, itens: structuredClone(itens.slice((page - 1) * pageSize, page * pageSize)) };
+}
+
 export function salvarObrasArmazenadas(obras: ObraCard[]): void {
   armazenamentoCenario.setItem(STORAGE_KEY, JSON.stringify(obras));
 }

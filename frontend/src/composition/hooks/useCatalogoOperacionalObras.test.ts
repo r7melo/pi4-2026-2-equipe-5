@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { carregarPaginasObras } from './useObrasKanban';
+import { carregarPaginasObras } from './useCatalogoOperacionalObras';
 import type { ListaObras } from '@/shared/types/obras';
 const obra = (id: number) => ({ id, status: 'MaterialComprado' as const, clienteNome: `Cliente ${id}`, categoria: 'Residencial' as const, quantidadePaineis: 1, dataFimEstimada: null });
-describe('catálogo integral Kanban', () => {
+describe('catálogo integral operacional', () => {
  it('alcança a última obra usando páginas efetivas menores que o solicitado', async () => {
   let chamadas = 0;
   const lista = await carregarPaginasObras(async page => { chamadas++; return { page, pageSize: 100, total: 10000, itens: Array.from({length:100}, (_,i) => obra((page-1)*100+i+1)) }; }, () => {});

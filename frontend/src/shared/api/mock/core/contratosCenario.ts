@@ -26,7 +26,7 @@ const formatos: Record<string, z.ZodType> = {
   mock_clientes_v1: z.array(registro.extend({ nome: z.string(), cidade: z.string(), endereco: z.string() })),
   mock_programacoes_v4: z.array(programa), mock_materiais: z.array(material),
   mock_historico: z.array(historico), mock_comentarios: z.array(comentario),
-  mock_relatorios_v1: z.record(z.string(), relatorio), mock_homologacoes_v1: z.record(z.string(), z.object({ obraId: id, parecerAcesso: z.enum(["Pendente", "EmAnalise", "Aprovado", "Reprovado"]) }).passthrough()),
+  mock_relatorios_v1: z.record(z.string(), relatorio),
   mock_custos_obras_v1: z.record(z.string(), itemCusto),
   mock_gestao_usuarios_v1: gestao,
   mock_links_cronograma_v1: z.array(z.object({ token: z.string(), usuarioId: id, dataInicio: data, dataFim: data, expiraEm: instante, criadoEm: z.number().finite().positive().refine(v => Number.isFinite(new Date(v).getTime())) }).refine(link => Date.parse(link.expiraEm) === link.criadoEm + VALIDADE_LINK_CRONOGRAMA_MS)),
@@ -42,5 +42,11 @@ export const cenarioSchema = z.object({
     try { formato.parse(JSON.parse(valor.dados[chave])); }
     catch { ctx.addIssue({ code: "custom", path: ["dados", chave], message: "Dados da demonstracao invalidos." }); }
   }
+}).transform(estado => {
+  // Retira somente a coleção removida; os demais cadastros e a geração continuam válidos.
+  if (!Object.hasOwn(estado.dados, 'mock_homologacoes_v1')) return estado;
+  const dados = { ...estado.dados };
+  delete dados.mock_homologacoes_v1;
+  return { ...estado, dados };
 });
 export type Cenario = z.infer<typeof cenarioSchema>;

@@ -4,7 +4,7 @@ import type { GanttFiltrosAvancados, GanttTask } from "../types/gantt";
 import type { MapaHomologacoesGantt, ObraGanttResumo } from "../types/visaoCronograma";
 import { dataCivilParaGantt, fimCivilParaGanttExclusivo } from "./datasGantt";
 import { diasUteisCivis } from "@/shared/lib/datas/civil";
-import { resumirEquipe } from "@/shared/lib/equipeTemporal";
+import { calcularDerivadosProgramacao, criarCacheDerivadosProgramacao } from "./derivadosProgramacao";
 import {
   detectarConflitosProgramacoes,
   formatarResumoConflito,
@@ -36,6 +36,7 @@ function correspondeAosFiltros(
   obra: ObraGanttResumo | undefined,
   filtros: GanttFiltrosAvancados,
   hojeCivil: string,
+  textosBusca: readonly string[],
 ): boolean {
   if (filtros.instaladorId && !p.equipe?.integrantes.some(i => i.usuarioId === filtros.instaladorId)) return false;
   if (filtros.dataInicioDe && p.dataInicio < filtros.dataInicioDe) return false;
@@ -45,11 +46,7 @@ function correspondeAosFiltros(
   if (filtros.prioridade !== undefined && p.prioridade !== filtros.prioridade) return false;
 
   const termo = filtros.termoBusca?.toLowerCase().trim();
-  if (termo && !(
-    obra?.clienteNome?.toLowerCase().includes(termo) || String(p.obraId).includes(termo) ||
-    String(p.id).includes(termo) || obra?.categoria?.toLowerCase().includes(termo) ||
-    p.equipe?.integrantes.some(i => i.nome.toLowerCase().includes(termo))
-  )) return false;
+  if (termo && !textosBusca.some(texto => texto.includes(termo))) return false;
 
   if (filtros.categoria && obra?.categoria !== filtros.categoria) return false;
   if (filtros.statusObra && obra?.status !== filtros.statusObra) return false;
@@ -81,9 +78,10 @@ function projetarIntervalo(p: Pick<Programacao, "id" | "obraId" | "dataInicio" |
  * vêm da base completa, para aplicar um filtro não deslocar a régua nem apagar opções.
  * A apresentação ignora os filtros operacionais e preserva a ordem recebida.
  */
-export function projetarCronograma({
-  programacoes = [], obras = [], homologacoesMap, filtros = {}, hojeCivil, modoApresentacao = false,
-}: EntradaProjecaoCronograma) {
+export function prepararBaseCronograma(
+  { programacoes = [], obras = [] }: Pick<EntradaProjecaoCronograma, "programacoes" | "obras">,
+  obterDerivados = calcularDerivadosProgramacao,
+) {
   const base = programacoes ?? [];
   const obrasPorId = new Map<number, ObraGanttResumo>();
   const obrasConflito = new Map<number, ResumoObraConflito>();
@@ -96,18 +94,51 @@ export function projetarCronograma({
     }
   }
   const mapaConflitos = detectarConflitosProgramacoes(base, obrasConflito);
-  const programacoesVisiveis = base.filter(p => modoApresentacao ||
-    correspondeAosFiltros(p, obrasPorId.get(p.obraId), filtros, hojeCivil));
+  const textosBusca = new Map(base.map(p => {
+    const obra = obrasPorId.get(p.obraId);
+    return [p, [obra?.clienteNome ?? "", String(p.obraId), String(p.id), obra?.categoria ?? "",
+      ...(p.equipe?.integrantes.map(i => i.nome) ?? [])].map(texto => texto.toLowerCase())] as const;
+  }));
+  const instaladoresPorId = new Map<number, { id: number; nome: string }>();
+  for (const p of base) {
+    for (const integrante of p.equipe?.integrantes ?? []) {
+      instaladoresPorId.set(integrante.usuarioId, { id: integrante.usuarioId, nome: integrante.nome });
+    }
+  }
+  return {
+    programacoes: base, obrasPorId, obrasConflito, mapaConflitos, textosBusca, obterDerivados,
+    janela: calcularJanelaProgramacoes(base), instaladoresDisponiveis: [...instaladoresPorId.values()],
+    obrasAptas: (obras ?? []).filter(o =>
+      ["Separado", "EmAndamento", "Assistencia"].includes(o.status ?? "") && (o.quantidadePaineis ?? 0) > 0),
+  };
+}
+
+export function criarPreparadorBaseCronograma() {
+  const obterDerivados = criarCacheDerivadosProgramacao();
+  return (entrada: Pick<EntradaProjecaoCronograma, "programacoes" | "obras">) => prepararBaseCronograma(entrada, obterDerivados);
+}
+
+export function filtrarProjetarCronograma(
+  base: ReturnType<typeof prepararBaseCronograma>,
+  { homologacoesMap, filtros = {}, hojeCivil, modoApresentacao = false }: Omit<EntradaProjecaoCronograma, "programacoes" | "obras">,
+) {
+  const { obrasPorId, obrasConflito, mapaConflitos } = base;
+  const programacoesVisiveis = base.programacoes.filter(p => modoApresentacao ||
+    correspondeAosFiltros(p, obrasPorId.get(p.obraId), filtros, hojeCivil, base.textosBusca.get(p) ?? []));
   const tarefas: GanttTask[] = programacoesVisiveis.map(p => {
     const obra = obrasPorId.get(p.obraId);
-    const resumo = p.equipe ? resumirEquipe(p.equipe, p.dataInicio, p.dataFim) : null;
+    const derivados = base.obterDerivados(p);
     const conflitosProg = mapaConflitos.porProgramacao.get(p.id);
-    return Object.assign(projetarIntervalo(p), {
+    return {
+      id: p.id, obraId: p.obraId,
+      // O Gantt pode alterar Dates recebidas; o cache guarda somente instantes e cada projeção entrega cópias.
+      start_date: new Date(derivados.inicioMs), end_date: new Date(derivados.fimMs),
+      dataFimInclusiva: p.dataFim, duration: derivados.duracao, duracaoDias: derivados.duracao,
       type: "task" as const,
       text: obra?.clienteNome || `Obra ${p.obraId}`,
       nomeEquipe: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas} pessoas vinculadas` : "Equipe não informada",
       equipeRotulo: p.equipe ? `${p.equipe.integrantes.length}/${p.equipe.pessoasPrevistas}` : undefined,
-      pessoasFaltantes: resumo?.faltantes,
+      pessoasFaltantes: derivados.faltantes,
       integrantesNomes: p.equipe?.integrantes.map(i => i.nome) ?? [],
       integrantesIds: p.equipe?.integrantes.map(i => i.usuarioId) ?? [],
       nomeCliente: obra?.clienteNome,
@@ -117,26 +148,23 @@ export function projetarCronograma({
       homologacaoOk: homologacoesMap?.[p.obraId]?.parecerAcesso === "Aprovado",
       temConflito: Boolean(conflitosProg?.length),
       resumoConflito: conflitosProg?.length ? formatarResumoConflito(conflitosProg) : undefined,
-    });
+    };
   });
-  const instaladoresPorId = new Map<number, { id: number; nome: string }>();
-  for (const p of base) {
-    for (const integrante of p.equipe?.integrantes ?? []) {
-      instaladoresPorId.set(integrante.usuarioId, { id: integrante.usuarioId, nome: integrante.nome });
-    }
-  }
   return {
     tarefas,
     programacoesVisiveis,
-    janela: calcularJanelaProgramacoes(base),
-    instaladoresDisponiveis: [...instaladoresPorId.values()],
-    obrasAptas: (obras ?? []).filter(o =>
-      ["Separado", "EmAndamento", "Assistencia"].includes(o.status ?? "") && (o.quantidadePaineis ?? 0) > 0),
+    janela: base.janela,
+    instaladoresDisponiveis: base.instaladoresDisponiveis,
+    obrasAptas: base.obrasAptas,
     totalFiltrosAtivos: contarFiltros(filtros),
     conflitos: mapaConflitos.obrasComConflito,
     totalConflitos: mapaConflitos.obrasComConflito.length,
     obrasConflito,
   };
+}
+
+export function projetarCronograma(entrada: EntradaProjecaoCronograma) {
+  return filtrarProjetarCronograma(prepararBaseCronograma(entrada), entrada);
 }
 
 /** A API já restringe o período. Esta entrada não recebe obras, usuários ou filtros privados. */

@@ -1,0 +1,35 @@
+import { afterEach, expect, it, vi } from 'vitest';
+const {dados}=vi.hoisted(()=>({dados:new Map<string,string>()}));
+vi.mock('../core/estadoCenario',()=>({armazenamentoCenario:{getItem:(k:string)=>dados.get(k)??null,setItem:(k:string,v:string)=>dados.set(k,v)},lerDadosCenario:(k:string)=>JSON.parse(dados.get(k)!)}));
+import { buscarUsuarioPorEmailMock } from './usuarios';
+import { obterPaginaObrasArmazenadas } from './obras';
+import { obterMateriaisDaObraArmazenados } from './materiais';
+import { CHAVE_GESTAO, revisaoAcesso } from './estadoGestao';
+afterEach(()=>dados.clear());
+it('índice de conta acompanha nome/perfil/ativo e revisão sem compartilhar objetos mutáveis',()=>{
+ const conta={id:1,nome:'Administrador Atual',email:'admin@admin.com',perfil:'Administrador',ativo:true};
+ const estado={versao:1,novos:[],contas:{1:conta},revisoes:{},acessos:{'admin@admin.com':0}};
+ dados.set(CHAVE_GESTAO,JSON.stringify(estado));
+ const u=buscarUsuarioPorEmailMock('ADMIN@ADMIN.COM')!;u.nome='Externo';u.perfil.permissoes.push('externa');
+ expect(buscarUsuarioPorEmailMock('admin@admin.com')).toMatchObject({nome:conta.nome,perfil:{permissoes:['*']}});
+ expect(revisaoAcesso('admin@admin.com')).toBe(0);
+ dados.set(CHAVE_GESTAO,JSON.stringify({...estado,contas:{1:{...conta,nome:'Financeiro Atual',perfil:'Financeiro',ativo:false}},acessos:{'admin@admin.com':2}}));
+ expect(buscarUsuarioPorEmailMock('admin@admin.com')).toMatchObject({nome:'Financeiro Atual',ativo:false,perfil:{nomePerfil:'Financeiro'}});
+ expect(revisaoAcesso('admin@admin.com')).toBe(2);
+ dados.set(CHAVE_GESTAO,JSON.stringify({...estado,contas:{1:conta,4:{...conta,id:4,nome:'Outra conta',perfil:'InstaladorCampo'}}}));
+ expect(buscarUsuarioPorEmailMock('admin@admin.com')?.id).toBe(1);
+ dados.set(CHAVE_GESTAO,'inválido');expect(()=>buscarUsuarioPorEmailMock('admin@admin.com')).toThrow();expect(()=>revisaoAcesso('admin@admin.com')).toThrow();
+});
+it('índices de leitura refletem edição/exclusão/reset e não vazam referências',()=>{
+ dados.set('mock_obras_v3',JSON.stringify([{id:1,clienteNome:'Alfa',status:'Separado',endereco:{cidade:'Original'}},{id:2,clienteNome:'Beta',status:'Concluido'}]));
+ const pagina=obterPaginaObrasArmazenadas(1,1);expect(pagina.total).toBe(2);
+ pagina.itens[0].clienteNome='Externo';expect(obterPaginaObrasArmazenadas(1,1).itens[0].clienteNome).toBe('Alfa');
+ expect(obterPaginaObrasArmazenadas(1,10,'Concluido','BETA')).toMatchObject({total:1,itens:[{id:2}]});
+ dados.set('mock_obras_v3',JSON.stringify([{id:1,clienteNome:'Editado',status:'Concluido'}]));
+ expect(obterPaginaObrasArmazenadas(1,10)).toMatchObject({total:1,itens:[{clienteNome:'Editado'}]});
+ dados.set('mock_materiais',JSON.stringify([{id:1,obraId:1,quantidade:5},{id:2,obraId:2,quantidade:7}]));
+ obterMateriaisDaObraArmazenados(1)[0].quantidade=0;expect(obterMateriaisDaObraArmazenados(1)[0].quantidade).toBe(5);
+ dados.set('mock_materiais',JSON.stringify([{id:2,obraId:2,quantidade:8}]));expect(obterMateriaisDaObraArmazenados(1)).toEqual([]);expect(obterMateriaisDaObraArmazenados(2)[0].quantidade).toBe(8);
+ dados.delete('mock_obras_v3');expect(()=>obterPaginaObrasArmazenadas(1,10)).toThrow();
+ dados.delete('mock_materiais');expect(()=>obterMateriaisDaObraArmazenados(1)).toThrow();
+});

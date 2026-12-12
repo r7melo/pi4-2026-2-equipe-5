@@ -4,6 +4,7 @@ import type { EstadoVisualGantt } from "./estadoVisualGantt";
 import { ehLinhaProjeto } from "../types/gantt";
 import { dataCivilValida } from "@/shared/lib/datas/civil";
 import { dataCivilParaGantt, dataGanttParaCivil, dataJanelaParaGantt, dataGanttParaJanela, obterDatasInstanciaGantt } from "./datasGantt";
+import { criarAtualizacaoParcialGantt } from './atualizacaoParcialGantt';
 
 function calcularPosicaoDataCivil(gantt: GanttStatic, dataCivil: string): number | null {
   try {
@@ -52,8 +53,11 @@ export function registrarScrollOperacao(
   salvarEstado?.(estado);
 }
 
-export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLElement, controle: EstadoControladorGantt) {
-  const posicionarOperacao = (alvo: Date, y: number, alinharColuna = false) => {
+export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLElement, controle: EstadoControladorGantt, aposSincronizar?: () => void) {
+  type DatasSalvas = { inicio: string | number; fim: string | number; inclusivo?: string; inicioMs: number; fimMs: number };
+  let datasPorTarefa = new Map<string | number, DatasSalvas>();
+  const parcial = criarAtualizacaoParcialGantt(gantt);
+  const posicionarOperacao = (alvo: Date, y: number, alinharColuna = false, forcarRender = false) => {
     const unidade = gantt.config.scales.at(-1)?.unit ?? "day";
     const data = alinharColuna
       ? unidade === "month" ? gantt.date.month_start(new Date(alvo))
@@ -75,7 +79,7 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
       gantt.config.end_date = fim;
       mudouJanela = true;
     }
-    if (mudouJanela) gantt.render();
+    if (mudouJanela || forcarRender) gantt.render();
     const x = gantt.posFromDate(data);
     if (Number.isFinite(x)) gantt.scrollTo(Math.max(0, x), y);
     const atual = gantt.getScrollState();
@@ -84,7 +88,7 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
     if (estado) registrarScrollOperacao(gantt, estado, atual.x, atual.y, controle.salvarEstadoVisual);
   };
 
-  const sincronizarDados = (tarefasAtuais = controle.tarefas) => {
+  const sincronizarDados = (tarefasAtuais = controle.tarefas, renderizar = false) => {
     if (!controle.inicializado) return;
     if (controle.gesto || controle.interacao || controle.interacaoVertical || gantt.getState().drag_id != null) {
       controle.sincronizacaoPendente = true;
@@ -110,8 +114,17 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
       }
     });
 
+    const proximasDatas = new Map<string | number, DatasSalvas>();
     const dados: Task[] = tarefasAtuais.map((tarefa) => {
-      const datas = obterDatasInstanciaGantt(tarefa);
+      const inicio = tarefa.start_date instanceof Date ? tarefa.start_date.getTime() : tarefa.start_date;
+      const fim = tarefa.end_date instanceof Date ? tarefa.end_date.getTime() : tarefa.end_date;
+      let salva = datasPorTarefa.get(tarefa.id);
+      if (!salva || salva.inicio !== inicio || salva.fim !== fim || salva.inclusivo !== tarefa.dataFimInclusiva) {
+        const datas = obterDatasInstanciaGantt(tarefa);
+        salva = { inicio, fim, inclusivo: tarefa.dataFimInclusiva, inicioMs: datas.start_date.getTime(), fimMs: datas.end_date.getTime() };
+      }
+      proximasDatas.set(tarefa.id, salva);
+      const datas = { start_date: new Date(salva.inicioMs), end_date: new Date(salva.fimMs) };
 
       const ehProjeto = ehLinhaProjeto(tarefa);
       const abertoSalvo = ehProjeto ? openStates.get(tarefa.id) : undefined;
@@ -123,6 +136,7 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
         ...(ehProjeto ? { open: estaAberto } : {}),
       };
     });
+    datasPorTarefa = proximasDatas;
 
     let menorInicioAtual: string | null = null;
     for (const tarefa of tarefasAtuais) {
@@ -147,19 +161,24 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
 
     controle.mutacaoInterna = true;
     try {
-      gantt.clearAll();
-      gantt.parse({ data: dados });
-
-      openStates.forEach((isOpen, id) => {
-        if (gantt.isTaskExists(id)) {
-          if (isOpen) gantt.open(id);
-          else gantt.close(id);
-        }
-      });
+      const atualizouParcial = parcial.tentarAtualizar(dados, renderizar && controle.modo !== "operacao");
+      if (!atualizouParcial) {
+        parcial.registrar(dados);
+        gantt.batchUpdate(() => {
+          gantt.clearAll();
+          gantt.parse({ data: dados });
+          openStates.forEach((isOpen, id) => {
+            if (gantt.isTaskExists(id)) {
+              if (isOpen) gantt.open(id);
+              else gantt.close(id);
+            }
+          });
+        });
+      }
 
       if (controle.modo === "operacao" && controle.hojeCivil) {
         const alvo = posicaoOperacaoAntes ?? dataCivilParaGantt(controle.hojeCivil);
-        posicionarOperacao(alvo, estadoVisualAntes?.scrollOperacao.y ?? scrollStateAntes.y, !posicaoOperacaoAntes);
+        posicionarOperacao(alvo, estadoVisualAntes?.scrollOperacao.y ?? scrollStateAntes.y, !posicaoOperacaoAntes, atualizouParcial && renderizar);
       } else if (estaEmDisplay) {
         if (ehPrimeiraSincronizacao) {
           const dataAlvoCivil = estadoVisualAntes?.dataCivilVisivel ?? menorInicioAtual;
@@ -256,6 +275,7 @@ export function criarSincronizacaoGantt(gantt: GanttStatic, container: HTMLEleme
     }
 
     controle.sincronizacaoPendente = false;
+    aposSincronizar?.();
   };
 
   return { posicionarOperacao, sincronizarDados };

@@ -3,18 +3,19 @@ import { formatarDataBR } from '@/shared/lib/datas/br';
 import { diasUteisCivis } from '@/shared/lib/datas/civil';
 import { Drawer } from '@/shared/components/ui/Drawer';
 import type { Programacao } from '@/shared/types/programacoes';
-import type { ResumoObraConflito } from '@/shared/lib/conflitosCronograma';
+import type { MapaConflitosCronograma, ResumoObraConflito } from '@/shared/lib/conflitosCronograma';
 import type { ObraGanttResumo, HomologacaoGanttResumo } from '../types/visaoCronograma';
 import type { FaseReagendamento } from '../types/gavetaGantt';
 import { PainelEquipeTemporal } from './PainelEquipeTemporal';
 import { FormularioReagendamento } from './drawer/FormularioReagendamento';
 import { PainelProntidao } from './drawer/PainelProntidao';
 
-export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra }: {
+export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra, mapaConflitos }: {
   programacao: Programacao; programacoes: Programacao[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; obra?: ObraGanttResumo; homologacao?: HomologacaoGanttResumo;
   onClose: () => void; canEdit: boolean; podeEditar: () => boolean;
   onReagendar: (id: number, inicio: string, assinaturaRevisada?: string) => Promise<boolean | null>; bloqueado: boolean; fase: FaseReagendamento; aviso: string | null;
   renderizarAcoesObra?: (id: number) => ReactNode;
+  mapaConflitos?: MapaConflitosCronograma;
 }) {
   const nomeCliente = obra?.clienteNome || 'Obra sem cliente';
   const diasUteis = diasUteisCivis(programacao.dataInicio, programacao.dataFim);
@@ -82,10 +83,11 @@ export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra,
 
         <div className="p-5">
           <PainelEquipeTemporal
-            key={`${programacao.id}-${programacao.dataInicio}-${programacao.dataFim}`}
+            key={programacao.id}
             programacao={programacao}
             programacoes={programacoes}
             obrasPorId={obrasPorId}
+            mapaConflitosPreparado={mapaConflitos}
             canEdit={canEdit}
             podeEditar={podeEditar}
           />

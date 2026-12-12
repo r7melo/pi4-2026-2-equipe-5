@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsMutating } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import PageHeader from "@/shared/components/ui/PageHeader";
@@ -15,6 +15,7 @@ import { ConfirmarStatusProduto } from "../components/ConfirmarStatusProduto";
 import type { DialogoProduto } from "../types/gestaoProdutosUI";
 
 export default function Produtos() {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const perfil = useAuthStore((s) => s.usuario?.perfil?.nomePerfil);
   const podeGerenciar = perfil === "Administrador" || perfil === "Financeiro";
   const filtros = useFiltrosProdutos(podeGerenciar);
@@ -87,7 +88,7 @@ export default function Produtos() {
         )}
       </PageHeader>
 
-      <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 max-w-[1440px] w-full mx-auto">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 max-w-[1440px] w-full mx-auto">
         {avisoOperacao && (
           <AlertBanner
             variante="success"
@@ -107,6 +108,7 @@ export default function Produtos() {
         )}
 
         <ListaProdutos
+          scrollRef={scrollRef}
           produtos={produtos}
           isLoading={isLoading}
           isError={isError}

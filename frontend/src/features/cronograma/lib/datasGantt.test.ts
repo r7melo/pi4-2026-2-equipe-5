@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { somarDiasCivisUTC } from "@/shared/lib/datas/civil";
 import {
   arredondarDataGanttCivil,
   dataCivilParaGantt,
@@ -13,6 +14,19 @@ import {
 } from "./datasGantt";
 
 describe("datasGantt", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each(["America/Sao_Paulo", "Asia/Tokyo", "Pacific/Apia"])("fim exclusivo equivale à referência civil em %s", zona => {
+    vi.stubEnv("TZ", zona);
+    const dias = ["0001-01-01", "0050-02-28", "0099-12-31", "0100-02-28", "2000-02-28", "2000-02-29",
+      "2011-12-29", "2011-12-30", "2018-11-03", "2018-11-04", "2018-11-05", "2026-12-31", "9999-12-30", "9999-12-31"];
+    for (const iso of dias) {
+      const referencia = iso === "9999-12-31" ? new Date(10000, 0, 1) : dataCivilParaGantt(somarDiasCivisUTC(iso, 1));
+      expect(fimCivilParaGanttExclusivo(iso).getTime(), `${zona}: ${iso}`).toBe(referencia.getTime());
+    }
+    for (const invalida of ["0000-01-01", "2026-02-29", "2026-13-01", "+010000-01-01", "2026-01-01T00:00:00Z"]) {
+      expect(() => fimCivilParaGanttExclusivo(invalida)).toThrow(RangeError);
+    }
+  });
   it("normaliza datas de tarefas sem compartilhar Date mutável com a biblioteca", () => {
     const tarefa = {
       start_date: dataCivilParaGantt("0050-01-03"),

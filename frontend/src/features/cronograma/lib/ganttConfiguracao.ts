@@ -11,6 +11,8 @@ import {
 } from "@/features/cronograma/lib/datasGantt";
 import { formatarDataBR } from "@/shared/lib/datas/br";
 
+const cachesHoje = new WeakMap<GanttStatic, { hoje: string; instante: number; resultados: Map<string, Map<number, boolean>>; tamanho: number }>();
+
 export function ehCelulaHoje(
   ganttInstance: GanttStatic,
   date: Date,
@@ -18,8 +20,20 @@ export function ehCelulaHoje(
   hojeCivil?: string,
 ): boolean {
   if (!hojeCivil) return false;
-  const hoje = dataCivilParaGantt(hojeCivil);
-  return date <= hoje && hoje < ganttInstance.date.add(date, 1, unidade);
+  let cache = cachesHoje.get(ganttInstance);
+  if (!cache || cache.hoje !== hojeCivil) {
+    cache = { hoje: hojeCivil, instante: dataCivilParaGantt(hojeCivil).getTime(), resultados: new Map(), tamanho: 0 };
+    cachesHoje.set(ganttInstance, cache);
+  }
+  if (cache.tamanho >= 2048) { cache.resultados.clear(); cache.tamanho = 0; }
+  let datas = cache.resultados.get(unidade);
+  if (!datas) { datas = new Map(); cache.resultados.set(unidade, datas); }
+  const instante = date.getTime();
+  const anterior = datas.get(instante);
+  if (anterior !== undefined) return anterior;
+  const resultado = instante <= cache.instante && cache.instante < ganttInstance.date.add(date, 1, unidade).getTime();
+  datas.set(instante, resultado); cache.tamanho++;
+  return resultado;
 }
 
 export function escaparHtml(valor: string | number): string {
@@ -135,6 +149,8 @@ export function configurarDhtmlxBase(
   ganttInstance: GanttStatic,
   opcoes: ConfiguracaoBaseGanttOpcoes
 ): void {
+  cachesHoje.delete(ganttInstance);
+  ganttInstance.config.smart_rendering = true;
   ganttInstance.plugins({ tooltip: true });
   ganttInstance.i18n.setLocale("pt_br");
 

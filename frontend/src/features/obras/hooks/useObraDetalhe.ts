@@ -1,3 +1,4 @@
+import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import axios from "axios";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { capturarSessaoOperacional } from "@/shared/lib/sessaoOperacao";
@@ -44,7 +45,7 @@ export function useEditarObra() {
       return resposta;
     },
     onSuccess: (_, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ["obras"] });
+      void invalidarConsultasObras(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["obra", variables.id] });
       void queryClient.invalidateQueries({ queryKey: ["dre"] });
       void queryClient.invalidateQueries({ queryKey: ["custos"] });

@@ -20,7 +20,7 @@ import { useEscritasCronograma } from '../hooks/useEscritasCronograma';
 import { DisponibilidadeEquipe } from './DisponibilidadeEquipe';
 import type { ObraGanttResumo } from '../types/visaoCronograma';
 
-export function ProgramarObraModal({ obras, obrasPorId, onClose, podeEditar }: { obras: ObraGanttResumo[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; onClose: () => void; podeEditar: () => boolean }) {
+export function ProgramarObraModal({ obras, obrasPorId, onClose, podeEditar, podeProgramarObra, podeConcluirOperacao }: { obras: ObraGanttResumo[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; onClose: () => void; podeEditar: () => boolean; podeProgramarObra?: (obraId: number) => boolean; podeConcluirOperacao?: () => boolean }) {
   const prefixo = useId();
   const [obraId, setObraId] = useState('');
   const [inicio, setInicio] = useState('');
@@ -77,13 +77,13 @@ export function ProgramarObraModal({ obras, obrasPorId, onClose, podeEditar }: {
                   periodos: formatarOcupacoesInstalador(i.ocupacoes, obrasPorId),
                 }));
             }
-            if (!podeEditar()) {
+            if (!podeEditar() || podeProgramarObra?.(Number(obraId)) === false) {
               throw new Error('Edição indisponível neste contexto.');
             }
           },
         )
         .then(criada => {
-          if (criada && podeEditar()) {
+          if (criada && (podeConcluirOperacao?.() ?? podeEditar())) {
             const detalhesConflito = criada.avisosConflito?.length
               ? formatarAvisosConflitoApi(criada.avisosConflito, obrasPorId)
               : ocupadosConfirmados.length > 0

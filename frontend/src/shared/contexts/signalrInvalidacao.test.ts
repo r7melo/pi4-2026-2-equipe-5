@@ -33,7 +33,7 @@ describe("Invalidação do cronograma por SignalR", () => {
     await execucaoMutacao;
     expect(queryClient.isMutating({ mutationKey: ["programacoes"] })).toBe(0);
 
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(invalSpy).toHaveBeenCalledTimes(5);
     expect(invalSpy).toHaveBeenNthCalledWith(1, { queryKey: ["programacoes"] });
     expect(invalSpy).toHaveBeenNthCalledWith(2, { queryKey: ["equipes"] });

@@ -8,6 +8,22 @@ const STORAGE_KEY_MAT = "mock_materiais";
 
 export function obterMateriaisArmazenados(): Material[] { return lerDadosCenario<Material[]>("mock_materiais"); }
 
+// A fila do Kanban consulta várias obras da mesma imagem; invalidar pelo conteúdo acompanha edições e reset.
+let indiceLeitura: { raw: string | null; obras: Map<number, Material[]> } | undefined;
+export function obterMateriaisDaObraArmazenados(obraId: number): Material[] {
+  const raw = armazenamentoCenario.getItem(STORAGE_KEY_MAT);
+  if (!indiceLeitura || indiceLeitura.raw !== raw) {
+    const obras = new Map<number, Material[]>();
+    for (const material of obterMateriaisArmazenados()) {
+      if (material.obraId === undefined) continue;
+      const lista = obras.get(material.obraId) ?? [];
+      lista.push(material); obras.set(material.obraId, lista);
+    }
+    indiceLeitura = { raw, obras };
+  }
+  return structuredClone(indiceLeitura.obras.get(obraId) ?? []);
+}
+
 export function adicionarMaterialArmazenado(obraId: number, payload: Omit<Material, "id" | "obraId">): Material | undefined {
   if (!obterObrasArmazenadas().some(o => o.id === obraId)) return undefined;
   const materiais = obterMateriaisArmazenados();
