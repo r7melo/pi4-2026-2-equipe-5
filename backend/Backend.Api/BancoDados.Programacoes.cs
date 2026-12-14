@@ -19,8 +19,8 @@ public sealed class RegraVioladaException(int status, string code, string messag
     public string Code { get; } = code;
 }
 
-// Equipe temporal (RF-07, RF-09): cada programação tem a sua equipe, e o conflito de agenda é por instalador
-// (restrição ex_instalador_periodo em equipe_integrante). O banco deriva período e reserva do integrante.
+// Equipe temporal (RF-07, RF-09): cada programação tem a sua equipe; o banco permite sobreposições
+// e deriva período e reserva do integrante. As validações da API são preservadas.
 public sealed partial class BancoDados
 {
     // Status em que a obra já tem os materiais separados e pode receber equipe (RF-07, UC-13).
@@ -308,11 +308,6 @@ public sealed partial class BancoDados
                 GarantirInstaladoresLivres(conexao, transacao, [integrante.UsuarioId], entrada, saida, ids);
             }
 
-        // O deslocamento em cadeia cruza períodos de outras programações movidas: a sobreposição de integrantes
-        // é conferida no fim da transação. A restrição legada por equipe fixa não é adiável, então quem anda
-        // na direção do movimento é atualizado primeiro.
-        using (var adiar = Comando(conexao, transacao, "SET CONSTRAINTS ex_instalador_periodo DEFERRED"))
-            adiar.ExecuteNonQuery();
         foreach (var (movida, nova) in (deslocamento > 0 ? movidas.Zip(novas).Reverse() : movidas.Zip(novas)).ToList())
         {
             using var atualizar = Comando(conexao, transacao,

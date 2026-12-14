@@ -153,6 +153,21 @@ SELECT pg_temp.deve_rejeitar('audit_log', 'audit_log_pkey',
 SELECT pg_temp.deve_rejeitar('cronograma_compartilhado', 'cronograma_compartilhado_pkey',
     'INSERT INTO cronograma_compartilhado (id, token, data_inicio, data_fim, expira_em, id_usuario) SELECT id, ''pk-invalida'', CURRENT_DATE, CURRENT_DATE, now(), 1 FROM cronograma_compartilhado LIMIT 1', '23505');
 
+-- Objetos posteriores ao schema legado: quando a tabela existir, exigir PK e FK juntas.
+-- A fixture fica dentro da transação e também funciona quando pagamento_tag está vazia.
+DO $novos_objetos$
+BEGIN
+    IF to_regclass('public.pagamento_tag') IS NOT NULL THEN
+        INSERT INTO public.pagamento_tag (id_pagamento, tag)
+        VALUES (1, 'ContratoAssinado') ON CONFLICT (id_pagamento, tag) DO NOTHING;
+        PERFORM pg_temp.deve_rejeitar('pagamento_tag', 'pagamento_tag_pkey',
+            'INSERT INTO public.pagamento_tag (id_pagamento, tag) VALUES (1, ''ContratoAssinado'')', '23505');
+        PERFORM pg_temp.deve_rejeitar('pagamento_tag', 'pagamento_tag_id_pagamento_fkey',
+            'INSERT INTO public.pagamento_tag (id_pagamento, tag) VALUES (-1, ''ContratoAssinado'')', '23503');
+    END IF;
+END;
+$novos_objetos$;
+
 DO $$
 DECLARE faltantes text; inesperados text;
 BEGIN
