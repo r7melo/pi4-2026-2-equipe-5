@@ -5,19 +5,20 @@ namespace Backend.Api;
 public sealed record UsuarioBanco(int Id, string Nome, string Email, string SenhaHash,
     int PerfilId, int? EquipeId, string NomePerfil, string Permissoes, long VersaoCredencial);
 public sealed record ClienteBanco(int Id, string Nome, string? Cidade);
-public sealed record PagamentoBanco(int Id, DateOnly? DataConfirmacao, int PrazoContratualDias);
-public sealed record ObraBanco(int Id, string Status, string? Categoria, int QuantidadePaineis,
-    int? QuantidadeInversores, string Endereco, string? Descricao, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, DateOnly? DataInicioReal,
+public sealed record PagamentoBanco(int Id, DateOnly? DataConfirmacao, int? PrazoContratualDias);
+// Painéis, endereço e prazo podem faltar desde a migration de 08/12 (obra criada antes do contrato).
+public sealed record ObraBanco(int Id, string Status, string? SubStatusPosObra, string? Categoria, int? QuantidadePaineis,
+    int? QuantidadeInversores, string? Endereco, string? Descricao, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, DateOnly? DataInicioReal,
     DateOnly? DataFimReal, int ClienteId, ClienteBanco Cliente, PagamentoBanco Pagamento, decimal? ValorObra);
-public sealed record ObraListaBanco(int Id, string Status, string ClienteNome, string? Categoria,
-    int QuantidadePaineis, DateOnly? DataFimEstimada);
+public sealed record ObraListaBanco(int Id, string Status, string? SubStatusPosObra, string ClienteNome, string? Categoria,
+    int? QuantidadePaineis, DateOnly? DataFimEstimada);
 public sealed record ListaObrasBanco(int Page, int PageSize, long Total, List<ObraListaBanco> Itens);
 public sealed record ClienteNovoBanco(string Nome, string CpfCnpj, string? Cidade, string? Endereco,
     string? Telefone, string? Email, string? DadosContrato);
 public sealed record ObraCriadaBanco(int Id, string Status, int ClienteId, string? Categoria,
     int QuantidadePaineis, int? QuantidadeInversores, string Endereco, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, DateOnly? DataInicioReal,
     DateOnly? DataFimReal, DateTime CriadoEm, string? Descricao, int PrazoContratualDias);
-public sealed record MovimentoBanco(int Id, string StatusAnterior, string StatusNovo,
+public sealed record MovimentoBanco(int Id, string StatusAnterior, string StatusNovo, string? SubStatusPosObra,
     DateTime DataAlteracao, bool EmailNotificacaoEnviado, bool Alterado, string[] Permitidos);
 public sealed record AutorBanco(int Id, string Nome);
 public sealed record HistoricoBanco(long Id, int ObraId, string TipoAcao, string? StatusAnterior, string? StatusNovo,
@@ -90,7 +91,7 @@ public sealed partial class BancoDados(string connectionString)
     {
         using var conexao = Abrir();
         using var comando = Comando(conexao, """
-            SELECT o.id, o.status::text, o.categoria, o.quantidade_paineis,
+            SELECT o.id, o.status::text, o.substatus_pos_conclusao::text, o.categoria, o.quantidade_paineis,
                    o.quantidade_inversores, o.endereco, o.descricao, o.data_inicio_estimada, o.data_fim_estimada, o.data_inicio_real, o.data_fim_real,
                    o.id_cliente, c.nome, c.cidade, p.id, p.data_confirmacao, p.prazo_contratual_dias, r.valor_obra
             FROM obra o JOIN cliente c ON c.id = o.id_cliente
@@ -103,14 +104,16 @@ public sealed partial class BancoDados(string connectionString)
     }
 
     static ObraBanco LerObra(NpgsqlDataReader leitor) => new(
-        leitor.GetInt32(0), leitor.GetString(1), leitor.IsDBNull(2) ? null : leitor.GetString(2),
-        leitor.GetInt32(3), leitor.IsDBNull(4) ? null : leitor.GetInt32(4), leitor.GetString(5),
-        leitor.IsDBNull(6) ? null : leitor.GetString(6),
-        Data(leitor, 7), Data(leitor, 8), Data(leitor, 9), Data(leitor, 10),
-        leitor.GetInt32(11),
-        new ClienteBanco(leitor.GetInt32(11), leitor.GetString(12), leitor.IsDBNull(13) ? null : leitor.GetString(13)),
-        new PagamentoBanco(leitor.GetInt32(14), Data(leitor, 15), leitor.GetInt32(16)),
-        leitor.IsDBNull(17) ? null : leitor.GetDecimal(17));
+        leitor.GetInt32(0), leitor.GetString(1), Texto(leitor, 2), Texto(leitor, 3),
+        Inteiro(leitor, 4), Inteiro(leitor, 5), Texto(leitor, 6), Texto(leitor, 7),
+        Data(leitor, 8), Data(leitor, 9), Data(leitor, 10), Data(leitor, 11),
+        leitor.GetInt32(12),
+        new ClienteBanco(leitor.GetInt32(12), leitor.GetString(13), Texto(leitor, 14)),
+        new PagamentoBanco(leitor.GetInt32(15), Data(leitor, 16), Inteiro(leitor, 17)),
+        leitor.IsDBNull(18) ? null : leitor.GetDecimal(18));
+
+    static string? Texto(NpgsqlDataReader leitor, int coluna) => leitor.IsDBNull(coluna) ? null : leitor.GetString(coluna);
+    static int? Inteiro(NpgsqlDataReader leitor, int coluna) => leitor.IsDBNull(coluna) ? null : leitor.GetInt32(coluna);
 
     public ListaObrasBanco ListarObras(string? status, string? clienteNome, string? categoria, int page, int pageSize)
     {
@@ -126,7 +129,7 @@ public sealed partial class BancoDados(string connectionString)
             ("categoria", categoria?.Trim()));
         var total = (long)(contagem.ExecuteScalar() ?? 0L);
         using var comando = Comando(conexao, """
-            SELECT o.id, o.status::text, c.nome, o.categoria, o.quantidade_paineis,
+            SELECT o.id, o.status::text, o.substatus_pos_conclusao::text, c.nome, o.categoria, o.quantidade_paineis,
                    o.data_fim_estimada
             """ + filtro + " ORDER BY o.id LIMIT @limite OFFSET @inicio",
             ("status", status), ("nome", clienteNome is null ? null : $"%{EscaparLike(clienteNome.Trim())}%"),
@@ -134,8 +137,8 @@ public sealed partial class BancoDados(string connectionString)
         using var leitor = comando.ExecuteReader();
         var itens = new List<ObraListaBanco>();
         while (leitor.Read())
-            itens.Add(new ObraListaBanco(leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2),
-                leitor.IsDBNull(3) ? null : leitor.GetString(3), leitor.GetInt32(4), Data(leitor, 5)));
+            itens.Add(new ObraListaBanco(leitor.GetInt32(0), leitor.GetString(1), Texto(leitor, 2), leitor.GetString(3),
+                Texto(leitor, 4), Inteiro(leitor, 5), Data(leitor, 6)));
         return new ListaObrasBanco(page, pageSize, total, itens);
     }
 
@@ -247,39 +250,62 @@ public sealed partial class BancoDados(string connectionString)
         return BuscarObra(id);
     }
 
-    public MovimentoBanco? MoverStatus(int id, string novo, string? observacao, int usuarioId)
+    // Pós-obra: o substatus só existe com status Concluido (ck_obra_substatus_pos_conclusao); sair de Concluido zera.
+    // Concluido -> Concluido muda só o substatus e grava MudancaSubStatus no histórico.
+    public MovimentoBanco? MoverStatus(int id, string novo, string? subStatus, string? observacao, int usuarioId)
     {
         using var conexao = Abrir();
         using var transacao = conexao.BeginTransaction();
         // Impede duas atualizações simultâneas de avaliarem o mesmo status anterior.
         using var buscar = Comando(conexao, transacao,
-            "SELECT status::text FROM obra WHERE id = @id AND excluida_em IS NULL FOR UPDATE", ("id", id));
-        var anterior = buscar.ExecuteScalar() as string;
-        if (anterior is null) return null;
-        var permitidos = RegrasBase.Transicoes[anterior];
-        if (!permitidos.Contains(novo))
-            return new MovimentoBanco(id, anterior, novo, default, false, false, permitidos);
-
-        using var atualizar = Comando(conexao, transacao,
-            "UPDATE obra SET status = CAST(@status AS status_obra_enum) WHERE id = @id",
-            ("status", novo), ("id", id));
-        atualizar.ExecuteNonQuery();
-        using var inserirHistorico = Comando(conexao, transacao, """
-            INSERT INTO historico_obra (tipo_acao, status_anterior, status_novo, observacao, id_obra, id_usuario, data_alteracao)
-            VALUES ('MudancaStatus', @anterior, @novo, @observacao, @obra, @usuario, timezone('UTC', now()))
-            RETURNING data_alteracao
-            """, ("anterior", anterior), ("novo", novo), ("observacao", observacao),
-            ("obra", id), ("usuario", usuarioId));
-        DateTime dataAlteracao;
-        using (var leitor = inserirHistorico.ExecuteReader())
+            "SELECT status::text, substatus_pos_conclusao::text FROM obra WHERE id = @id AND excluida_em IS NULL FOR UPDATE",
+            ("id", id));
+        string anterior;
+        string? subAnterior;
+        using (var leitor = buscar.ExecuteReader())
         {
-            leitor.Read();
-            dataAlteracao = InstanteUtc(leitor, 0);
+            if (!leitor.Read()) return null;
+            anterior = leitor.GetString(0);
+            subAnterior = Texto(leitor, 1);
         }
-        Auditar(conexao, transacao, usuarioId, "MudancaStatus", "obra", id,
-            new { statusAnterior = anterior, statusNovo = novo });
+        var permitidos = RegrasBase.Transicoes[anterior];
+        var mudaStatus = novo != anterior;
+        var subNovo = novo == "Concluido" ? subStatus : null;
+        var mudaSub = subNovo != subAnterior;
+        if (mudaStatus ? !permitidos.Contains(novo) : !mudaSub)
+            return new MovimentoBanco(id, anterior, novo, subAnterior, default, false, false, permitidos);
+
+        using var atualizar = Comando(conexao, transacao, """
+            UPDATE obra SET status = CAST(@status AS status_obra_enum),
+                            substatus_pos_conclusao = CAST(@sub AS substatus_pos_conclusao_enum)
+            WHERE id = @id
+            """, ("status", novo), ("sub", subNovo), ("id", id));
+        atualizar.ExecuteNonQuery();
+        DateTime dataAlteracao = default;
+        if (mudaStatus)
+            dataAlteracao = InserirHistoricoStatus(conexao, transacao, "MudancaStatus", anterior, novo, observacao, id, usuarioId);
+        if (mudaSub)
+            dataAlteracao = InserirHistoricoStatus(conexao, transacao, "MudancaSubStatus", null, null,
+                $"Pós-obra: {subAnterior ?? "nenhum"} → {subNovo ?? "nenhum"}." +
+                (mudaStatus || observacao is null ? "" : " " + observacao), id, usuarioId);
+        Auditar(conexao, transacao, usuarioId, mudaStatus ? "MudancaStatus" : "MudancaSubStatus", "obra", id,
+            new { statusAnterior = anterior, statusNovo = novo, subStatusAnterior = subAnterior, subStatusNovo = subNovo });
         transacao.Commit();
-        return new MovimentoBanco(id, anterior, novo, dataAlteracao, false, true, permitidos);
+        return new MovimentoBanco(id, anterior, novo, subNovo, dataAlteracao, false, true, permitidos);
+    }
+
+    static DateTime InserirHistoricoStatus(NpgsqlConnection conexao, NpgsqlTransaction transacao, string tipo,
+        string? anterior, string? novo, string? observacao, int obraId, int usuarioId)
+    {
+        using var inserir = Comando(conexao, transacao, """
+            INSERT INTO historico_obra (tipo_acao, status_anterior, status_novo, observacao, id_obra, id_usuario, data_alteracao)
+            VALUES (CAST(@tipo AS tipo_acao_historico_enum), @anterior, @novo, @observacao, @obra, @usuario, timezone('UTC', now()))
+            RETURNING data_alteracao
+            """, ("tipo", tipo), ("anterior", anterior), ("novo", novo), ("observacao", observacao),
+            ("obra", obraId), ("usuario", usuarioId));
+        using var leitor = inserir.ExecuteReader();
+        leitor.Read();
+        return InstanteUtc(leitor, 0);
     }
 
     public List<HistoricoBanco> ListarHistorico(int obraId)

@@ -21,7 +21,7 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
     public record EditarObraEntrada(string? Cidade, string? Categoria, int? QuantidadePaineis,
         int? QuantidadeInversores, string? Endereco, string? Descricao, DateOnly? DataInicioEstimada,
         DateOnly? DataFimEstimada, PagamentoEntrada? Pagamento);
-    public record MoverStatusEntrada(string? StatusNovo, string? Observacao);
+    public record MoverStatusEntrada(string? StatusNovo, string? Observacao, string? SubStatusPosObra);
     public record MaterialEntrada(int? ProdutoId, int? Quantidade);
 
     /// <summary>Cadastra obra (rota 13, RF-03).</summary>
@@ -162,8 +162,13 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
             return Erro.Criar(400, "MISSING_STATUS", "Novo status não informado (campo statusNovo).");
         if (!RegrasBase.StatusObra.Contains(e.StatusNovo))
             return StatusInvalido(e.StatusNovo);
+        if (e.SubStatusPosObra is not null && !RegrasBase.SubStatusPosObra.Contains(e.SubStatusPosObra))
+            return Validacao($"subStatusPosObra '{e.SubStatusPosObra}' inválido. Valores aceitos: " +
+                $"{string.Join(", ", RegrasBase.SubStatusPosObra)} ou null.");
+        if (e.SubStatusPosObra is not null && e.StatusNovo != "Concluido")
+            return Validacao("subStatusPosObra só pode ser informado com statusNovo Concluido.");
 
-        var movimento = banco.MoverStatus(id, e.StatusNovo, e.Observacao, this.UsuarioAtualId());
+        var movimento = banco.MoverStatus(id, e.StatusNovo, e.SubStatusPosObra, e.Observacao, this.UsuarioAtualId());
         if (movimento is null) return ObraNaoEncontrada(id);
         if (!movimento.Alterado)
             return Erro.Criar(400, "INVALID_STATUS_TRANSITION",
@@ -172,7 +177,7 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
         await notificador.ObraAtualizadaAsync();
         return Ok(new
         {
-            movimento.Id, movimento.StatusAnterior, movimento.StatusNovo,
+            movimento.Id, movimento.StatusAnterior, movimento.StatusNovo, movimento.SubStatusPosObra,
             movimento.DataAlteracao, movimento.EmailNotificacaoEnviado,
         });
     }
@@ -228,7 +233,7 @@ public class ObrasController(BancoDados banco, ObrasNotificador notificador) : C
     {
         var dados = new Dictionary<string, object?>
         {
-            ["id"] = obra.Id, ["status"] = obra.Status, ["categoria"] = obra.Categoria,
+            ["id"] = obra.Id, ["status"] = obra.Status, ["subStatusPosObra"] = obra.SubStatusPosObra, ["categoria"] = obra.Categoria,
             ["quantidadePaineis"] = obra.QuantidadePaineis, ["quantidadeInversores"] = obra.QuantidadeInversores,
             ["endereco"] = obra.Endereco, ["descricao"] = obra.Descricao,
             ["dataInicioEstimada"] = obra.DataInicioEstimada, ["dataFimEstimada"] = obra.DataFimEstimada,

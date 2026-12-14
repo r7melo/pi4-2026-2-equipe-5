@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace Backend.Api;
 
-public sealed record ManutencaoBanco(int Id, int ObraId, string ClienteNome, string Endereco,
+public sealed record ManutencaoBanco(int Id, int ObraId, string ClienteNome, string? Endereco,
     string Descricao, string Status, DateTime? DataConclusao);
 public sealed record ManutencaoConcluidaBanco(int Id, string Status, DateTime DataConclusao);
 
@@ -14,7 +14,7 @@ public sealed partial class BancoDados
         """;
 
     static ManutencaoBanco LerManutencao(NpgsqlDataReader leitor) => new(leitor.GetInt32(0),
-        leitor.GetInt32(1), leitor.GetString(2), leitor.GetString(3), leitor.GetString(4), leitor.GetString(5),
+        leitor.GetInt32(1), leitor.GetString(2), Texto(leitor, 3), leitor.GetString(4), leitor.GetString(5),
         leitor.IsDBNull(6) ? null : InstanteUtc(leitor, 6));
 
     public List<ManutencaoBanco> ListarManutencoesEquipe(int equipeId, string? status = null)
