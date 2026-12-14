@@ -2,6 +2,10 @@
 
 BEGIN;
 
+-- O novo valor do enum deve ser aceito e o registro será desfeito no rollback final.
+INSERT INTO public.historico_obra (tipo_acao, id_obra, id_usuario)
+VALUES ('MudancaSubStatus', 308, 1);
+
 DO $testes$
 DECLARE
     produto_teste INT;
