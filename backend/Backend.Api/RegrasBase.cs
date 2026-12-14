@@ -4,6 +4,8 @@ public static class RegrasBase
 {
     public static readonly string[] StatusObra =
         ["MaterialComprado", "NoDeposito", "Separado", "EmAndamento", "Concluido", "Assistencia"];
+    // Pós-obra (substatus_pos_conclusao_enum): só com status Concluido.
+    public static readonly string[] SubStatusPosObra = ["Assistencia", "AssistenciaConcluida"];
     public static readonly string[] StatusLogistico = ["EmSolicitacao", "Comprado", "EmTransito", "Disponivel", "Utilizado"];
 
     // Transições do funil (04-regras-negocio.md, seção 2). Mudar para o status atual não está em nenhuma lista.

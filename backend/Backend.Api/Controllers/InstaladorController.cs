@@ -53,9 +53,9 @@ public class InstaladorController(BancoDados banco) : ControllerBase
     }
 
     // "Abrir rota": o app de mapas do celular abre a busca pelo endereço.
-    static string LinkNavegacao(string endereco) =>
+    static string? LinkNavegacao(string? endereco) => endereco is null ? null :
         "https://www.google.com/maps/search/?api=1&query=" + WebUtility.UrlEncode(endereco);
 
-    public sealed record InstalacaoDetalheSaida(int ObraId, string ClienteNome, string Endereco, string LinkNavegacao,
+    public sealed record InstalacaoDetalheSaida(int ObraId, string ClienteNome, string? Endereco, string? LinkNavegacao,
         List<KitInstalacaoBanco> Kit, ProjetoInstalacaoBanco Projeto, string? Instrucoes);
 }

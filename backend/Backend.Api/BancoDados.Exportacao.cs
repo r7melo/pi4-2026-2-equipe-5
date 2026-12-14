@@ -35,7 +35,7 @@ public sealed partial class BancoDados
     }
 
     // Rota 36: cabeçalho da instalação, sem valores (RF-26). null quando a obra não existe ou foi excluída.
-    public (string Cliente, string Endereco, string Status, string? Instrucoes, string? Projeto)? CabecalhoInstalacao(int obraId)
+    public (string Cliente, string? Endereco, string Status, string? Instrucoes, string? Projeto)? CabecalhoInstalacao(int obraId)
     {
         using var conexao = Abrir();
         using var comando = Comando(conexao, """
@@ -44,7 +44,7 @@ public sealed partial class BancoDados
             """, ("id", obraId));
         using var leitor = comando.ExecuteReader();
         if (!leitor.Read()) return null;
-        return (leitor.GetString(0), leitor.GetString(1), leitor.GetString(2),
+        return (leitor.GetString(0), Texto(leitor, 1), leitor.GetString(2),
             leitor.IsDBNull(3) ? null : leitor.GetString(3), leitor.IsDBNull(4) ? null : leitor.GetString(4));
     }
 
