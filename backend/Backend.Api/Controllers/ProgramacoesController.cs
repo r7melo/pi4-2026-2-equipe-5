@@ -35,13 +35,12 @@ public class ProgramacoesController(BancoDados banco, ObrasNotificador notificad
 
     /// <summary>Programa a obra no Gantt com a equipe prevista e, se quiser, os integrantes (rota 29).</summary>
     /// <remarks>Duração = painéis ÷ 9 em dias úteis (RN-01, RN-02). Obra Separado vai para EmAndamento (RF-10).
-    /// Se algum integrante estiver ocupado no período, nada é gravado (409).</remarks>
+    /// Integrante já alocado em outra programação no período não bloqueia: vem em avisosConflito.</remarks>
     [Authorize(Roles = Perfis.Gestao)]
     [HttpPost]
     [ProducesResponseType(typeof(ProgramacaoBanco), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Programar(ProgramarEntrada e)
     {
         if (e.ObraId is null || e.DataInicio is null)
@@ -69,7 +68,6 @@ public class ProgramacoesController(BancoDados banco, ObrasNotificador notificad
     [HttpPut("{id:int}/reordenar")]
     [ProducesResponseType(typeof(ReordenacaoBanco), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reordenar(int id, ReordenarEntrada e)
     {
         if (e.NovaDataInicio is null)
@@ -92,7 +90,6 @@ public class ProgramacoesController(BancoDados banco, ObrasNotificador notificad
     [ProducesResponseType(typeof(EquipeTemporalBanco), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
     public Task<IActionResult> AdicionarIntegrante(int id, IntegranteEntrada e)
     {
         if (e.UsuarioId is null)
@@ -107,7 +104,6 @@ public class ProgramacoesController(BancoDados banco, ObrasNotificador notificad
     [ProducesResponseType(typeof(EquipeTemporalBanco), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status409Conflict)]
     public Task<IActionResult> AlterarIntegrante(int id, int usuarioId, DatasIntegranteEntrada e) =>
         Executar(async () => await Equipe(banco.AlterarIntegrante(id, usuarioId, e.DataEntrada, e.DataSaida,
             this.UsuarioAtualId())));

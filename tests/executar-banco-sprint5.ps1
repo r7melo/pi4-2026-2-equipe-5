@@ -1,4 +1,4 @@
-﻿# PostgreSQL isolado, sem portas e sem acesso ao Compose da equipe.
+# PostgreSQL isolado, sem portas e sem acesso ao Compose da equipe.
 $ErrorActionPreference = 'Stop'
 $repoSprint5 = Split-Path -Parent $PSScriptRoot
 $sufixoSprint5 = [Guid]::NewGuid().ToString('N').Substring(0, 12)
@@ -31,6 +31,21 @@ migracao_s5() { psql_s5 -1 -d "$1" -f "/source/database/migrations/$2"; }
 
 createdb -U postgres legado
 psql_s5 -d legado -f /source/database/01_schema.sql -f /source/database/02_seed.sql >/dev/null
+# Reconstrói o estado anterior às Entregas 1 e 2 sem manter outra cópia do schema/seed.
+psql_s5 -1 -d legado <<'SQL'
+DROP TABLE public.pagamento_tag;
+ALTER TABLE public.pagamento DROP COLUMN coluna_financeira, DROP COLUMN liberada_para_obra;
+DROP TYPE public.coluna_financeira_enum;
+DROP TYPE public.tag_financeira_enum;
+ALTER TABLE public.pagamento ALTER COLUMN prazo_contratual_dias SET NOT NULL;
+ALTER TABLE public.obra ALTER COLUMN quantidade_paineis SET NOT NULL;
+ALTER TABLE public.obra ALTER COLUMN endereco SET NOT NULL;
+ALTER TABLE public.obra DROP COLUMN substatus_pos_conclusao;
+DROP TYPE public.substatus_pos_conclusao_enum;
+UPDATE public.obra SET status = 'Assistencia' WHERE id = 308;
+ALTER TABLE public.programacao_obra ADD CONSTRAINT ex_programacao_equipe_periodo
+    EXCLUDE USING gist (id_equipe WITH =, daterange(data_inicio, data_fim, '[]') WITH &&);
+SQL
 PGOPTIONS='-c client_min_messages=warning' psql_s5 -d legado -f /source/tests/database/testes_integridade.sql >/dev/null
 echo 'PASSOU: inventario de 44 chaves e indices unicos no banco legado.'
 
@@ -64,8 +79,8 @@ for base in novo atualizado; do
     sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.schema.sql" > "/tmp/$base.schema"
     psql_s5 -d "$base" -f /source/tests/database/testes_catalogo_sprint5.sql
 done
-cmp -s /tmp/novo.schema /tmp/atualizado.schema
-echo 'PASSOU: schema novo e atualizado equivalentes; testes do catalogo passaram nos dois caminhos.'
+# A equivalência completa é conferida depois das migrations das Entregas 1 e 2.
+echo 'PASSOU: testes do catalogo passaram nos dois caminhos.'
 
 for base in legado atualizado; do
     psql_s5 -At -d "$base" -c 'COPY (SELECT id,tipo,quantidade,quantidade_utilizada,custo_unitario,status_logistico,id_obra FROM public.material ORDER BY id) TO STDOUT' > "/tmp/$base.materiais"
@@ -87,8 +102,38 @@ for base in novo atualizado; do
     migracao_s5 "$base" 20261122_04_equipes_temporais.sql
     migracao_s5 "$base" 20261122_05_redefinicao_senha.sql
     migracao_s5 "$base" 20261201_01_ajustes_finais_banco.sql
+    migracao_s5 "$base" 20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql
+    migracao_s5 "$base" 20261208_01_fluxo_financeiro_e_tags.sql
+    pg_dump -U postgres --schema-only --no-owner --no-privileges "$base" -f "/tmp/$base.antes_reaplicar.sql"
+    sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.antes_reaplicar.sql" > "/tmp/$base.antes_reaplicar"
+    # Reaplicar também deve funcionar, preservando schema e dados convertidos.
+    migracao_s5 "$base" 20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql
+    migracao_s5 "$base" 20261208_01_fluxo_financeiro_e_tags.sql
     pg_dump -U postgres --schema-only --no-owner --no-privileges "$base" -f "/tmp/$base.schema.sql"
     sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.schema.sql" > "/tmp/$base.schema"
+    cmp -s "/tmp/$base.antes_reaplicar" "/tmp/$base.schema"
+    # Pagamento confirmado movido manualmente para ObraAvulsa não sofre novo backfill.
+    psql_s5 -d "$base" <<'SQL'
+BEGIN;
+UPDATE public.pagamento SET coluna_financeira = 'ObraAvulsa', liberada_para_obra = FALSE WHERE id = 1;
+INSERT INTO public.pagamento_tag (id_pagamento, tag) VALUES (1, 'AnaliseCredito');
+CREATE TEMP TABLE tags_antes AS SELECT * FROM public.pagamento_tag;
+\i /source/database/migrations/20261208_01_fluxo_financeiro_e_tags.sql
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.pagamento WHERE id = 1
+                   AND data_confirmacao IS NOT NULL AND coluna_financeira = 'ObraAvulsa'
+                   AND NOT liberada_para_obra) OR EXISTS (
+        (SELECT * FROM tags_antes EXCEPT SELECT * FROM public.pagamento_tag)
+        UNION ALL
+        (SELECT * FROM public.pagamento_tag EXCEPT SELECT * FROM tags_antes)
+    ) THEN
+        RAISE EXCEPTION 'Reaplicação alterou dados financeiros ou tags';
+    END IF;
+END;
+$$;
+ROLLBACK;
+SQL
     psql_s5 -d "$base" -f /source/tests/database/testes_banco_sprint5.sql
 done
 cmp -s /tmp/novo.schema /tmp/atualizado.schema
@@ -108,7 +153,7 @@ COMMIT;
 SQL
 
 disputar_s5() {
-    caso=$1 primeiro=$2 segundo=$3
+    caso=$1 primeiro=$2 segundo=$3 espera_lock=${4:-t}
     {
         printf '%s\n' 'BEGIN;' "$primeiro"
         printf '%s\n' "\\! touch /tmp/$caso.pronto" "\\! for i in \$(seq 1 100); do [ ! -f /tmp/$caso.liberar ] || break; sleep 0.1; done"
@@ -122,27 +167,34 @@ disputar_s5() {
     done
     test -f "/tmp/$caso.pronto"
 
-    PGAPPNAME="s5_$caso" psql_s5 -At -d atualizado -v VERBOSITY=verbose -c "$segundo" >/tmp/segundo.log 2>&1 &
+    (PGAPPNAME="s5_$caso" psql_s5 -At -d atualizado -v VERBOSITY=verbose -c "$segundo" >/tmp/segundo.log 2>&1 && touch "/tmp/$caso.concluido") &
     pid_segundo=$!
     aguardou=f
     for i in $(seq 1 50); do
         aguardou=$(psql_s5 -At -d atualizado -c "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE application_name = 's5_$caso' AND wait_event_type = 'Lock')")
         [ "$aguardou" != t ] || break
+        [ "$espera_lock" != f ] || [ ! -f "/tmp/$caso.concluido" ] || break
         sleep 0.1
     done
+    if [ "$espera_lock" = f ]; then
+        # A segunda alocação confirma enquanto a primeira transação continua aberta.
+        test "$aguardou" = f
+        test -f "/tmp/$caso.concluido"
+    fi
     touch "/tmp/$caso.liberar"
     wait "$pid_primeiro"
     status_segundo=0
     wait "$pid_segundo" || status_segundo=$?
-    test "$aguardou" = t
+    test "$aguardou" = "$espera_lock"
 }
 
 disputar_s5 equipe 'INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (9001, 8);' \
-    'INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (9002, 8);'
-test "$status_segundo" != 0
-grep -q '23P01.*ex_instalador_periodo' /tmp/segundo.log
-test "$(psql_s5 -At -d atualizado -c 'SELECT count(*) FROM public.equipe_integrante WHERE id_equipe IN (9001,9002)')" = 1
-echo 'PASSOU: alocacoes concorrentes do mesmo instalador resultaram em uma unica reserva.'
+    'INSERT INTO public.equipe_integrante (id_equipe, id_usuario) VALUES (9002, 8);' f
+test "$status_segundo" = 0
+! grep -q '23P01' /tmp/segundo.log
+test "$(psql_s5 -At -d atualizado -c 'SELECT count(*) FROM public.equipe_integrante WHERE id_equipe IN (9001,9002) AND id_usuario = 8')" = 2
+test "$(psql_s5 -At -d atualizado -c "SELECT NOT EXISTS (SELECT 1 FROM pg_constraint WHERE (conrelid = 'public.equipe_integrante'::regclass AND conname = 'ex_instalador_periodo') OR (conrelid = 'public.programacao_obra'::regclass AND conname = 'ex_programacao_equipe_periodo')) AND to_regclass('public.idx_equipe_integrante_usuario_periodo') IS NOT NULL")" = t
+echo 'PASSOU: alocacoes concorrentes sobrepostas permitidas, sem 23P01; bloqueios removidos e indice presente.'
 
 consumo="SELECT COALESCE(public.consumir_token_redefinicao(decode(repeat('44', 32), 'hex'))::text, 'invalido');"
 disputar_s5 token "$consumo" "$consumo"

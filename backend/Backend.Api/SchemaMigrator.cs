@@ -17,6 +17,8 @@ internal static class SchemaMigrator
         "20261122_03_materiais_corte.sql", "20261122_04_equipes_temporais.sql",
         "20261122_05_redefinicao_senha.sql",
         "20261201_01_ajustes_finais_banco.sql",
+        "20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql",
+        "20261208_01_fluxo_financeiro_e_tags.sql",
     ];
     private const string CorteMateriais = "20261122_03_materiais_corte.sql";
 
@@ -187,10 +189,22 @@ internal static class SchemaMigrator
                            AND enumlabel = 'Engenharia')
                AND NOT EXISTS (SELECT 1 FROM pg_enum WHERE enumtypid = 'public.nome_perfil_enum'::regtype
                                AND enumlabel = 'EngenhariaObras')
+               AND (SELECT array_agg(enumlabel::text ORDER BY enumsortorder) FROM pg_enum
+                    WHERE enumtypid = 'public.substatus_pos_conclusao_enum'::regtype)
+                   = ARRAY['Assistencia', 'AssistenciaConcluida']
+               AND EXISTS (SELECT 1 FROM pg_enum WHERE enumtypid = 'public.tipo_acao_historico_enum'::regtype
+                           AND enumlabel = 'MudancaSubStatus')
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'public' AND table_name = 'obra' AND column_name = 'substatus_pos_conclusao')
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'public' AND table_name = 'pagamento' AND column_name = 'coluna_financeira')
+               AND EXISTS (SELECT 1 FROM information_schema.columns
+                           WHERE table_schema = 'public' AND table_name = 'pagamento' AND column_name = 'liberada_para_obra')
+               AND to_regclass('public.pagamento_tag') IS NOT NULL
             """, connection, transaction);
         if ((bool?)await command.ExecuteScalarAsync() != true)
             throw new InvalidOperationException(
-                "Integridade do banco inválida: audit_log, schema_migrations ou tabelas da Sprint 5 ausentes/incompletos. Consulte a migration e o estado do schema.");
+                "Integridade do banco inválida: audit_log, schema_migrations, tabelas da Sprint 5 ou estrutura do 2º mapeamento (substatus, fluxo financeiro) ausentes/incompletos. Consulte a migration e o estado do schema.");
     }
 
     private static async Task<bool> IsExpandedSchemaAsync(NpgsqlConnection connection, NpgsqlTransaction transaction)

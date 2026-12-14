@@ -5,12 +5,15 @@ namespace Backend.Api;
 public sealed record IntegranteBanco(int UsuarioId, string Nome, DateOnly DataEntrada, DateOnly DataSaida);
 // RN-10: alocadas = integrantes, faltantes = previstas − alocadas (mínimo 0), pessoaDia = dias úteis de cada integrante.
 public sealed record EquipeTemporalBanco(int PessoasPrevistas, int PessoasAlocadas, int PessoasFaltantes, int PessoaDia,
-    List<IntegranteBanco> Integrantes);
+    List<IntegranteBanco> Integrantes, List<AvisoConflitoBanco>? AvisosConflito = null);
 public sealed record ProgramacaoBanco(int Id, int ObraId, DateOnly DataInicio, DateOnly DataFim, int Prioridade,
-    decimal? DuracaoEstimadaDias, EquipeTemporalBanco Equipe);
+    decimal? DuracaoEstimadaDias, EquipeTemporalBanco Equipe, List<AvisoConflitoBanco>? AvisosConflito = null);
 public sealed record DeslocamentoBanco(int Id, DateOnly NovaDataInicio, DateOnly NovaDataFim);
 public sealed record ReordenacaoBanco(int Id, DateOnly NovaDataInicio, DateOnly NovaDataFim,
-    List<DeslocamentoBanco> ProgramacoesAfetadas);
+    List<DeslocamentoBanco> ProgramacoesAfetadas, List<AvisoConflitoBanco>? AvisosConflito = null);
+// Instalador já alocado em outra programação no período: a gravação segue e a resposta avisa (2º mapeamento, #146).
+public sealed record AvisoConflitoBanco(int UsuarioId, string Nome, int ObraConflitanteId, string ObraConflitanteNome,
+    DateOnly DataInicio, DateOnly DataFim);
 
 // Regra de negócio violada dentro de uma operação no banco; o controller devolve no formato do contrato.
 public sealed class RegraVioladaException(int status, string code, string message) : Exception(message)
@@ -19,12 +22,14 @@ public sealed class RegraVioladaException(int status, string code, string messag
     public string Code { get; } = code;
 }
 
-// Equipe temporal (RF-07, RF-09): cada programação tem a sua equipe, e o conflito de agenda é por instalador
-// (restrição ex_instalador_periodo em equipe_integrante). O banco deriva período e reserva do integrante.
+// Equipe temporal (RF-07, RF-09): cada programação tem a sua equipe; o banco permite sobreposições
+// e deriva período e reserva do integrante. As validações da API são preservadas.
 public sealed partial class BancoDados
 {
-    // Status em que a obra já tem os materiais separados e pode receber equipe (RF-07, UC-13).
-    static readonly string[] StatusAptos = ["Separado", "EmAndamento", "Assistencia"];
+    // Status em que a obra já tem os materiais separados e pode receber equipe (RF-07, UC-13). A assistência
+    // agora é Concluido + substatus Assistencia; o status Assistencia antigo continua aceito.
+    static bool AptaParaProgramar(string status, string? subStatus) =>
+        status is "Separado" or "EmAndamento" or "Assistencia" || (status == "Concluido" && subStatus == "Assistencia");
 
     const string SelecionarProgramacao = """
         SELECT p.id, p.id_obra, p.data_inicio, p.data_fim, COALESCE(p.prioridade, 1), p.duracao_estimada_dias
@@ -105,33 +110,39 @@ public sealed partial class BancoDados
         return ComEquipes(conexao, null, LerLinhas(comando));
     }
 
-    // Rota 29: programação, equipe e integrantes numa transação; se algum integrante estiver ocupado, nada é gravado.
+    // Rota 29: programação, equipe e integrantes numa transação; integrante ocupado vira aviso na resposta.
     public ProgramacaoBanco CriarProgramacao(int obraId, DateOnly inicio, int prioridade, int pessoasPrevistas,
         int[] integrantesIds, int usuarioId)
     {
         using var conexao = Abrir();
         using var transacao = conexao.BeginTransaction();
         using var buscarObra = Comando(conexao, transacao,
-            "SELECT status::text, quantidade_paineis FROM obra WHERE id = @id AND excluida_em IS NULL FOR UPDATE",
+            "SELECT status::text, quantidade_paineis, substatus_pos_conclusao::text FROM obra WHERE id = @id AND excluida_em IS NULL FOR UPDATE",
             ("id", obraId));
         string status;
-        int paineis;
+        string? subStatus;
+        int? paineis;
         using (var leitor = buscarObra.ExecuteReader())
         {
             if (!leitor.Read())
                 throw new RegraVioladaException(404, "OBRA_NOT_FOUND", $"Obra {obraId} não encontrada.");
             status = leitor.GetString(0);
-            paineis = leitor.GetInt32(1);
+            paineis = Inteiro(leitor, 1);
+            subStatus = Texto(leitor, 2);
         }
-        if (!StatusAptos.Contains(status))
+        if (!AptaParaProgramar(status, subStatus))
             throw new RegraVioladaException(400, "VALIDATION_ERROR",
                 $"A obra {obraId} ainda não está apta para instalação (status atual: {status}). " +
                 "Os materiais precisam estar separados (status Separado).");
 
-        var dias = Gantt.DuracaoEmDias(paineis);
+        // A duração vem dos painéis (RN-01); sem eles não há como calcular o fim da programação.
+        if (paineis is not int quantidade)
+            throw new RegraVioladaException(400, "VALIDATION_ERROR",
+                $"A obra {obraId} não tem quantidadePaineis. Informe os painéis na obra antes de programar a equipe.");
+        var dias = Gantt.DuracaoEmDias(quantidade);
         var fim = Gantt.DataFim(inicio, dias);
         GarantirInstaladoresValidos(conexao, transacao, integrantesIds);
-        GarantirInstaladoresLivres(conexao, transacao, integrantesIds, inicio, fim, []);
+        var avisos = ConflitosDeAgenda(conexao, transacao, integrantesIds, inicio, fim, []);
 
         using var inserir = Comando(conexao, transacao, """
             INSERT INTO programacao_obra (data_inicio, data_fim, prioridade, duracao_estimada_dias, id_obra)
@@ -164,7 +175,7 @@ public sealed partial class BancoDados
             new { pessoasPrevistas, integrantesIds });
         var equipe = BuscarEquipe(conexao, transacao, id);
         Confirmar(transacao);
-        return new ProgramacaoBanco(id, obraId, inicio, fim, prioridade, dias, equipe);
+        return new ProgramacaoBanco(id, obraId, inicio, fim, prioridade, dias, equipe, avisos);
     }
 
     // Rota 27: sem datas, o integrante cobre o período inteiro (o banco preenche).
@@ -182,13 +193,13 @@ public sealed partial class BancoDados
                 throw IntegranteInvalido($"O instalador {instaladorId} já integra a equipe da programação {programacaoId}.");
         var (de, ate) = (entrada ?? programacao.DataInicio, saida ?? programacao.DataFim);
         GarantirPeriodoDoIntegrante(programacao, de, ate);
-        GarantirInstaladoresLivres(conexao, transacao, [instaladorId], de, ate, [programacaoId]);
+        var avisos = ConflitosDeAgenda(conexao, transacao, [instaladorId], de, ate, [programacaoId]);
         InserirIntegrante(conexao, transacao, equipeId, instaladorId, de, ate);
         Auditar(conexao, transacao, usuarioId, "AlteracaoEquipe", "programacao_obra", programacaoId,
             new { acao = "IncluirIntegrante", instaladorId, dataEntrada = de, dataSaida = ate });
         var equipe = BuscarEquipe(conexao, transacao, programacaoId);
         Confirmar(transacao);
-        return equipe;
+        return equipe with { AvisosConflito = avisos };
     }
 
     // Rota 27a: datas omitidas mantêm o valor atual.
@@ -201,7 +212,7 @@ public sealed partial class BancoDados
         var atual = BuscarIntegrante(conexao, transacao, equipeId, programacaoId, instaladorId);
         var (de, ate) = (entrada ?? atual.DataEntrada, saida ?? atual.DataSaida);
         GarantirPeriodoDoIntegrante(programacao, de, ate);
-        GarantirInstaladoresLivres(conexao, transacao, [instaladorId], de, ate, [programacaoId]);
+        var avisos = ConflitosDeAgenda(conexao, transacao, [instaladorId], de, ate, [programacaoId]);
         AtualizarDatasIntegrante(conexao, transacao, equipeId, instaladorId, de, ate);
         Auditar(conexao, transacao, usuarioId, "AlteracaoEquipe", "programacao_obra", programacaoId, new
         {
@@ -210,7 +221,7 @@ public sealed partial class BancoDados
         });
         var equipe = BuscarEquipe(conexao, transacao, programacaoId);
         Confirmar(transacao);
-        return equipe;
+        return equipe with { AvisosConflito = avisos };
     }
 
     // Rota 27b: antes da entrada apaga o vínculo; depois dela encerra em dataSaida, preservando os dias trabalhados.
@@ -301,18 +312,14 @@ public sealed partial class BancoDados
             return new DeslocamentoBanco(p.Id, inicio, Gantt.DataFim(inicio, Gantt.DiasUteis(p.DataInicio, p.DataFim)));
         }).ToList();
         var ids = novas.Select(n => n.Id).ToArray();
+        var avisos = new List<AvisoConflitoBanco>();
         foreach (var (movida, nova) in movidas.Zip(novas))
             foreach (var integrante in equipes[movida.Id].Integrantes)
             {
                 var (entrada, saida) = NovoVinculo(integrante, movida, nova, deslocamento);
-                GarantirInstaladoresLivres(conexao, transacao, [integrante.UsuarioId], entrada, saida, ids);
+                avisos.AddRange(ConflitosDeAgenda(conexao, transacao, [integrante.UsuarioId], entrada, saida, ids));
             }
 
-        // O deslocamento em cadeia cruza períodos de outras programações movidas: a sobreposição de integrantes
-        // é conferida no fim da transação. A restrição legada por equipe fixa não é adiável, então quem anda
-        // na direção do movimento é atualizado primeiro.
-        using (var adiar = Comando(conexao, transacao, "SET CONSTRAINTS ex_instalador_periodo DEFERRED"))
-            adiar.ExecuteNonQuery();
         foreach (var (movida, nova) in (deslocamento > 0 ? movidas.Zip(novas).Reverse() : movidas.Zip(novas)).ToList())
         {
             using var atualizar = Comando(conexao, transacao,
@@ -332,7 +339,7 @@ public sealed partial class BancoDados
         var afetadas = novas.Skip(1).Zip(movidas.Skip(1))
             .Where(par => par.First.NovaDataInicio != par.Second.DataInicio || par.First.NovaDataFim != par.Second.DataFim)
             .Select(par => par.First).ToList();
-        return new ReordenacaoBanco(id, novas[0].NovaDataInicio, novas[0].NovaDataFim, afetadas);
+        return new ReordenacaoBanco(id, novas[0].NovaDataInicio, novas[0].NovaDataFim, afetadas, avisos.Distinct().ToList());
     }
 
     // Quem cobria o período inteiro acompanha o novo período; vínculo parcial anda os mesmos dias úteis e fica
@@ -431,25 +438,27 @@ public sealed partial class BancoDados
             throw new RegraVioladaException(404, "USUARIO_NOT_FOUND", $"Usuário {faltando} não encontrado.");
     }
 
-    // RF-07: um instalador não pode estar em duas equipes com períodos sobrepostos. Confere antes para dar uma
-    // mensagem com instalador, obra e período; a restrição do banco cobre gravações concorrentes.
-    static void GarantirInstaladoresLivres(NpgsqlConnection conexao, NpgsqlTransaction transacao, int[] usuarios,
+    // RF-07 (2º mapeamento): sobreposição de agenda não bloqueia mais, só avisa. Mesmo predicado do índice
+    // idx_equipe_integrante_usuario_periodo (reserva_agenda e daterange com &&).
+    static List<AvisoConflitoBanco> ConflitosDeAgenda(NpgsqlConnection conexao, NpgsqlTransaction transacao, int[] usuarios,
         DateOnly inicio, DateOnly fim, int[] ignorar)
     {
-        if (usuarios.Length == 0) return;
+        if (usuarios.Length == 0) return [];
         using var comando = Comando(conexao, transacao, """
-            SELECT u.nome, p.id_obra, i.data_entrada, i.data_saida
+            SELECT u.id, u.nome, p.id_obra, c.nome, i.data_entrada, i.data_saida
             FROM equipe_integrante i JOIN usuario u ON u.id = i.id_usuario JOIN programacao_obra p ON p.id = i.id_programacao
-            WHERE i.id_usuario = ANY(@usuarios) AND i.reserva_agenda AND i.data_entrada <= @fim AND i.data_saida >= @inicio
+                JOIN obra o ON o.id = p.id_obra JOIN cliente c ON c.id = o.id_cliente
+            WHERE i.id_usuario = ANY(@usuarios) AND i.reserva_agenda
+              AND daterange(i.data_entrada, i.data_saida, '[]') && daterange(@inicio, @fim, '[]')
               AND NOT (i.id_programacao = ANY(@ignorar))
-            ORDER BY i.data_entrada LIMIT 1
+            ORDER BY i.data_entrada, u.nome
             """, ("usuarios", usuarios), ("inicio", inicio), ("fim", fim), ("ignorar", ignorar));
         using var leitor = comando.ExecuteReader();
-        if (leitor.Read())
-            throw new RegraVioladaException(409, "SCHEDULE_CONFLICT",
-                $"{leitor.GetString(0)} já está na equipe da obra {leitor.GetInt32(1)} de " +
-                $"{leitor.GetFieldValue<DateOnly>(2):yyyy-MM-dd} a {leitor.GetFieldValue<DateOnly>(3):yyyy-MM-dd}. " +
-                $"O período pedido vai de {inicio:yyyy-MM-dd} a {fim:yyyy-MM-dd}.");
+        var avisos = new List<AvisoConflitoBanco>();
+        while (leitor.Read())
+            avisos.Add(new AvisoConflitoBanco(leitor.GetInt32(0), leitor.GetString(1), leitor.GetInt32(2),
+                leitor.GetString(3), leitor.GetFieldValue<DateOnly>(4), leitor.GetFieldValue<DateOnly>(5)));
+        return avisos;
     }
 
     static RegraVioladaException IntegranteInvalido(string mensagem) => new(400, "INTEGRANTE_INVALIDO", mensagem);
@@ -460,7 +469,7 @@ public sealed partial class BancoDados
         catch (PostgresException erro) when (Traduzir(erro) is { } regra) { throw regra; }
     }
 
-    // Restrições conferidas no COMMIT (sobreposição adiada, período de referência) também viram erro do contrato.
+    // Restrições conferidas no COMMIT (período de referência) também viram erro do contrato.
     static void Confirmar(NpgsqlTransaction transacao)
     {
         try { transacao.Commit(); }
@@ -469,8 +478,6 @@ public sealed partial class BancoDados
 
     static RegraVioladaException? Traduzir(PostgresException erro) => erro switch
     {
-        { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: "ex_instalador_periodo" } =>
-            new(409, "SCHEDULE_CONFLICT", "Um dos instaladores já está em outra equipe no período pedido."),
         { ConstraintName: "ck_integrante_instalador_ativo" } =>
             IntegranteInvalido("O integrante precisa ser um instalador de campo ativo."),
         { ConstraintName: "ck_integrante_periodo" or "fk_integrante_periodo" } =>

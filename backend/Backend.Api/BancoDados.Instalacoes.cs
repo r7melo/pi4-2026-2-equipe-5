@@ -2,11 +2,11 @@ using Npgsql;
 
 namespace Backend.Api;
 
-public sealed record InstalacaoListaBanco(int ObraId, string ClienteNome, string Endereco, string Status,
+public sealed record InstalacaoListaBanco(int ObraId, string ClienteNome, string? Endereco, string Status,
     DateOnly DataInicio, DateOnly DataFim, DateOnly DataEntrada, DateOnly DataSaida);
 public sealed record KitInstalacaoBanco(string Tipo, int Quantidade);
 public sealed record ProjetoInstalacaoBanco(string? Arquivo);
-public sealed record InstalacaoDetalheBanco(int ObraId, string ClienteNome, string Endereco,
+public sealed record InstalacaoDetalheBanco(int ObraId, string ClienteNome, string? Endereco,
     List<KitInstalacaoBanco> Kit, ProjetoInstalacaoBanco Projeto, string? Instrucoes);
 
 public sealed partial class BancoDados
@@ -24,7 +24,7 @@ public sealed partial class BancoDados
             """, ("usuario", usuarioId));
         using var leitor = comando.ExecuteReader();
         var itens = new List<InstalacaoListaBanco>();
-        while (leitor.Read()) itens.Add(new(leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2),
+        while (leitor.Read()) itens.Add(new(leitor.GetInt32(0), leitor.GetString(1), Texto(leitor, 2),
             leitor.GetString(3), leitor.GetFieldValue<DateOnly>(4), leitor.GetFieldValue<DateOnly>(5),
             leitor.GetFieldValue<DateOnly>(6), leitor.GetFieldValue<DateOnly>(7)));
         return itens;
@@ -33,7 +33,8 @@ public sealed partial class BancoDados
     public InstalacaoDetalheBanco? BuscarInstalacao(int obraId, int usuarioId)
     {
         using var conexao = Abrir();
-        string nome, endereco;
+        string nome;
+        string? endereco;
         string? projeto, instrucoes;
         using (var comando = Comando(conexao, """
             SELECT o.id, c.nome, o.endereco, o.projeto_arquivo, o.instrucoes
@@ -46,7 +47,7 @@ public sealed partial class BancoDados
         {
             if (!leitor.Read()) return null;
             nome = leitor.GetString(1);
-            endereco = leitor.GetString(2);
+            endereco = Texto(leitor, 2);
             projeto = leitor.IsDBNull(3) ? null : leitor.GetString(3);
             instrucoes = leitor.IsDBNull(4) ? null : leitor.GetString(4);
         }
