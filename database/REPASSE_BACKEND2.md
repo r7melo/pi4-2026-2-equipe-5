@@ -18,7 +18,7 @@ Há **10 migrations**, em ordem. As duas primeiras precedem o array `Sprint5` do
 | 6 | `20261122_04_equipes_temporais.sql` | Sprint5 4/8: equipe_temporal, equipe_integrante, período gerado, reserva e FKs compostas; converte vínculos fixos, torna programacao_obra.id_equipe opcional. A exclusão de sobreposição instalada nessa fase é removida na fase de 07/12. |
 | 7 | `20261122_05_redefinicao_senha.sql` | Sprint5 5/8: versão de credencial, hash de token, validade, consumo atômico e índices de redefinição de senha. |
 | 8 | `20261201_01_ajustes_finais_banco.sql` | Sprint5 6/8: confirmação de pagamento e equipe de manutenção opcionais; normaliza categoria e instala CHECK; remove leitores sem referências e inativa os demais, preservando perfil/enum; preenche emails ausentes dos dez clientes da fixture. |
-| 9 | `20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql` | Sprint5 7/8: converte Assistencia em Concluido + AssistenciaTecnica, adiciona substatus/CHECK/índice; remove as duas exclusões de agenda e cria GiST parcial não exclusivo para consultar sobreposições. |
+| 9 | `20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql` | Sprint5 7/8: converte Assistencia em Concluido + substatus Assistencia, adiciona substatus/CHECK/índice e o tipo de histórico MudancaSubStatus; remove as duas exclusões de agenda e cria GiST parcial não exclusivo para consultar sobreposições. |
 | 10 | `20261208_01_fluxo_financeiro_e_tags.sql` | Sprint5 8/8: painéis/endereço/prazo opcionais; enums de quatro colunas e seis tags; liberação para obra, pagamento_tag e índices financeiros. Backfill de confirmados somente quando cria coluna_financeira. |
 
 O migrador serializa inicializações com advisory lock de sessão, liberado em finally; registra versão e checksum na mesma transação da fase. O baseline aceita `baseline-schema-v1`. Versões já registradas são conferidas pelo checksum. As fases Sprint5 confirmam separadamente, inclusive a inclusão de EmSolicitacao antes do corte.
@@ -36,7 +36,7 @@ FROM schema_migrations ORDER BY version;
 
 - `SET CONSTRAINTS ex_instalador_periodo DEFERRED` **já foi removido na linha 314** na alteração da Entrega 1. A constraint não existe mais; não reintroduzir o comando.
 - Converter `GarantirInstaladoresLivres` e seus consumidores para **avisos**, permitindo salvar sobreposições. Consultar `idx_equipe_integrante_usuario_periodo`, GiST não exclusivo sobre `(id_usuario, daterange(data_entrada, data_saida, '[]')) WHERE reserva_agenda`; usar o mesmo predicado e operador de sobreposição `&&`. O índice não impede conflitos nem os serializa.
-- Revisar `StatusAptos`, ainda baseado em Separado/EmAndamento/Assistencia, para considerar **status Concluido + substatus AssistenciaTecnica**. AssistenciaTecnicaConcluida é substatus distinto. Ler também o substatus ao avaliar aptidão.
+- Revisar `StatusAptos`, ainda baseado em Separado/EmAndamento/Assistencia, para considerar **status Concluido + substatus Assistencia**. AssistenciaConcluida é substatus distinto. Ler também o substatus ao avaliar aptidão.
 - `ex_programacao_equipe_periodo` e `ex_instalador_periodo` foram removidas. Não depender de SQLSTATE 23P01/HTTP 409 dessas restrições para conflitos de agenda. As validações restantes de vínculo, datas, perfil ativo e equipe temporal continuam vigentes.
 - Tratar quantidade_paineis NULL também no cálculo de duração da programação, sem leitura GetInt32 incondicional; definir o tratamento funcional na API.
 
@@ -47,7 +47,7 @@ Na reordenação, atualizar programação e integrantes na mesma transação, in
 ### Obras — BancoDados.cs (LerObra/ListarObras/MoverStatus)
 
 - Tratar **NULL** em `obra.quantidade_paineis`, `obra.endereco` e `pagamento.prazo_contratual_dias` em leituras, DTOs e escritas. `pagamento.data_confirmacao` também é opcional. Ausência de dados não deve virar zero/string vazia: valores presentes ainda precisam respeitar painéis > 0, endereço não vazio após btrim e prazo > 0.
-- Expor e atualizar `obra.substatus_pos_conclusao`: NULL, AssistenciaTecnica ou AssistenciaTecnicaConcluida.
+- Expor e atualizar `obra.substatus_pos_conclusao`: NULL, Assistencia ou AssistenciaConcluida (mesmos nomes do frontend). Mudança de substatus grava MudancaSubStatus em historico_obra.
 - Ao sair de Concluido, definir **substatus_pos_conclusao = NULL na mesma atualização** para respeitar `ck_obra_substatus_pos_conclusao`. Substatus preenchido exige status Concluido; status Concluido pode ter substatus NULL.
 - Categoria aceita apenas NULL, Residencial ou Comercial. Manter filtros de exclusão lógica por excluida_em.
 

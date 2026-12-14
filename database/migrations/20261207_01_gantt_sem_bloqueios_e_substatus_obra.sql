@@ -9,16 +9,28 @@ BEGIN
         WHERE n.nspname = 'public' AND t.typname = 'substatus_pos_conclusao_enum'
     ) THEN
         CREATE TYPE public.substatus_pos_conclusao_enum AS ENUM
-            ('AssistenciaTecnica', 'AssistenciaTecnicaConcluida');
+            ('Assistencia', 'AssistenciaConcluida');
+    END IF;
+    -- Bases que rodaram a primeira versão desta migration ficam com os nomes do frontend.
+    IF EXISTS (SELECT 1 FROM pg_enum WHERE enumtypid = 'public.substatus_pos_conclusao_enum'::regtype
+               AND enumlabel = 'AssistenciaTecnica') THEN
+        ALTER TYPE public.substatus_pos_conclusao_enum RENAME VALUE 'AssistenciaTecnica' TO 'Assistencia';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_enum WHERE enumtypid = 'public.substatus_pos_conclusao_enum'::regtype
+               AND enumlabel = 'AssistenciaTecnicaConcluida') THEN
+        ALTER TYPE public.substatus_pos_conclusao_enum RENAME VALUE 'AssistenciaTecnicaConcluida' TO 'AssistenciaConcluida';
     END IF;
 END;
 $migration$;
+
+-- Linha do tempo do pós-obra; o valor novo não é usado nesta transação.
+ALTER TYPE public.tipo_acao_historico_enum ADD VALUE IF NOT EXISTS 'MudancaSubStatus';
 
 ALTER TABLE public.obra ADD COLUMN IF NOT EXISTS
     substatus_pos_conclusao public.substatus_pos_conclusao_enum NULL;
 
 UPDATE public.obra
-SET status = 'Concluido', substatus_pos_conclusao = 'AssistenciaTecnica'
+SET status = 'Concluido', substatus_pos_conclusao = 'Assistencia'
 WHERE status = 'Assistencia';
 
 DO $migration$

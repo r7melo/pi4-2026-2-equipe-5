@@ -13,11 +13,11 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- Tipos usados nas validações do banco.
 CREATE TYPE status_obra_enum AS ENUM ('MaterialComprado', 'NoDeposito', 'Separado', 'EmAndamento', 'Concluido', 'Assistencia');
-CREATE TYPE substatus_pos_conclusao_enum AS ENUM ('AssistenciaTecnica', 'AssistenciaTecnicaConcluida');
+CREATE TYPE substatus_pos_conclusao_enum AS ENUM ('Assistencia', 'AssistenciaConcluida');
 CREATE TYPE status_logistico_enum AS ENUM ('Comprado', 'EmTransito', 'Disponivel', 'Utilizado');
 CREATE TYPE nome_perfil_enum AS ENUM ('Administrador', 'Engenharia', 'Financeiro', 'VisualizadorLeitor', 'InstaladorCampo');
 CREATE TYPE tipo_comentario_enum AS ENUM ('Cartao', 'Manutencao', 'Timeline');
-CREATE TYPE tipo_acao_historico_enum AS ENUM ('Cadastro', 'MudancaStatus', 'Comentario', 'ManutencaoConcluida', 'AlteracaoFinanceira');
+CREATE TYPE tipo_acao_historico_enum AS ENUM ('Cadastro', 'MudancaStatus', 'Comentario', 'ManutencaoConcluida', 'AlteracaoFinanceira', 'MudancaSubStatus');
 CREATE TYPE status_manutencao_enum AS ENUM ('Pendente', 'Concluida');
 CREATE TYPE coluna_financeira_enum AS ENUM ('ObraAvulsa', 'ObraComPagamentoEntrada', 'ObraComPagamentoAposInstalacao', 'PagamentoAposInstalacao');
 CREATE TYPE tag_financeira_enum AS ENUM ('ContratoAssinado', 'AnaliseCredito', 'AgEmissaoNF', 'RegUCLibParecer', 'AgLiberacaoPagamento', 'Definitivo');

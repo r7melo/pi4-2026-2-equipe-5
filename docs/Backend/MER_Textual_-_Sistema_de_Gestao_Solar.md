@@ -13,16 +13,16 @@ Valores exatos, na ordem do enum:
 | Tipo | Valores |
 | --- | --- |
 | `status_obra_enum` | `MaterialComprado`, `NoDeposito`, `Separado`, `EmAndamento`, `Concluido`, `Assistencia` |
-| `substatus_pos_conclusao_enum` | `AssistenciaTecnica`, `AssistenciaTecnicaConcluida` |
+| `substatus_pos_conclusao_enum` | `Assistencia`, `AssistenciaConcluida` |
 | `status_logistico_enum` | `EmSolicitacao`, `Comprado`, `EmTransito`, `Disponivel`, `Utilizado` |
 | `nome_perfil_enum` | `Administrador`, `Engenharia`, `Financeiro`, `VisualizadorLeitor`, `InstaladorCampo` |
 | `tipo_comentario_enum` | `Cartao`, `Manutencao`, `Timeline` |
-| `tipo_acao_historico_enum` | `Cadastro`, `MudancaStatus`, `Comentario`, `ManutencaoConcluida`, `AlteracaoFinanceira` |
+| `tipo_acao_historico_enum` | `Cadastro`, `MudancaStatus`, `Comentario`, `ManutencaoConcluida`, `AlteracaoFinanceira`, `MudancaSubStatus` |
 | `status_manutencao_enum` | `Pendente`, `Concluida` |
 | `coluna_financeira_enum` | `ObraAvulsa`, `ObraComPagamentoEntrada`, `ObraComPagamentoAposInstalacao`, `PagamentoAposInstalacao` |
 | `tag_financeira_enum` | `ContratoAssinado`, `AnaliseCredito`, `AgEmissaoNF`, `RegUCLibParecer`, `AgLiberacaoPagamento`, `Definitivo` |
 
-`Assistencia` permanece por compatibilidade: a migration de 07/12 converte os registros existentes para `Concluido` + `AssistenciaTecnica`, mas não proíbe futuras escritas do valor legado. `VisualizadorLeitor` permanece no enum e no cadastro de perfis; o ajuste de 01/12 remove usuários desse perfil sem referências e inativa os demais.
+`Assistencia` permanece por compatibilidade: a migration de 07/12 converte os registros existentes para `Concluido` + `Assistencia`, mas não proíbe futuras escritas do valor legado. `VisualizadorLeitor` permanece no enum e no cadastro de perfis; o ajuste de 01/12 remove usuários desse perfil sem referências e inativa os demais.
 
 ## 5.2. Tabelas e atributos
 

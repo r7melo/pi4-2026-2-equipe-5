@@ -21,7 +21,7 @@ DECLARE
 BEGIN
     IF EXISTS (SELECT 1 FROM public.obra WHERE status = 'Assistencia') OR
        NOT EXISTS (SELECT 1 FROM public.obra WHERE id = 308 AND status = 'Concluido'
-                   AND substatus_pos_conclusao = 'AssistenciaTecnica') THEN
+                   AND substatus_pos_conclusao = 'Assistencia') THEN
         RAISE EXCEPTION 'Assistência legada não foi convertida para substatus';
     END IF;
     FOREACH substatus_teste IN ARRAY enum_range(NULL::public.substatus_pos_conclusao_enum) LOOP

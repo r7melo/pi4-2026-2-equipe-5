@@ -69,7 +69,7 @@ INSERT INTO obra (id, status, categoria, quantidade_paineis, data_inicio_estimad
 (305, 'EmAndamento', 'Comercial', 96, '2026-09-25', '2026-10-02', '2026-09-26', NULL, 5, 5, 'Avenida Saúde, 505', NULL),
 (306, 'EmAndamento', 'Residencial', 36, '2026-09-28', '2026-10-04', '2026-09-29', NULL, 6, 2, 'Rua das Flores, 606', NULL),
 (307, 'Concluido', 'Comercial', 50, '2026-09-05', '2026-09-18', '2026-09-06', '2026-09-17', 7, 3, 'Avenida Alvorada, 707', NULL),
-(308, 'Concluido', 'Comercial', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8', 'AssistenciaTecnica'),
+(308, 'Concluido', 'Comercial', 30, '2026-10-10', '2026-10-12', NULL, NULL, 8, 1, 'Estrada da Granja, km 8', 'Assistencia'),
 (309, 'NoDeposito', 'Comercial', 60, '2026-10-08', '2026-10-20', NULL, NULL, 9, 3, 'Rua Escolar, 909', NULL),
 (310, 'MaterialComprado', 'Comercial', 200, '2026-10-15', '2026-11-10', NULL, NULL, 10, 10, 'Avenida Bela Vista, 1010', NULL);
 
