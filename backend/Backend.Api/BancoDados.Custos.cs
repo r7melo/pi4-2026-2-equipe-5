@@ -6,7 +6,13 @@ namespace Backend.Api;
 public sealed record ItemCustoBanco(int Id, string ProdutoNome, int Quantidade, decimal? CustoUnitario);
 public sealed record CustosObraBanco(int ObraId, decimal? CustoMaoObra, decimal? CustoInsumos,
     decimal? ValorObra, bool PrecificacaoCompleta, List<ItemCustoBanco> Materiais,
-    DateOnly? DataConfirmacaoPagamento = null);
+    DateOnly? DataConfirmacaoPagamento = null, string? ColunaFinanceira = null, bool? LiberadaParaObra = null,
+    string[]? Tags = null);
+// Card do quadro financeiro (#170).
+public sealed record CardFinanceiroBanco(int ObraId, string ClienteNome, string Status, string? SubStatusPosObra,
+    string ColunaFinanceira, bool LiberadaParaObra, string[] Tags, decimal? ValorObra, DateOnly? DataConfirmacaoPagamento);
+// Campos nulos mantêm o valor atual; tags, quando vêm, substituem o conjunto inteiro.
+public sealed record FinanceiroEntradaBanco(string? ColunaFinanceira, bool? LiberadaParaObra, string[]? Tags);
 public sealed record BalancoMaterialBanco(string Tipo, int? QuantidadeUtilizada, int QuantidadeComprada);
 public sealed record RelatorioCustoBanco(int ObraId, decimal CustoMaoObra, decimal CustoInsumos,
     decimal CustoTotal, List<BalancoMaterialBanco> BalancoMateriais);
@@ -27,8 +33,12 @@ public sealed partial class BancoDados
     {
         decimal? mao, insumos, valor;
         DateOnly? confirmacao;
-        using (var comando = Comando(conexao, """
-            SELECT r.custo_mao_obra, r.custo_insumos, r.valor_obra, pg.data_confirmacao
+        string? coluna;
+        bool? liberada;
+        string[]? tags;
+        using (var comando = Comando(conexao, $"""
+            SELECT r.custo_mao_obra, r.custo_insumos, r.valor_obra, pg.data_confirmacao,
+                   pg.coluna_financeira::text, pg.liberada_para_obra, {TagsDoPagamento}
             FROM obra o LEFT JOIN relatorio_custo r ON r.id_obra = o.id
                 LEFT JOIN pagamento pg ON pg.id_obra = o.id
             WHERE o.id = @obra AND o.excluida_em IS NULL
@@ -41,6 +51,9 @@ public sealed partial class BancoDados
             insumos = leitor.IsDBNull(1) ? null : leitor.GetDecimal(1);
             valor = leitor.IsDBNull(2) ? null : leitor.GetDecimal(2);
             confirmacao = leitor.IsDBNull(3) ? null : leitor.GetFieldValue<DateOnly>(3);
+            coluna = Texto(leitor, 4);
+            liberada = leitor.IsDBNull(5) ? null : leitor.GetBoolean(5);
+            tags = leitor.IsDBNull(6) ? null : leitor.GetFieldValue<string[]>(6);
         }
         var materiais = new List<ItemCustoBanco>();
         using (var comando = Comando(conexao,
@@ -52,12 +65,37 @@ public sealed partial class BancoDados
                 leitor.IsDBNull(3) ? null : leitor.GetDecimal(3)));
         }
         return new(obraId, mao, insumos, valor, mao is not null && insumos is not null && valor is not null, materiais,
-            confirmacao);
+            confirmacao, coluna, liberada, tags);
+    }
+
+    // Tags na ordem do enum; pagamento sem tags dá lista vazia.
+    const string TagsDoPagamento =
+        "COALESCE((SELECT array_agg(t.tag::text ORDER BY t.tag) FROM pagamento_tag t WHERE t.id_pagamento = pg.id), '{}')";
+
+    public List<CardFinanceiroBanco> ListarQuadroFinanceiro()
+    {
+        using var conexao = Abrir();
+        using var comando = Comando(conexao, $"""
+            SELECT o.id, c.nome, o.status::text, o.substatus_pos_conclusao::text, pg.coluna_financeira::text,
+                   pg.liberada_para_obra, {TagsDoPagamento}, r.valor_obra, pg.data_confirmacao
+            FROM obra o JOIN cliente c ON c.id = o.id_cliente JOIN pagamento pg ON pg.id_obra = o.id
+                LEFT JOIN relatorio_custo r ON r.id_obra = o.id
+            WHERE o.excluida_em IS NULL
+            ORDER BY pg.coluna_financeira, o.id
+            """);
+        using var leitor = comando.ExecuteReader();
+        var cards = new List<CardFinanceiroBanco>();
+        while (leitor.Read())
+            cards.Add(new(leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2), Texto(leitor, 3), leitor.GetString(4),
+                leitor.GetBoolean(5), leitor.GetFieldValue<string[]>(6), leitor.IsDBNull(7) ? null : leitor.GetDecimal(7),
+                Data(leitor, 8)));
+        return cards;
     }
 
     // Campos nulos representam omissao: preservam o atual, sem converter ausencia em zero.
     public CustosObraBanco? AtualizarCustosObra(int obraId, decimal? custoMaoObra,
-        decimal? custoInsumos, decimal? valorObra, int usuarioId, DateOnly? dataConfirmacaoPagamento = null)
+        decimal? custoInsumos, decimal? valorObra, int usuarioId, DateOnly? dataConfirmacaoPagamento = null,
+        FinanceiroEntradaBanco? financeiro = null)
     {
         foreach (var valor in new[] { custoMaoObra, custoInsumos, valorObra })
             if (valor is < 0 or > LimiteMonetarioBanco || (valor is not null && decimal.Round(valor.Value, 2) != valor))
@@ -89,6 +127,29 @@ public sealed partial class BancoDados
                 throw new RegraVioladaException(400, "VALIDATION_ERROR",
                     "A obra nao tem pagamento cadastrado para registrar a data de confirmacao.");
         }
+        if (financeiro is { ColunaFinanceira: not null } or { LiberadaParaObra: not null })
+        {
+            using var pagamento = Comando(conexao, transacao, """
+                UPDATE pagamento SET coluna_financeira = COALESCE(CAST(@coluna AS coluna_financeira_enum), coluna_financeira),
+                                     liberada_para_obra = COALESCE(@liberada, liberada_para_obra)
+                WHERE id_obra = @obra
+                """, ("coluna", financeiro.ColunaFinanceira), ("liberada", financeiro.LiberadaParaObra), ("obra", obraId));
+            if (pagamento.ExecuteNonQuery() == 0)
+                throw new RegraVioladaException(400, "VALIDATION_ERROR", "A obra nao tem pagamento cadastrado.");
+        }
+        if (financeiro?.Tags is { } tags)
+        {
+            // Mantém criado_em das tags que continuam; apaga as que saíram e inclui as novas.
+            using var trocar = Comando(conexao, transacao, """
+                WITH pg AS (SELECT id FROM pagamento WHERE id_obra = @obra),
+                apagadas AS (DELETE FROM pagamento_tag t USING pg
+                             WHERE t.id_pagamento = pg.id AND NOT (t.tag::text = ANY(@tags)))
+                INSERT INTO pagamento_tag (id_pagamento, tag)
+                SELECT pg.id, CAST(tag AS tag_financeira_enum) FROM pg, unnest(@tags) AS tag
+                ON CONFLICT DO NOTHING
+                """, ("obra", obraId), ("tags", tags));
+            trocar.ExecuteNonQuery();
+        }
         using (var historico = Comando(conexao, transacao, """
             INSERT INTO historico_obra (tipo_acao, observacao, id_obra, id_usuario, data_alteracao)
             VALUES ('AlteracaoFinanceira', 'Custos e precificacao da obra atualizados.', @obra, @usuario, timezone('UTC', now()))
@@ -96,7 +157,10 @@ public sealed partial class BancoDados
             historico.ExecuteNonQuery();
         Auditar(conexao, transacao, usuarioId, "AlteracaoFinanceira", "obra", obraId,
             new { custoMaoObra = mao, custoInsumos = insumos, valorObra = valorNovo,
-                dataConfirmacaoPagamento = dataConfirmacaoPagamento ?? anterior.DataConfirmacaoPagamento });
+                dataConfirmacaoPagamento = dataConfirmacaoPagamento ?? anterior.DataConfirmacaoPagamento,
+                colunaFinanceira = financeiro?.ColunaFinanceira ?? anterior.ColunaFinanceira,
+                liberadaParaObra = financeiro?.LiberadaParaObra ?? anterior.LiberadaParaObra,
+                tags = financeiro?.Tags ?? anterior.Tags });
         var resultado = BuscarCustosObra(conexao, transacao, obraId)!;
         transacao.Commit();
         return resultado;

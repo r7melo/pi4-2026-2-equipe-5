@@ -9,9 +9,10 @@ namespace Backend.Api.Controllers;
 public class CustosController(BancoDados banco) : ControllerBase
 {
     public record CustosEntrada(decimal? CustoMaoObra, decimal? CustoInsumos, decimal? ValorObra,
-        DateOnly? DataConfirmacaoPagamento);
+        DateOnly? DataConfirmacaoPagamento, string? ColunaFinanceira, bool? LiberadaParaObra, string[]? Tags);
 
-    /// <summary>Custos, valor da obra, data de confirmação do pagamento e materiais com custo unitário (rota 31).</summary>
+    /// <summary>Custos, valor da obra, pagamento (data, coluna do quadro financeiro, liberação e tags) e materiais
+    /// com custo unitário (rota 31).</summary>
     [Authorize(Roles = Perfis.Administrador + "," + Perfis.Financeiro)]
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -20,7 +21,8 @@ public class CustosController(BancoDados banco) : ControllerBase
         banco.BuscarCustosObra(id) is { } custos ? Ok(custos) : ObraNaoEncontrada(id);
 
     /// <summary>Registra ou atualiza custos, valor e data de confirmação do pagamento (rota 32).</summary>
-    /// <remarks>Campo omitido mantém o valor atual. Grava historico_obra (AlteracaoFinanceira) e audit_log.</remarks>
+    /// <remarks>Campo omitido mantém o valor atual; tags, quando enviadas, substituem o conjunto (lista vazia limpa).
+    /// Grava historico_obra (AlteracaoFinanceira) e audit_log.</remarks>
     [Authorize(Roles = Perfis.Financeiro)]
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -28,10 +30,17 @@ public class CustosController(BancoDados banco) : ControllerBase
     [ProducesResponseType(typeof(ErroSaida), StatusCodes.Status404NotFound)]
     public IActionResult Registrar(int id, CustosEntrada e)
     {
+        if (e.ColunaFinanceira is not null && !RegrasBase.ColunasFinanceiras.Contains(e.ColunaFinanceira))
+            return Validacao($"colunaFinanceira inválida. Valores aceitos: {string.Join(", ", RegrasBase.ColunasFinanceiras)}.");
+        if (e.Tags?.FirstOrDefault(t => !RegrasBase.TagsFinanceiras.Contains(t)) is { } tagInvalida)
+            return Validacao($"Tag '{tagInvalida}' inválida. Valores aceitos: {string.Join(", ", RegrasBase.TagsFinanceiras)}.");
+        if (e.Tags is not null && e.Tags.Distinct().Count() != e.Tags.Length)
+            return Validacao("tags não pode repetir valor.");
         try
         {
             var custos = banco.AtualizarCustosObra(id, e.CustoMaoObra, e.CustoInsumos, e.ValorObra,
-                this.UsuarioAtualId(), e.DataConfirmacaoPagamento);
+                this.UsuarioAtualId(), e.DataConfirmacaoPagamento,
+                new FinanceiroEntradaBanco(e.ColunaFinanceira, e.LiberadaParaObra, e.Tags));
             return custos is null ? ObraNaoEncontrada(id) : Ok(custos);
         }
         catch (RegraVioladaException ex)
@@ -39,6 +48,12 @@ public class CustosController(BancoDados banco) : ControllerBase
             return Erro.Criar(ex.Status, ex.Code, ex.Message);
         }
     }
+
+    /// <summary>Cards do quadro financeiro: obras ativas com coluna, liberação para obra e tags (#170).</summary>
+    [Authorize(Roles = Perfis.Administrador + "," + Perfis.Financeiro)]
+    [HttpGet("~/api/financeiro/quadro")]
+    [ProducesResponseType(typeof(List<CardFinanceiroBanco>), StatusCodes.Status200OK)]
+    public IActionResult QuadroFinanceiro() => Ok(banco.ListarQuadroFinanceiro());
 
     /// <summary>Custo total da obra concluída, com balanço de materiais (rota 33, RF-14 e RN-03).</summary>
     /// <remarks>Obra não concluída ou com precificação incompleta responde 400 com o motivo.</remarks>
@@ -63,6 +78,8 @@ public class CustosController(BancoDados banco) : ControllerBase
         try { return apuracao(id) is { } resultado ? Ok(resultado) : ObraNaoEncontrada(id); }
         catch (RegraVioladaException ex) { return Erro.Criar(ex.Status, ex.Code, ex.Message); }
     }
+
+    static ObjectResult Validacao(string mensagem) => Erro.Criar(400, "VALIDATION_ERROR", mensagem);
 
     static ObjectResult ObraNaoEncontrada(int id) => Erro.Criar(404, "OBRA_NOT_FOUND", $"Obra {id} não encontrada.");
 }
