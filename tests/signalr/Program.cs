@@ -205,7 +205,8 @@ await Case("Mutacoes recusadas por 400, 403, 404 e 409 nao publicam nem alteram 
         (HttpMethod.Post, "/api/obras/301/comentarios", new { descricao=" " }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="NoDeposito" }, Perfis.Financeiro, HttpStatusCode.Forbidden),
         (HttpMethod.Put, "/api/obras/999999", new { descricao="Inexistente" }, Perfis.Engenharia, HttpStatusCode.NotFound),
-        (HttpMethod.Post, "/api/programacoes", new { obraId=304, dataInicio="2026-10-09", pessoasPrevistas=1, integrantesIds=new[] { 14 } }, Perfis.Engenharia, HttpStatusCode.Conflict),
+        // Conflito de agenda virou aviso (avisosConflito) no 2º mapeamento; o 409 vem do CPF/CNPJ duplicado.
+        (HttpMethod.Post, "/api/clientes", new { nome="Duplicado", cpfCnpj="12.345.678/0001-95" }, Perfis.Engenharia, HttpStatusCode.Conflict),
         (HttpMethod.Put, "/api/programacoes/999999/reordenar", new { novaDataInicio="2030-01-07" }, Perfis.Engenharia, HttpStatusCode.NotFound),
     };
     foreach (var item in rejected)
