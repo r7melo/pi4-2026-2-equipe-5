@@ -121,6 +121,8 @@ Não foram criados índices nesta revisão documental. Avaliar planos com volume
 | PKs (incluindo schema_migrations e pk_equipe_instalador) | 16 |
 | Total | 44 |
 
+Quando `public.pagamento_tag` está presente (caso do `database/01_schema.sql` atual carregado por `tests/executar-backend1.ps1`), o script inclui condicionalmente `pagamento_tag_pkey` e `pagamento_tag_id_pagamento_fkey`, totalizando **46 objetos** sem quebrar a execução sobre o legado reconstruído de 44 objetos.
+
 O script exige SQLSTATE, nome de constraint/índice e tabela corretos, confronta os casos com o catálogo e falha diante de objetos inventariados sem teste. Não representa cobertura de todos os CHECKs, NOT NULL ou regras de negócio. Auditoria básica e ausência de constraints não validadas são pré-condições.
 
 Para isolar a FK direta do responsável, adia a FK composta; para isolar usuario_email_key, remove temporariamente o índice funcional. Subtransações revertem essas mudanças e a suíte termina em ROLLBACK. Sequências podem avançar apesar do rollback: usar banco descartável e permissão de dono dos objetos.
@@ -142,7 +144,7 @@ Cobre consumo/expiração de token e versão de credencial; ajustes de categoria
 | Runner | Execução e escopo |
 | --- | --- |
 | `tests/executar-banco-sprint5.ps1` | PostgreSQL 16 isolado em container aleatório, sem rede/portas e sem Compose. Reconstrói legado, executa inventário de 44 objetos, dump/restore, confirma enum em sessão separada, testa catálogo nos dois caminhos, verifica proteção do corte antes da reconciliação, carrega demonstração e aplica fases restantes. |
-| `tests/executar-backend1.ps1` | Cria PostgreSQL 16 e rede Docker exclusivos; usa SDK .NET 8, build da API e suites perfis/usuarios/cadastros/operacoes, removendo recursos próprios em finally. **Limitação atual:** a etapa inicial carrega schema/seed atuais e chama testes_integridade.sql sem reconstruir legado; pode falhar no inventário de 44 objetos antes de chegar às suites .NET. Não substitui o runner Sprint5 para o estado final. |
+| `tests/executar-backend1.ps1` | Cria PostgreSQL 16 e rede Docker exclusivos; usa SDK .NET 8, build da API e suites perfis/usuarios/cadastros/operacoes, removendo recursos próprios em finally. O arquivo `tests/database/testes_integridade.sql` agora cobre condicionalmente `pagamento_tag` no schema inicial (46 objetos), mantendo compatibilidade com a reconstrução legada de 44 objetos do runner Sprint5. O runner `tests/executar-banco-sprint5.ps1` valida o estado final completo após todas as migrations. |
 
 O runner Sprint5 compara schemas finais novo/upgrade e dados originais dos materiais, reaplica 07/12 e 08/12 conferindo schema e preservação das escolhas financeiras/tags, e abre duas conexões para comprovar **duas alocações sobrepostas aceitas sem 23P01** e **um único consumo do mesmo token**. Não verifica registro/checksums do SchemaMigrator nem fluxos Front/API. Os arquivos SQL de testes são executados por psql; as migrations são aplicadas diretamente pelo runner.
 
@@ -151,4 +153,4 @@ powershell -NoProfile -File tests/executar-banco-sprint5.ps1
 powershell -NoProfile -File tests/executar-backend1.ps1
 ```
 
-Requer Docker Desktop em modo Linux e imagens disponíveis. Os runners usam ambientes descartáveis e limpam seus recursos em finally. Os comandos descrevem como executar; **esta Entrega 3 documental não executou os runners nem declara novos resultados de testes**. A limitação do runner Backend 1 está registrada sem alteração de SQL/C#/scripts, fora do escopo desta entrega.
+Requer Docker Desktop em modo Linux e imagens disponíveis. Os runners usam ambientes descartáveis e limpam seus recursos em `finally`. Com a cobertura condicional de `pagamento_tag` em `tests/database/testes_integridade.sql`, ambos os runners operam sem conflito de inventário (44 objetos no schema legado reconstruído e 46 objetos no schema inicial atual).

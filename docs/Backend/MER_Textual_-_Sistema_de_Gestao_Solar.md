@@ -4,7 +4,7 @@
 
 Estado final: `database/01_schema.sql` mais as migrations até `20261208_01_fluxo_financeiro_e_tags.sql`, após as Entregas 1 e 2. O schema inicial isolado ainda não contém todo o catálogo, equipes temporais e redefinição de senha. Inventário: **9 enums e 21 tabelas** de `public`.
 
-**Pendência visual:** o diagrama `Modelo Entidade-Relacionamento (MER).png` ainda precisará ser regenerado visualmente para acompanhar esta revisão textual.
+**Atualização visual:** o diagrama `Modelo Entidade-Relacionamento (MER).png` foi regenerado para refletir o estado final do 2º mapeamento, com **21 tabelas e 9 enums**.
 
 ## 5.1. Enums
 
