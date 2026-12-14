@@ -65,7 +65,6 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 | 404 | `MANUTENCAO_NOT_FOUND` | Manutenção informada não existe |
 | 404 | `ROUTE_NOT_FOUND` | Rota inexistente (inclui id não numérico, ex.: `/api/obras/abc`) e token de cronograma compartilhado inválido ou expirado |
 | 405 | `METHOD_NOT_ALLOWED` | Método HTTP não suportado pela rota |
-| 409 | `SCHEDULE_CONFLICT` | Instalador já está em outra equipe no período (a mensagem informa o instalador, a obra e o período ocupado) |
 | 409 | `EMAIL_ALREADY_EXISTS` | E-mail já cadastrado para outro usuário |
 | 409 | `CPF_CNPJ_DUPLICADO` | CPF/CNPJ já cadastrado para outro cliente |
 | 409 | `CLIENTE_COM_OBRAS` | Exclusão de cliente com obras vinculadas, inclusive excluídas logicamente |
@@ -128,6 +127,7 @@ A numeração é a de `07-api.md`. Rotas com sufixo (ex.: `10a`) entraram na rev
 | 29 | POST | `/api/programacoes` | Programar obra com equipe | Administrador, Engenharia | RF-07, RF-08, RF-10 |
 | 30 | PUT | `/api/programacoes/{id}/reordenar` | Reordenar com propagação | Administrador, Engenharia | RF-09 |
 | 31 | GET | `/api/obras/{id}/custos` | Custos e valor da obra | Administrador, Financeiro | RF-14, RF-26 |
+| 31a | GET | `/api/financeiro/quadro` | Cards do quadro financeiro | Administrador, Financeiro | RF-14 (#168 a #170) |
 | 32 | POST | `/api/obras/{id}/custos` | Registrar custos e valor da obra | Financeiro | RF-14, RF-26 |
 | 33 | GET | `/api/obras/{id}/relatorio-custo` | Custo total (obra concluída) | Administrador, Financeiro | RF-14 |
 | 34 | GET | `/api/obras/{id}/dre` | DRE da obra | Administrador, Financeiro | RF-20 |
@@ -443,10 +443,15 @@ Para Engenharia e Instalador, a mesma resposta **sem** `valorObra` e sem `pagame
 
 #### 17. `PATCH /api/obras/{id}/status`
 - **Descrição:** Move o cartão entre as etapas do funil. Na mesma transação, atualiza a obra e grava `historico_obra` e `audit_log`. Indo para `Concluido`, dispara o e-mail de conclusão de forma assíncrona; falha no envio não desfaz a mudança. (RF-04, RF-10, RF-13)
+
+  Pós-obra (#172): `subStatusPosObra` (`Assistencia`, `AssistenciaConcluida` ou `null`) só vale com `statusNovo` `Concluido`. `Concluido` → `Concluido` com outro substatus muda só o substatus e grava `MudancaSubStatus` no histórico (com `statusAnterior`/`statusNovo` nulos). Sair de `Concluido` zera o substatus. O detalhe e a lista de obras (rotas 12 e 14) trazem `subStatusPosObra`.
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
 { "statusNovo": "EmAndamento", "observacao": "Equipe iniciou a instalação" }
+```
+```json
+{ "statusNovo": "Concluido", "subStatusPosObra": "Assistencia", "observacao": "Cliente pediu visita técnica" }
 ```
 - **Saída (200):**
 ```json
@@ -454,11 +459,12 @@ Para Engenharia e Instalador, a mesma resposta **sem** `valorObra` e sem `pagame
   "id": 301,
   "statusAnterior": "Separado",
   "statusNovo": "EmAndamento",
+  "subStatusPosObra": null,
   "dataAlteracao": "2026-10-15T15:10:00Z",
   "emailNotificacaoEnviado": false
 }
 ```
-- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 INVALID_STATUS_TRANSITION` (inclui status igual ao atual), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
+- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 VALIDATION_ERROR` (`subStatusPosObra` inválido ou sem `Concluido`), `400 INVALID_STATUS_TRANSITION` (inclui status e substatus iguais aos atuais), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 ---
 
@@ -610,7 +616,7 @@ Para Engenharia e Instalador, os mesmos itens **sem** `custoUnitario`.
 
 ### 4.7 Equipes, cronograma e Gantt (RF-07 a RF-10)
 
-Equipe é temporal: cada programação de obra tem a sua equipe, com `pessoasPrevistas` e integrantes que entram e saem em datas próprias, dentro do período da programação. Um instalador não pode estar em duas equipes com períodos sobrepostos (`409 SCHEDULE_CONFLICT`). Valores derivados (RN-10): `pessoasAlocadas`, `pessoasFaltantes` (previstas − alocadas) e `pessoaDia` (soma dos dias úteis de cada integrante).
+Equipe é temporal: cada programação de obra tem a sua equipe, com `pessoasPrevistas` e integrantes que entram e saem em datas próprias, dentro do período da programação. Desde o 2º mapeamento (#174), um instalador **pode** ficar em duas equipes com períodos sobrepostos: a gravação segue e a resposta das rotas 27, 27a, 29 e 30 traz `avisosConflito` com cada sobreposição encontrada (lista vazia quando não há). O antigo `409 SCHEDULE_CONFLICT` deixou de existir. Valores derivados (RN-10): `pessoasAlocadas`, `pessoasFaltantes` (previstas − alocadas) e `pessoaDia` (soma dos dias úteis de cada integrante).
 
 Objeto `equipe`, usado nas rotas 27 a 29:
 ```json
@@ -624,6 +630,11 @@ Objeto `equipe`, usado nas rotas 27 a 29:
     { "usuarioId": 18, "nome": "Carlos Reis", "dataEntrada": "2026-10-19", "dataSaida": "2026-10-21" }
   ]
 }
+```
+
+Aviso de conflito (item de `avisosConflito`): instalador, obra onde ele já está (`obraConflitanteNome` é o nome do cliente) e o período do vínculo que sobrepõe.
+```json
+{ "usuarioId": 15, "nome": "Bruno Lima", "obraConflitanteId": 307, "obraConflitanteNome": "Posto Alvorada", "dataInicio": "2026-10-19", "dataFim": "2026-10-21" }
 ```
 
 #### 26. `GET /api/instaladores/disponibilidade`
@@ -646,18 +657,18 @@ Objeto `equipe`, usado nas rotas 27 a 29:
 ```json
 { "usuarioId": 21, "dataEntrada": "2026-10-20" }
 ```
-- **Saída (200):** o objeto `equipe` atualizado.
-- **Erros:** `400 INTEGRANTE_INVALIDO` (inativo, perfil diferente de `InstaladorCampo`, datas fora do período, já integra a equipe), `404 PROGRAMACAO_NOT_FOUND`, `404 USUARIO_NOT_FOUND`, `409 SCHEDULE_CONFLICT`, `403 ACCESS_DENIED`.
+- **Saída (200):** o objeto `equipe` atualizado, com `avisosConflito`.
+- **Erros:** `400 INTEGRANTE_INVALIDO` (inativo, perfil diferente de `InstaladorCampo`, datas fora do período, já integra a equipe), `404 PROGRAMACAO_NOT_FOUND`, `404 USUARIO_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 27a. `PATCH /api/programacoes/{id}/integrantes/{usuarioId}`
-- **Descrição:** Altera as datas de entrada e saída do integrante, validando conflito. Grava `audit_log`. (RF-07)
+- **Descrição:** Altera as datas de entrada e saída do integrante; sobreposição com outra equipe vem em `avisosConflito`. Grava `audit_log`. (RF-07)
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
 { "dataEntrada": "2026-10-20", "dataSaida": "2026-10-21" }
 ```
-- **Saída (200):** o objeto `equipe` atualizado.
-- **Erros:** `400 INTEGRANTE_INVALIDO` (datas fora do período ou saída antes da entrada), `404 PROGRAMACAO_NOT_FOUND`, `404 INTEGRANTE_NOT_FOUND`, `409 SCHEDULE_CONFLICT`, `403 ACCESS_DENIED`.
+- **Saída (200):** o objeto `equipe` atualizado, com `avisosConflito`.
+- **Erros:** `400 INTEGRANTE_INVALIDO` (datas fora do período ou saída antes da entrada), `404 PROGRAMACAO_NOT_FOUND`, `404 INTEGRANTE_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 27b. `DELETE /api/programacoes/{id}/integrantes/{usuarioId}`
 - **Descrição:** Remove o integrante. Antes da data de entrada, apaga o vínculo. Depois do início, exige `?dataSaida=` e encerra o vínculo nessa data, preservando os dias trabalhados no `pessoaDia`. Grava `audit_log`. (RF-07)
@@ -714,7 +725,7 @@ Objeto `equipe`, usado nas rotas 27 a 29:
 - **Erros:** `400 INVALID_PARAMETER`, `403 ACCESS_DENIED`.
 
 #### 29. `POST /api/programacoes`
-- **Descrição:** Programa a obra no Gantt a partir de `dataInicio` (dia útil), com a quantidade de pessoas previstas e, se quiser, os integrantes. A duração é calculada pela quantidade de painéis (9 painéis por dia, RN-01) e o término em dias úteis, contando o início como primeiro dia (RN-02). A obra precisa estar apta: status `Separado`, `EmAndamento` ou `Assistencia`. Programar uma obra `Separado` leva o cartão para `EmAndamento` (RF-10). Se algum integrante estiver ocupado, nada é gravado. (RF-07, RF-08, RF-10)
+- **Descrição:** Programa a obra no Gantt a partir de `dataInicio` (dia útil), com a quantidade de pessoas previstas e, se quiser, os integrantes. A duração é calculada pela quantidade de painéis (9 painéis por dia, RN-01) e o término em dias úteis, contando o início como primeiro dia (RN-02). A obra precisa estar apta: status `Separado` ou `EmAndamento`, ou em assistência (`Concluido` com `subStatusPosObra` `Assistencia`; o status `Assistencia` antigo continua aceito). Obra sem `quantidadePaineis` não pode ser programada. Programar uma obra `Separado` leva o cartão para `EmAndamento` (RF-10). Integrante já alocado em outra equipe no período não impede a gravação: vem em `avisosConflito`. (RF-07, RF-08, RF-10)
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
@@ -738,10 +749,11 @@ Objeto `equipe`, usado nas rotas 27 a 29:
       { "usuarioId": 15, "nome": "Bruno Lima", "dataEntrada": "2026-10-19", "dataSaida": "2026-10-21" },
       { "usuarioId": 18, "nome": "Carlos Reis", "dataEntrada": "2026-10-19", "dataSaida": "2026-10-21" }
     ]
-  }
+  },
+  "avisosConflito": []
 }
 ```
-- **Erros:** `400 VALIDATION_ERROR` (obra não apta, sem quantidade de painéis, início em fim de semana, `pessoasPrevistas` ≤ 0), `400 INTEGRANTE_INVALIDO`, `404 OBRA_NOT_FOUND`, `409 SCHEDULE_CONFLICT`, `403 ACCESS_DENIED`.
+- **Erros:** `400 VALIDATION_ERROR` (obra não apta, sem quantidade de painéis, início em fim de semana, `pessoasPrevistas` ≤ 0), `400 INTEGRANTE_INVALIDO`, `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 30. `PUT /api/programacoes/{id}/reordenar`
 - **Descrição:** Reordena uma programação no Gantt e propaga o deslocamento, em dias úteis e em cadeia, para as programações seguintes que têm integrantes em comum, na ordem de prioridade (proposta Q10). As datas dos integrantes que cobriam o período inteiro acompanham; integrantes com datas parciais ficam para revisão. O horário de cada tarefa é preservado. (RF-09)
@@ -758,10 +770,11 @@ Objeto `equipe`, usado nas rotas 27 a 29:
   "novaDataFim": "2026-10-22",
   "programacoesAfetadas": [
     { "id": 612, "novaDataInicio": "2026-10-23", "novaDataFim": "2026-10-27" }
-  ]
+  ],
+  "avisosConflito": []
 }
 ```
-- **Erros:** `400 VALIDATION_ERROR`, `404 PROGRAMACAO_NOT_FOUND`, `409 SCHEDULE_CONFLICT`, `403 ACCESS_DENIED`.
+- **Erros:** `400 VALIDATION_ERROR`, `404 PROGRAMACAO_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 ---
 
@@ -783,20 +796,38 @@ Valores só aparecem aqui, para `Administrador` e `Financeiro`.
   "precificacaoCompleta": true,
   "materiais": [
     { "id": 501, "produtoNome": "Painel Solar 550W", "quantidade": 45, "custoUnitario": 780.00 }
-  ]
+  ],
+  "colunaFinanceira": "ObraComPagamentoEntrada",
+  "liberadaParaObra": true,
+  "tags": ["ContratoAssinado", "AgEmissaoNF"]
 }
 ```
+- `colunaFinanceira`: `ObraAvulsa`, `ObraComPagamentoEntrada`, `ObraComPagamentoAposInstalacao` ou `PagamentoAposInstalacao` (#170). `tags`: `ContratoAssinado`, `AnaliseCredito`, `AgEmissaoNF`, `RegUCLibParecer`, `AgLiberacaoPagamento`, `Definitivo`, na ordem do enum. `liberadaParaObra` não é deduzida da coluna nem da confirmação.
 - **Erros:** `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
+#### 31a. `GET /api/financeiro/quadro`
+- **Descrição:** Cards do quadro financeiro: todas as obras ativas com a coluna, a liberação para obra e as tags do pagamento, ordenadas por coluna. (#168 a #170)
+- **Perfis:** `Administrador`, `Financeiro`
+- **Saída (200):**
+```json
+[
+  { "obraId": 302, "clienteNome": "Indústria Metalúrgica Ramos", "status": "MaterialComprado", "subStatusPosObra": null,
+    "colunaFinanceira": "ObraComPagamentoEntrada", "liberadaParaObra": true, "tags": ["ContratoAssinado"],
+    "valorObra": null, "dataConfirmacaoPagamento": "2026-09-20" }
+]
+```
+- **Erros:** `403 ACCESS_DENIED`.
+
 #### 32. `POST /api/obras/{id}/custos`
-- **Descrição:** Registra ou atualiza custos, valor da obra e data de confirmação do pagamento. Campos omitidos mantêm o valor atual. Toda gravação registra `historico_obra` (`AlteracaoFinanceira`) e `audit_log`. (RF-14, RF-26)
+- **Descrição:** Registra ou atualiza custos, valor da obra, data de confirmação do pagamento e, no quadro financeiro, `colunaFinanceira`, `liberadaParaObra` e `tags`. Campos omitidos mantêm o valor atual; `tags`, quando enviada, substitui o conjunto (lista vazia limpa). Toda gravação registra `historico_obra` (`AlteracaoFinanceira`) e `audit_log`. (RF-14, RF-26)
 - **Perfis:** `Financeiro`
 - **Entrada:**
 ```json
-{ "custoMaoObra": 8500.00, "custoInsumos": 21300.50, "valorObra": 38000.00, "dataConfirmacaoPagamento": "2026-09-15" }
+{ "custoMaoObra": 8500.00, "custoInsumos": 21300.50, "valorObra": 38000.00, "dataConfirmacaoPagamento": "2026-09-15",
+  "colunaFinanceira": "ObraComPagamentoEntrada", "liberadaParaObra": true, "tags": ["ContratoAssinado", "AgEmissaoNF"] }
 ```
 - **Saída (200):** mesmo formato da rota 31.
-- **Erros:** `400 VALIDATION_ERROR` (valor negativo), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
+- **Erros:** `400 VALIDATION_ERROR` (valor negativo, coluna ou tag fora do enum, tag repetida), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 33. `GET /api/obras/{id}/relatorio-custo`
 - **Descrição:** Custo total (soma dos itens de custo) com balanço de materiais. Só para obra `Concluido` com precificação completa. (RF-14, RN-03)
@@ -993,9 +1024,10 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 22–25 | Comentários | ✅ |
 | 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ✅ (Sprint 5) |
 | 28 | `GET /api/programacoes` | ✅ (Sprint 5) com o objeto `equipe` (equipe temporal) |
-| 29 | `POST /api/programacoes` | ✅ (Sprint 5) recebe `pessoasPrevistas` e `integrantesIds`; conflito por instalador (409) |
+| 29 | `POST /api/programacoes` | ✅ (Sprint 5) recebe `pessoasPrevistas` e `integrantesIds`; conflito por instalador vira `avisosConflito` (2º mapeamento) |
 | 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (Sprint 5) propaga pelas programações com integrantes em comum |
-| 31, 32 | Custos | ✅ (28/11/2026) |
+| 31, 32 | Custos | ✅ (28/11/2026); coluna financeira, liberação e tags em 14/12/2026 |
+| 31a | `GET /api/financeiro/quadro` | ✅ (14/12/2026) |
 | 33, 34 | Relatório de custo e DRE | ✅ (28/11/2026) no `CustosController` |
 | 35, 36 | Exportações | ✅ (28/11/2026) PDF e XLSX gerados no backend, até 1.000 registros |
 | 37 | `GET /api/instalador/instalacoes` | ✅ (Sprint 5) pelo vínculo em `equipe_integrante`, com `dataEntrada`/`dataSaida` |
