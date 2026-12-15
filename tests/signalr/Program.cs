@@ -200,7 +200,8 @@ await Case("Mutacoes recusadas por 400, 403, 404 e 409 nao publicam nem alteram 
     var before = await Snapshot(db.Connection);
     var rejected = new (HttpMethod Method, string Path, object Body, string Role, HttpStatusCode Status)[]
     {
-        (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="Concluido" }, Perfis.Engenharia, HttpStatusCode.BadRequest),
+        // Kanban livre: só mover para o status atual é recusado.
+        (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="MaterialComprado" }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Post, "/api/obras/301/materiais", new { produtoId=1, quantidade=-1 }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Post, "/api/obras/301/comentarios", new { descricao=" " }, Perfis.Engenharia, HttpStatusCode.BadRequest),
         (HttpMethod.Patch, "/api/obras/301/status", new { statusNovo="NoDeposito" }, Perfis.Financeiro, HttpStatusCode.Forbidden),

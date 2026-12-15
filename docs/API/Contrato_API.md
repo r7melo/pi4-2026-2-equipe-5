@@ -46,7 +46,7 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 | 400 | `VALIDATION_ERROR` | Regra de negócio violada (a mensagem explica qual) |
 | 400 | `MISSING_STATUS` | `statusNovo` não informado ao mover o cartão |
 | 400 | `INVALID_STATUS` | Status de obra inexistente (a mensagem lista os valores aceitos) |
-| 400 | `INVALID_STATUS_TRANSITION` | Transição não permitida no funil (a mensagem lista as próximas etapas permitidas) |
+| 400 | `INVALID_STATUS_TRANSITION` | Movimento sem mudança: status (e substatus de pós-obra) iguais aos atuais |
 | 400 | `INVALID_STATUS_LOGISTICO` | Status logístico inexistente ou fora da ordem (Q12) |
 | 400 | `PRODUTO_INATIVO` | Produto inexistente ou desativado na inclusão de material |
 | 400 | `SENHA_ATUAL_INCORRETA` | Senha atual não confere na alteração autenticada de senha |
@@ -74,7 +74,7 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 
 Os códigos 404 por entidade (`CLIENTE_NOT_FOUND`, `USUARIO_NOT_FOUND` etc.) e o `EMAIL_ALREADY_EXISTS` não constam em `07-api.md`; foram acrescentados aqui para o frontend distinguir os casos.
 
-**Transições válidas do funil (rota #17):** `MaterialComprado → NoDeposito → Separado → EmAndamento → Concluido`; `EmAndamento → Assistencia`; `Concluido → Assistencia`; `Assistencia → EmAndamento`. Mudar para o status atual também é recusado.
+**Movimentação do funil (rota #17):** livre desde o 2º mapeamento (14/12/2026): a obra pode ir para qualquer status, em qualquer direção. Só é recusado o movimento sem mudança (status e substatus iguais aos atuais).
 
 **Ordem do status logístico do material (rota #20):** `EmSolicitacao → Comprado → EmTransito → Disponivel → Utilizado`. Pular ou voltar status ainda está em aberto (Q12); até a decisão, só o próximo status da ordem é aceito.
 
@@ -464,7 +464,7 @@ Para Engenharia e Instalador, a mesma resposta **sem** `valorObra` e sem `pagame
   "emailNotificacaoEnviado": false
 }
 ```
-- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 VALIDATION_ERROR` (`subStatusPosObra` inválido ou sem `Concluido`), `400 INVALID_STATUS_TRANSITION` (inclui status e substatus iguais aos atuais), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
+- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 VALIDATION_ERROR` (`subStatusPosObra` inválido ou sem `Concluido`), `400 INVALID_STATUS_TRANSITION` (status e substatus iguais aos atuais), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 ---
 
@@ -1011,7 +1011,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
 | 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
-| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, grava o dia do cadastro, porque `pagamento.data_confirmacao` é `NOT NULL` (seção 6) |
+| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, `pagamento.dataConfirmacao` fica nulo até o Financeiro registrar (rota 32) |
 | 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
@@ -1062,7 +1062,6 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 
 As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
-- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 continua exigindo `pagamento.dataConfirmacao`. Afeta a rota 13.
 - **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 

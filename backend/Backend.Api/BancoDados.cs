@@ -19,7 +19,7 @@ public sealed record ObraCriadaBanco(int Id, string Status, int ClienteId, strin
     int QuantidadePaineis, int? QuantidadeInversores, string Endereco, DateOnly? DataInicioEstimada, DateOnly? DataFimEstimada, DateOnly? DataInicioReal,
     DateOnly? DataFimReal, DateTime CriadoEm, string? Descricao, int PrazoContratualDias);
 public sealed record MovimentoBanco(int Id, string StatusAnterior, string StatusNovo, string? SubStatusPosObra,
-    DateTime DataAlteracao, bool EmailNotificacaoEnviado, bool Alterado, string[] Permitidos);
+    DateTime DataAlteracao, bool EmailNotificacaoEnviado, bool Alterado);
 public sealed record AutorBanco(int Id, string Nome);
 public sealed record HistoricoBanco(long Id, int ObraId, string TipoAcao, string? StatusAnterior, string? StatusNovo,
     DateTime DataAlteracao, string? Observacao, AutorBanco Usuario);
@@ -146,7 +146,7 @@ public sealed partial class BancoDados(string connectionString)
 
     public ObraCriadaBanco CriarObra(int? clienteId, ClienteNovoBanco? clienteNovo, string? categoria,
         int quantidadePaineis, int? quantidadeInversores, string endereco, string? descricao,
-        DateOnly? inicio, DateOnly? fim, DateOnly dataConfirmacao, int prazo, int usuarioId)
+        DateOnly? inicio, DateOnly? fim, DateOnly? dataConfirmacao, int prazo, int usuarioId)
     {
         using var conexao = Abrir();
         // Cliente, obra, pagamento e histórico precisam ser persistidos como uma única operação.
@@ -268,12 +268,12 @@ public sealed partial class BancoDados(string connectionString)
             anterior = leitor.GetString(0);
             subAnterior = Texto(leitor, 1);
         }
-        var permitidos = RegrasBase.Transicoes[anterior];
         var mudaStatus = novo != anterior;
         var subNovo = novo == "Concluido" ? subStatus : null;
         var mudaSub = subNovo != subAnterior;
-        if (mudaStatus ? !permitidos.Contains(novo) : !mudaSub)
-            return new MovimentoBanco(id, anterior, novo, subAnterior, default, false, false, permitidos);
+        // Kanban livre (2º mapeamento): qualquer status vale; só o movimento sem mudança é recusado.
+        if (!mudaStatus && !mudaSub)
+            return new MovimentoBanco(id, anterior, novo, subAnterior, default, false, false);
 
         using var atualizar = Comando(conexao, transacao, """
             UPDATE obra SET status = CAST(@status AS status_obra_enum),
@@ -291,7 +291,7 @@ public sealed partial class BancoDados(string connectionString)
         Auditar(conexao, transacao, usuarioId, mudaStatus ? "MudancaStatus" : "MudancaSubStatus", "obra", id,
             new { statusAnterior = anterior, statusNovo = novo, subStatusAnterior = subAnterior, subStatusNovo = subNovo });
         transacao.Commit();
-        return new MovimentoBanco(id, anterior, novo, subNovo, dataAlteracao, false, true, permitidos);
+        return new MovimentoBanco(id, anterior, novo, subNovo, dataAlteracao, false, true);
     }
 
     static DateTime InserirHistoricoStatus(NpgsqlConnection conexao, NpgsqlTransaction transacao, string tipo,

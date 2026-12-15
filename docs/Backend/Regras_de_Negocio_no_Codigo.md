@@ -22,10 +22,10 @@ No código, os comentários citam o identificador da regra (`RN-01`, `RF-07`...)
 
 | Regra | Onde | Rota | Erro | Situação |
 | :---- | :---- | :---- | :---- | :---- |
-| Fluxo `MaterialComprado → NoDeposito → Separado → EmAndamento → Concluido`, `EmAndamento/Concluido → Assistencia`, `Assistencia → EmAndamento` | `RegrasBase.Transicoes`, `BancoDados.MoverStatus` | #11 | `400 INVALID_STATUS_TRANSITION` (lista as etapas permitidas) | Implementada |
+| Kanban livre (2º mapeamento): a obra pode ir para qualquer status, sem ordem de funil | `BancoDados.MoverStatus` | #11 | — | Implementada (14/12/2026; antes seguia `RegrasBase.Transicoes`, removido) |
 | Status inexistente | `RegrasBase.StatusObra`, `ObrasController.MoverStatus` | #6, #11 | `400 INVALID_STATUS` (lista os valores aceitos) | Implementada |
 | `statusNovo` ausente | `ObrasController.MoverStatus` | #11 | `400 MISSING_STATUS` | Implementada |
-| Status igual ao atual é recusado | Nenhum status lista a si mesmo em `RegrasBase.Transicoes` | #11 | `400 INVALID_STATUS_TRANSITION` | Implementada |
+| Status e substatus iguais aos atuais são recusados | `BancoDados.MoverStatus` | #11 | `400 INVALID_STATUS_TRANSITION` | Implementada |
 | Toda mudança grava `historico_obra` e `audit_log` na mesma transação | `BancoDados.MoverStatus`; a alocação que leva a obra de `Separado` para `EmAndamento` faz o mesmo em `BancoDados.CriarProgramacao` | #11, #23 | — | Implementada |
 | Mudança para `Concluido` envia e-mail (RF-13) | `emailNotificacaoEnviado` sempre `false` | #11 | — | Pendente (provedor de e-mail não definido) |
 | Duas mudanças simultâneas não avaliam o mesmo status anterior | `SELECT ... FOR UPDATE` em `BancoDados.MoverStatus` e `BancoDados.CriarProgramacao` | #11, #23 | — | Implementada |
