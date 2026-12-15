@@ -43,6 +43,7 @@ function criarAmbienteTeste(iniciais: Programacao[], sessaoInicial = 1) {
   const mensagensInfo: string[] = [];
   const mensagensSucesso: string[] = [];
   const errosNotificados: unknown[] = [];
+  const avisos: { titulo: string; descricao?: string }[] = [];
 
   const cache: CacheCronogramaAdapter = {
     lerProgramacoes: (sessao) => dadosPorSessao.get(sessao),
@@ -87,6 +88,7 @@ function criarAmbienteTeste(iniciais: Programacao[], sessaoInicial = 1) {
       info: (m) => mensagensInfo.push(m),
       sucesso: (m) => mensagensSucesso.push(m),
       erro: (e) => errosNotificados.push(e),
+      aviso: (titulo, descricao) => avisos.push({ titulo, descricao }),
     },
   });
 
@@ -98,6 +100,7 @@ function criarAmbienteTeste(iniciais: Programacao[], sessaoInicial = 1) {
     mensagensInfo,
     mensagensSucesso,
     errosNotificados,
+    avisos,
     mudarSessao: (nova: number) => {
       sessaoAtual = nova;
       coordenador.sincronizarSessao();
@@ -107,6 +110,61 @@ function criarAmbienteTeste(iniciais: Programacao[], sessaoInicial = 1) {
 }
 
 describe("CoordenadorEscritasCronograma", () => {
+  const avisoApi = { usuarioId: 10, nome: 'Ana', obraConflitanteId: 999, obraConflitanteNome: 'Cliente fora do cache', dataInicio: '2026-12-01', dataFim: '2026-12-03' };
+  it('preserva os avisos para recuperação posterior e os publica uma só vez', async () => {
+    const a = criarAmbienteTeste([criarProgramacao(1, '2026-12-01', '2026-12-03', [10])]);
+    vi.mocked(a.servicos.alterarEquipe).mockResolvedValueOnce({ ...a.lerCache()![0].equipe, avisosConflito: [avisoApi] });
+    vi.mocked(a.cache.buscarProgramacoesAutoritativas).mockRejectedValueOnce(new Error('GET indisponível'));
+    await expect(a.coordenador.alterarEquipe(1, { tipo: 'incluir', usuarioId: 10, dataEntrada: '2026-12-01', dataSaida: '2026-12-03' })).rejects.toThrow();
+    expect(a.avisos).toEqual([]);
+    expect(a.coordenador.lerEstado().bloqueado).toBe(true);
+    expect(await a.coordenador.reconciliar()).toBe(true);
+    expect(a.avisos).toEqual([{ titulo: 'Conflito de agenda', descricao: 'Ana — Cliente fora do cache (01/12–03/12)' }]);
+    expect(await a.coordenador.reconciliar()).toBe(false);
+    expect(a.avisos).toHaveLength(1);
+  });
+  it('descarta avisos pendentes ao trocar de sessão durante recuperação', async () => {
+    const a = criarAmbienteTeste([criarProgramacao(1, '2026-12-01', '2026-12-03', [10])]);
+    vi.mocked(a.servicos.alterarEquipe).mockResolvedValueOnce({ ...a.lerCache()![0].equipe, avisosConflito: [avisoApi] });
+    vi.mocked(a.cache.buscarProgramacoesAutoritativas).mockRejectedValueOnce(new Error('GET indisponível'));
+    await expect(a.coordenador.alterarEquipe(1, { tipo: 'datas', usuarioId: 10, dataEntrada: '2026-12-01', dataSaida: '2026-12-03' })).rejects.toThrow();
+    a.mudarSessao(2);
+    expect(await a.coordenador.reconciliar()).toBe(false);
+    expect(a.avisos).toEqual([]);
+  });
+  it.each(['incluir', 'datas'] as const)('mostra aviso autoritativo uma única vez ao %s, após reconciliar', async tipo => {
+    const a = criarAmbienteTeste([criarProgramacao(1, '2026-12-01', '2026-12-03', [10])]);
+    vi.mocked(a.servicos.alterarEquipe).mockResolvedValueOnce({ ...a.lerCache()![0].equipe, avisosConflito: [avisoApi] });
+    let resolver!: (v: Programacao[]) => void;
+    vi.mocked(a.cache.buscarProgramacoesAutoritativas).mockImplementationOnce(() => new Promise(r => { resolver = r; }));
+    const operacao = a.coordenador.alterarEquipe(1, { tipo, usuarioId: 10, dataEntrada: '2026-12-01', dataSaida: '2026-12-03' });
+    await vi.waitFor(() => expect(resolver).toBeTypeOf('function'));
+    expect(a.avisos).toEqual([]);
+    resolver(a.lerCache()!);
+    expect(await operacao).toBe(true);
+    expect(a.avisos).toEqual([{ titulo: 'Conflito de agenda', descricao: 'Ana — Cliente fora do cache (01/12–03/12)' }]);
+    expect(a.coordenador.lerEstado().bloqueado).toBe(false);
+  });
+  it('respeita lista vazia da API mesmo com conflito na previsão local', async () => {
+    const a = criarAmbienteTeste([criarProgramacao(1, '2026-12-01', '2026-12-03', [10]), criarProgramacao(2, '2026-12-01', '2026-12-03', [10])]);
+    vi.mocked(a.servicos.alterarEquipe).mockResolvedValueOnce({ ...a.lerCache()![0].equipe, avisosConflito: [] });
+    expect(await a.coordenador.alterarEquipe(1, { tipo: 'datas', usuarioId: 10, dataEntrada: '2026-12-01', dataSaida: '2026-12-03' })).toBe(true);
+    expect(a.avisos).toEqual([]);
+  });
+  it('descarta avisos da sessão antiga e mantém recuperação quando o GET falha', async () => {
+    const a = criarAmbienteTeste([criarProgramacao(1, '2026-12-01', '2026-12-03', [10])]);
+    vi.mocked(a.servicos.alterarEquipe).mockResolvedValue({ ...a.lerCache()![0].equipe, avisosConflito: [avisoApi] });
+    vi.mocked(a.cache.buscarProgramacoesAutoritativas).mockRejectedValueOnce(new Error('GET indisponível'));
+    const alteracao = { tipo: 'datas' as const, usuarioId: 10, dataEntrada: '2026-12-01', dataSaida: '2026-12-03' };
+    await expect(a.coordenador.alterarEquipe(1, alteracao)).rejects.toThrow();
+    expect(a.coordenador.lerEstado().fase).toBe('recuperacao');
+    expect(a.avisos).toEqual([]);
+    expect(await a.coordenador.reconciliar()).toBe(true);
+    expect(a.avisos).toHaveLength(1);
+    vi.mocked(a.servicos.alterarEquipe).mockImplementationOnce(async () => { a.mudarSessao(2); return { ...criarProgramacao(1, '2026-12-01', '2026-12-03', [10]).equipe, avisosConflito: [avisoApi] }; });
+    expect(await a.coordenador.alterarEquipe(1, alteracao)).toBe(false);
+    expect(a.avisos).toHaveLength(1);
+  });
   it("garante exclusividade por sessão e libera após concluir", async () => {
     const { coordenador, servicos } = criarAmbienteTeste([
       criarProgramacao(1, "2026-12-01", "2026-12-03", [10]),

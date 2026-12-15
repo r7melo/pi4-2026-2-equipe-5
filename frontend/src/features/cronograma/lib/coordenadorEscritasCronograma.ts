@@ -3,7 +3,7 @@ import type {
   Programacao,
   ReordenarProgramacaoResposta,
 } from "@/shared/types/programacoes";
-import type { AlteracaoEquipeTemporal, EquipeTemporal } from "@/shared/types/equipeTemporal";
+import type { AlteracaoEquipeTemporal, AvisoConflitoAgenda, EquipeTemporal } from "@/shared/types/equipeTemporal";
 import { proximoDiaUtilCivil } from "@/shared/lib/datas/civil";
 import {
   detectarConflitosProgramacoes,
@@ -140,6 +140,12 @@ export function criarCoordenadorEscritasCronograma(
   let contadorVersao = 0;
   let operacaoAtiva: number | null = null;
   let reconciliacaoEmVoo: { origem: IdentidadeOperacao; promessa: Promise<boolean> } | null = null;
+  let avisoEquipePendente: {
+    origem: IdentidadeOperacao;
+    programacaoId: number;
+    usuarioId: number;
+    avisos: readonly AvisoConflitoAgenda[] | null | undefined;
+  } | null = null;
   const versoesPorId = new Map<number, number>();
   const assinantes = new Set<() => void>();
 
@@ -158,6 +164,7 @@ export function criarCoordenadorEscritasCronograma(
   function redefinirSessao(novaSessao: number, deveNotificar: boolean): void {
     operacaoAtiva = null;
     reconciliacaoEmVoo = null;
+    avisoEquipePendente = null;
     versoesPorId.clear();
     estadoAtual = criarEstado(novaSessao, "livre", null);
     if (deveNotificar) {
@@ -215,6 +222,7 @@ export function criarCoordenadorEscritasCronograma(
 
   function liberar(origem: IdentidadeOperacao, limparAviso = true): void {
     if (!operacaoVigente(origem)) return;
+    avisoEquipePendente = null;
     operacaoAtiva = null;
     estadoAtual = criarEstado(
       origem.sessao,
@@ -265,6 +273,7 @@ export function criarCoordenadorEscritasCronograma(
         if (!operacaoVigente(origem)) return false;
 
         if (Array.isArray(dados)) {
+          const avisoEquipe = consumirAvisoEquipe(origem, dados);
           if (opcoes?.invalidar?.length) {
             cache.invalidarRelacionadas(opcoes.invalidar);
           }
@@ -272,6 +281,7 @@ export function criarCoordenadorEscritasCronograma(
             feedback?.info?.(opcoes.mensagemSucesso);
           }
           liberar(origem, true);
+          if (avisoEquipe && pertenceAoContexto(origem)) feedback?.aviso?.('Conflito de agenda', avisoEquipe);
           return true;
         }
 
@@ -303,6 +313,18 @@ export function criarCoordenadorEscritasCronograma(
 
     reconciliacaoEmVoo = { origem, promessa };
     return promessa;
+  }
+
+  function consumirAvisoEquipe(origem: IdentidadeOperacao, programacoes: Programacao[]): string | undefined {
+    const pendente = avisoEquipePendente;
+    if (!pendente || pendente.origem.sessao !== origem.sessao || pendente.origem.operacao !== origem.operacao) return;
+    avisoEquipePendente = null;
+    if (pendente.avisos != null) {
+      return pendente.avisos.length ? formatarAvisosConflitoApi(pendente.avisos, cache.lerObrasResumo?.()) : undefined;
+    }
+    const conflitos = detectarConflitosProgramacoes(programacoes, cache.lerObrasResumo?.())
+      .porIntegranteNaProgramacao.get(`${pendente.programacaoId}:${pendente.usuarioId}`);
+    return conflitos?.length ? formatarResumoConflito(conflitos) : undefined;
   }
 
   async function reagendar(
@@ -596,9 +618,12 @@ export function criarCoordenadorEscritasCronograma(
     let confirmouEscrita = false;
 
     try {
-      await servicos.alterarEquipe(id, alteracao, origem.sessao);
+      const resposta = await servicos.alterarEquipe(id, alteracao, origem.sessao);
       confirmouEscrita = true;
       if (!operacaoVigente(origem)) return false;
+      if (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') {
+        avisoEquipePendente = { origem, programacaoId: id, usuarioId: alteracao.usuarioId, avisos: resposta.avisosConflito };
+      }
 
       const sincOk = await reconciliarOperacao(origem, {
         invalidar: ["ocupacao", "disponibilidade", "obras"],

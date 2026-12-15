@@ -15,6 +15,7 @@ import { BotaoModoDisplay } from '@/shared/components/display/BotaoModoDisplay';
 import { podeVerModo } from '@/shared/lib/podeVerModo';
 import { capturarSessaoOperacional, sessaoOperacionalVigente } from '@/shared/lib/sessaoOperacao';
 import { temVinculosParciais } from '@/shared/lib/equipeTemporal';
+import { obraAptaParaProgramar } from '@/shared/lib/programacaoObra';
 import { useSessaoCronograma } from '../hooks/useEquipeTemporal';
 import { useProgramacoes, useReordenarProgramacao } from '../hooks/useProgramacoes';
 import { useGanttStore } from '../stores/useGanttStore';
@@ -114,7 +115,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
     if (!atual.baseDisponivel) return false;
     if (obraId === undefined) return true;
     const obra = atual.obras?.find(o => Number(o.id) === obraId);
-    return Boolean(obra && ['Separado', 'EmAndamento', 'Assistencia'].includes(obra.status ?? '') && (obra.quantidadePaineis ?? 0) > 0);
+    return Boolean(obra && obraAptaParaProgramar(obra));
   }, [podeConcluirOperacao]);
   const podeEditar = useCallback(() => !reagendamento.bloqueado && podeEnviar(), [reagendamento.bloqueado, podeEnviar]);
   const hojeCivil = useHojeOperacional();

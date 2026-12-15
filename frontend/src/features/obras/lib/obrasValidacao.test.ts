@@ -10,7 +10,7 @@ import { MOCK_USUARIOS } from "@/shared/api/mock/dados/usuarios";
 import { useAuthStore } from "@/shared/stores/useAuthStore";
 import { novaObraSchema } from "@/shared/types/obrasCadastro";
 import { novaObraSchema as novaObraSchemaFeature } from "@/features/obras/types/obrasCadastro";
-import { editarObraFormSchema, mapearValoresFormularioObra } from "@/features/obras/lib/editarObraFormulario";
+import { editarObraFormSchema, mapearValoresFormularioObra, mapearPayloadEdicaoObra } from "@/features/obras/lib/editarObraFormulario";
 import { atualizarObra, buscarObra, criarObra, listarObras } from "@/features/obras/services/obras";
 import { listarClientes } from "@/features/obras/services/clientes";
 import { descreverEventoHistorico, montarTimelineCronologica } from "@/features/obras/lib/timelineObra";
@@ -98,12 +98,12 @@ describe("novaObraSchema com cliente existente e contrato atual", () => {
 });
 
 describe("mapearValoresFormularioObra e editarObraFormSchema", () => {
-  it("não inventa prazo ao editar detalhe incompleto e exige preenchimento humano", () => {
+  it("não inventa prazo ao editar detalhe incompleto nem exige preencher o campo ausente", () => {
     const obra: ObraDetalhe = { id: 1, status: "MaterialComprado", cliente: { id: 1, nome: "Teste", cidade: "Itu" }, endereco: "Rua Teste", categoria: "Residencial", quantidadePaineis: 9, quantidadeInversores: 1, dataInicioEstimada: null, dataFimEstimada: null, pagamento: { id: 1, prazoContratualDias: 30 } };
     Reflect.deleteProperty(obra.pagamento, "prazoContratualDias");
     const valores = mapearValoresFormularioObra(obra);
     expect(valores.prazoContratualDias).toBeUndefined();
-    expect(editarObraFormSchema.safeParse(valores).success).toBe(false);
+    expect(editarObraFormSchema.safeParse(valores).success).toBe(true);
     expect(editarObraFormSchema.safeParse({ ...valores, prazoContratualDias: 45 }).success).toBe(true);
   });
 
@@ -152,9 +152,9 @@ describe("mapearValoresFormularioObra e editarObraFormSchema", () => {
     expect(valores).toEqual({
       cidade: "",
       endereco: "",
-      categoria: "Residencial",
-      quantidadePaineis: 1,
-      quantidadeInversores: 1,
+      categoria: "",
+      quantidadePaineis: undefined,
+      quantidadeInversores: undefined,
       prazoContratualDias: 30,
       dataInicioEstimada: "",
       dataFimEstimada: "",
@@ -166,6 +166,18 @@ describe("mapearValoresFormularioObra e editarObraFormSchema", () => {
     expect(editarObraFormSchema.safeParse({ ...valores, cidade: "Itu", endereco: "Rua 10, 200", quantidadePaineis: 0 }).success).toBe(false);
     expect(editarObraFormSchema.safeParse({ ...valores, cidade: "Itu", endereco: "Rua 10, 200", quantidadePaineis: 2.5 }).success).toBe(false);
     expect(editarObraFormSchema.safeParse({ ...valores, cidade: "Itu", endereco: "Rua 10, 200", prazoContratualDias: 0 }).success).toBe(false);
+  });
+  it('mantém null como ausência e omite campos vazios no JSON de edição', () => {
+    const obra: ObraDetalhe = { id: 1, status: 'MaterialComprado', cliente: { id: 1, nome: 'Teste', cidade: null },
+      endereco: null, categoria: null, quantidadePaineis: null, quantidadeInversores: null,
+      pagamento: { id: 1, prazoContratualDias: null }, dataInicioEstimada: null, dataFimEstimada: null };
+    const campos = editarObraFormSchema.parse(mapearValoresFormularioObra(obra));
+    expect(campos.quantidadePaineis).toBeUndefined();
+    expect(campos.quantidadeInversores).toBeUndefined();
+    expect(campos.prazoContratualDias).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(mapearPayloadEdicaoObra({ ...campos, descricao: 'Observação sem inventar dados' }))))
+      .toEqual({ descricao: 'Observação sem inventar dados' });
+    expect(mapearPayloadEdicaoObra({ ...campos, quantidadeInversores: 0 }).quantidadeInversores).toBe(0);
   });
 });
 

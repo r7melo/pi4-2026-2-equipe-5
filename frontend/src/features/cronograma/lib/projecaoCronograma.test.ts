@@ -70,6 +70,37 @@ describe("reutilização dos derivados", () => {
 });
 
 describe("projetarCronograma — interface interna", () => {
+  it('classifica a prontidão pela etapa pós-obra, de forma coerente com os rótulos', () => {
+    const entrada = cenario();
+    entrada.obras[0] = { ...entrada.obras[0], status: 'Concluido', subStatusPosObra: 'Assistencia' };
+    entrada.obras[1] = { ...entrada.obras[1], status: 'Concluido', subStatusPosObra: 'AssistenciaConcluida' };
+    expect(projetarCronograma(entrada).tarefas.slice(0, 2).map(t => t.materialPronto)).toEqual([false, true]);
+    expect(projetarCronograma({ ...entrada, filtros: { statusMaterial: 'pronto' } }).tarefas.map(t => t.id)).toEqual([2, 3]);
+    expect(projetarCronograma({ ...entrada, filtros: { statusMaterial: 'pendente' } }).tarefas.map(t => t.id)).toEqual([1, 4]);
+  });
+  it('mantém assistência pós-obra vencida no filtro de atrasadas e exclui assistência concluída', () => {
+    const entrada = cenario();
+    entrada.obras[0] = { ...entrada.obras[0], status: 'Concluido', subStatusPosObra: 'Assistencia' };
+    entrada.obras[2] = { ...entrada.obras[2], status: 'Concluido', subStatusPosObra: 'AssistenciaConcluida' };
+    const resultado = projetarCronograma({ ...entrada, filtros: { apenasAtrasadas: true } });
+    expect(resultado.tarefas.map(t => t.id)).toEqual([1, 4]);
+  });
+  it('oferece assistência pós-obra para programar e separa as etapas nos filtros', () => {
+    const entrada = cenario();
+    entrada.obras[0] = { ...entrada.obras[0], status: 'Concluido', subStatusPosObra: 'Assistencia' };
+    entrada.obras[1] = { ...entrada.obras[1], status: 'Concluido', subStatusPosObra: 'AssistenciaConcluida' };
+    const resultado = projetarCronograma(entrada);
+    expect(resultado.obrasAptas.map(o => Number(o.id))).toEqual([301, 304]);
+    expect(resultado.tarefas[0]).toMatchObject({ statusObra: 'Concluido', subStatusPosObra: 'Assistencia' });
+    expect(resultado.tarefas[1]).toMatchObject({ statusObra: 'Concluido', subStatusPosObra: 'AssistenciaConcluida' });
+    for (const [statusObra, ids] of [
+      ['Assistencia', [1]], ['AssistenciaConcluida', [2]], ['Concluido', [3]],
+    ] as const) {
+      expect(projetarCronograma({ ...entrada, filtros: { statusObra } }).tarefas.map(t => t.id)).toEqual(ids);
+    }
+    entrada.obras[0] = { ...entrada.obras[0], quantidadePaineis: undefined };
+    expect(projetarCronograma(entrada).obrasAptas.map(o => Number(o.id))).toEqual([304]);
+  });
   const casos: [string, GanttFiltrosAvancados, number[]][] = [
     ["sem filtros", {}, [1, 2, 3, 4]],
     ["instalador", { instaladorId: 11 }, [1, 3]],

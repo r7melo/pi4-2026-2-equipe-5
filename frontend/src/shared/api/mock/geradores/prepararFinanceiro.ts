@@ -52,7 +52,7 @@ export function prepararFinanceiro(obras: ObraFinanceiraEntrada[], relatorios: R
   let receita = 0, custo = 0, resultado = 0, apuradas = 0, itens = 0;
   const ids = new Set<number>();
   const alvo = selecionadas.map(o => {
-    if (!Number.isSafeInteger(o.id) || o.id <= 0 || o.id > 2147483647 || ids.has(o.id) || !Number.isSafeInteger(o.quantidadePaineis) || o.quantidadePaineis < 0 || o.quantidadePaineis > 2147483647)
+    if (!Number.isSafeInteger(o.id) || o.id <= 0 || o.id > 2147483647 || ids.has(o.id) || (o.quantidadePaineis !== null && (!Number.isSafeInteger(o.quantidadePaineis) || o.quantidadePaineis < 0 || o.quantidadePaineis > 2147483647)))
       throw new FalhaRelatorioFinanceiro('INVALID_WORK', `Obra #${o.id}: identificação ou quantidade de painéis inválida.`);
     ids.add(o.id);
     const inicioObra = o.inicioObra;

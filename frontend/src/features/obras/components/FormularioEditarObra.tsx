@@ -8,7 +8,9 @@ import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
 import type { ObraDetalhe } from "@/shared/types/obras";
 import type { useEditorObra } from "../hooks/useEditorObra";
 
-const OPCOES_CATEGORIA = CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat }));
+const OPCOES_CATEGORIA = [{ valor: '', rotulo: 'Não informada' }, ...CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat }))];
+const numeroOpcional = (valor: string | number | null | undefined) =>
+  valor == null || (typeof valor === 'string' && valor.trim() === '') ? undefined : Number(valor);
 
 interface FormularioEditarObraProps { obra: ObraDetalhe; editor: ReturnType<typeof useEditorObra>; onClose: () => void; }
 export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditarObraProps) {
@@ -28,13 +30,13 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
             </div>
           </div>
           <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-surface border border-border-subtle text-foreground-secondary shrink-0">
-            {obra.categoria || "Residencial"}
+            {obra.categoria || "Categoria não informada"}
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label="Cidade"
-            required
+            required={Boolean(obra.cliente.cidade)}
             placeholder="Ex: Campinas"
             icon={<Building2 className="w-4 h-4" />}
             error={errors.cidade?.message}
@@ -46,7 +48,7 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
               htmlFor="editar-categoria"
               className="block text-sm font-semibold text-foreground-muted"
             >
-              Categoria da Obra <span className="text-destructive ml-1">*</span>
+              Categoria da Obra
             </label>
             <Controller
               name="categoria"
@@ -56,7 +58,7 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
                   id="editar-categoria"
                   valor={field.value}
                   onChange={field.onChange}
-                  opcoes={OPCOES_CATEGORIA}
+                  opcoes={obra.categoria ? OPCOES_CATEGORIA.filter(opcao => opcao.valor !== '') : OPCOES_CATEGORIA}
                   tamanho="md"
                   className="h-[42px] rounded-lg px-4"
                   ref={field.ref}
@@ -67,8 +69,8 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
         </div>
         <Input
           label="Endereço Completo"
-          required
-          placeholder="Rua, número, bairro..."
+          required={Boolean(obra.endereco)}
+          placeholder="Não informado"
           icon={<MapPin className="w-4 h-4" />}
           error={errors.endereco?.message}
           {...register("endereco")}
@@ -78,33 +80,36 @@ export function FormularioEditarObra({ obra, editor, onClose }: FormularioEditar
             label="Painéis Solares"
             type="number"
             min={1}
-            required
+            required={obra.quantidadePaineis != null}
+            placeholder="Não informado"
             icon={<Zap className="w-4 h-4 text-warning" />}
             className="font-mono text-foreground"
             error={errors.quantidadePaineis?.message}
-            {...register("quantidadePaineis", { valueAsNumber: true })}
+            {...register("quantidadePaineis", { setValueAs: numeroOpcional })}
           />
 
           <Input
             label="Inversores"
             type="number"
             min={0}
-            required
+            required={obra.quantidadeInversores != null}
+            placeholder="Não informado"
             icon={<Cpu className="w-4 h-4 text-muted-foreground" />}
             className="font-mono text-foreground"
             error={errors.quantidadeInversores?.message}
-            {...register("quantidadeInversores", { valueAsNumber: true })}
+            {...register("quantidadeInversores", { setValueAs: numeroOpcional })}
           />
 
           <Input
             label="Prazo Contratual (dias)"
             type="number"
             min={1}
-            required
+            required={obra.pagamento.prazoContratualDias != null}
+            placeholder="Não informado"
             icon={<Clock className="w-4 h-4 text-muted-foreground" />}
             className="font-mono text-foreground"
             error={errors.prazoContratualDias?.message}
-            {...register("prazoContratualDias", { valueAsNumber: true })}
+            {...register("prazoContratualDias", { setValueAs: numeroOpcional })}
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

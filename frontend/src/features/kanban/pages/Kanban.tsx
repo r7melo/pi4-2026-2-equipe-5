@@ -231,7 +231,7 @@ export default function Kanban({
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden">
+    <div className="relative flex-1 flex flex-col h-full min-h-0 overflow-hidden">
       <PageHeader
         title="Funil de Obras"
         ocultarMenuLateral={modoAtivo}
@@ -322,10 +322,10 @@ export default function Kanban({
           style={modoAtivo ? { paddingBottom: alturaSelo } : undefined}
         >
           {erroObras && obras.length > 0 && <FeedbackErro mensagem="Não foi possível atualizar as obras. Exibindo a última lista completa." onTentarNovamente={onRecarregarObras} />}
-          {atualizandoObras && obras.length > 0 && <p role="status" className="text-xs text-muted-foreground">Atualizando obras...</p>}
           {renderContent()}
         </div>
       </section>
+      {atualizandoObras && obras.length > 0 && <p role="status" className="absolute right-4 bottom-3 z-10 rounded bg-surface px-2 py-0.5 text-xs text-muted-foreground shadow-sm pointer-events-none">Atualizando obras...</p>}
     </div>
   );
 }

@@ -95,7 +95,7 @@ export default function ModalExcluirObra({
                   </span>
                 )}
                 <span className="px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-foreground-secondary font-medium">
-                  {obra.quantidadePaineis} painéis
+                  {obra.quantidadePaineis == null ? 'Painéis não informados' : `${obra.quantidadePaineis} painéis`}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-foreground-secondary font-medium">
                   {rotuloEtapa}

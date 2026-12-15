@@ -1,5 +1,5 @@
 // Tipos de UI State e Filtros Avançados do Cronograma Gantt (RF-08, G-03)
-import type { StatusObra } from "@/shared/constants/kanbanStatus";
+import type { ColunaKanbanId, SubStatusPosObra } from "@/shared/constants/kanbanStatus";
 
 /**
  * Categoria escalar de obra para isolamento de tipos no Cronograma Gantt.
@@ -12,7 +12,7 @@ export interface GanttFiltrosAvancados {
   termoBusca?: string;
   instaladorId?: number;
   categoria?: CategoriaObraGantt;
-  statusObra?: StatusObra;
+  statusObra?: ColunaKanbanId;
   prioridade?: number;
   responsavel?: string;
   dataInicioDe?: string;
@@ -65,6 +65,7 @@ export interface GanttTask {
   paineis?: number;
   duracaoDias?: number;
   statusObra?: string;
+  subStatusPosObra?: SubStatusPosObra | null;
   materialPronto?: boolean;
   homologacaoOk?: boolean;
   temConflito?: boolean;

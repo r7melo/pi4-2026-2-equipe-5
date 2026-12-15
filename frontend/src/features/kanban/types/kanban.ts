@@ -7,19 +7,19 @@ export interface ObraKanbanCard {
   status: StatusObra;
   subStatusPosObra?: SubStatusPosObra | null;
   clienteNome: string;
-  categoria: CategoriaObraKanban;
-  quantidadePaineis: number;
+  categoria: CategoriaObraKanban | null;
+  quantidadePaineis: number | null;
   dataFimEstimada: string | null;
   dataFimReal?: string;
   nome?: string;
   cidade?: string;
   uf?: string;
-  endereco?: string;
+  endereco?: string | null;
   observacoes?: string;
   progressoGeral?: number;
   valorTotal?: number;
   atualizadoPor?: string;
-  prazoContratualDias?: number;
+  prazoContratualDias?: number | null;
 }
 
 export interface ListaObrasKanban {

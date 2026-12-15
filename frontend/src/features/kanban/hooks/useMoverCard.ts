@@ -1,6 +1,7 @@
 import { invalidarConsultasObras } from "@/shared/lib/invalidacaoObras";
 import { MovimentoJaPendente, reservarMovimento } from "../lib/reservasMovimento";
 import { invalidarConclusoes } from "@/shared/lib/invalidacaoConclusoes";
+import { motivoRejeicaoKanban } from '../lib/motivoRejeicao';
 import { useLayoutEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMutacaoSessao as useMutation } from "@/shared/hooks/useMutacaoSessao";
@@ -75,6 +76,7 @@ export function useMoverCard() {
       invalidarConclusoes(Number(variables.cardId));
       const epochOperacao = context?.epochOperacao ?? variables.epochInicio;
       toast.error("Falha ao mover o card. A posição foi restaurada.", {
+        description: motivoRejeicaoKanban(err),
         action: epochOperacao !== undefined && montadoRef.current && podeInteragir(epochOperacao) ? {
           label: "Tentar novamente",
           onClick: () => {

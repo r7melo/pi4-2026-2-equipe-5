@@ -12,6 +12,8 @@ import {
 } from "@/shared/lib/conflitosCronograma";
 import { materialEstaPronto } from "./prontidaoObra";
 import { calcularJanelaProgramacoes } from "./janelaProgramacoes";
+import { obraAptaParaProgramar } from '@/shared/lib/programacaoObra';
+import { etapaObraCronograma } from './etapaObra';
 
 export interface EntradaProjecaoCronograma {
   programacoes?: readonly Programacao[] | null;
@@ -49,14 +51,15 @@ function correspondeAosFiltros(
   if (termo && !textosBusca.some(texto => texto.includes(termo))) return false;
 
   if (filtros.categoria && obra?.categoria !== filtros.categoria) return false;
-  if (filtros.statusObra && obra?.status !== filtros.statusObra) return false;
+  if (filtros.statusObra && etapaObraCronograma(obra) !== filtros.statusObra) return false;
   const responsavel = filtros.responsavel?.toLowerCase().trim();
   if (responsavel && !obra?.atualizadoPor?.toLowerCase().includes(responsavel)) return false;
   if (filtros.statusMaterial && filtros.statusMaterial !== "todos") {
-    const pronto = materialEstaPronto(obra?.status);
+    const pronto = materialEstaPronto(etapaObraCronograma(obra));
     if (filtros.statusMaterial === "pronto" ? !pronto : pronto) return false;
   }
-  if (filtros.apenasAtrasadas && !(p.dataFim < hojeCivil && obra?.status !== "Concluido")) return false;
+  const etapa = etapaObraCronograma(obra);
+  if (filtros.apenasAtrasadas && !(p.dataFim < hojeCivil && etapa !== "Concluido" && etapa !== "AssistenciaConcluida")) return false;
   return true;
 }
 
@@ -108,8 +111,7 @@ export function prepararBaseCronograma(
   return {
     programacoes: base, obrasPorId, obrasConflito, mapaConflitos, textosBusca, obterDerivados,
     janela: calcularJanelaProgramacoes(base), instaladoresDisponiveis: [...instaladoresPorId.values()],
-    obrasAptas: (obras ?? []).filter(o =>
-      ["Separado", "EmAndamento", "Assistencia"].includes(o.status ?? "") && (o.quantidadePaineis ?? 0) > 0),
+    obrasAptas: (obras ?? []).filter(obraAptaParaProgramar),
   };
 }
 
@@ -142,9 +144,10 @@ export function filtrarProjetarCronograma(
       integrantesNomes: p.equipe?.integrantes.map(i => i.nome) ?? [],
       integrantesIds: p.equipe?.integrantes.map(i => i.usuarioId) ?? [],
       nomeCliente: obra?.clienteNome,
-      paineis: obra?.quantidadePaineis,
+      paineis: obra?.quantidadePaineis ?? undefined,
       statusObra: obra?.status,
-      materialPronto: materialEstaPronto(obra?.status),
+      subStatusPosObra: obra?.subStatusPosObra ?? null,
+      materialPronto: materialEstaPronto(etapaObraCronograma(obra)),
       homologacaoOk: homologacoesMap?.[p.obraId]?.parecerAcesso === "Aprovado",
       temConflito: Boolean(conflitosProg?.length),
       resumoConflito: conflitosProg?.length ? formatarResumoConflito(conflitosProg) : undefined,

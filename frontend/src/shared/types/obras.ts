@@ -7,19 +7,19 @@ export interface ObraCard {
   status: StatusObra;
   subStatusPosObra?: SubStatusPosObra | null;
   clienteNome: string;
-  categoria: CategoriaObra;
-  quantidadePaineis: number;
+  categoria: CategoriaObra | null;
+  quantidadePaineis: number | null;
   dataFimEstimada: string | null;
   dataFimReal?: string;
   nome?: string;
   cidade?: string;
   uf?: string;
-  endereco?: string;
+  endereco?: string | null;
   observacoes?: string;
   progressoGeral?: number;
   valorTotal?: number;
   atualizadoPor?: string;
-  prazoContratualDias?: number;
+  prazoContratualDias?: number | null;
 }
 
 export interface ListaObras {
@@ -56,13 +56,13 @@ export interface ObraDetalhe {
   pagamento: {
     id: number;
     dataConfirmacao?: string | null;
-    prazoContratualDias: number;
+    prazoContratualDias: number | null;
   };
-  categoria?: string;
-  endereco?: string;
+  categoria?: string | null;
+  endereco?: string | null;
   descricao?: string | null;
-  quantidadePaineis?: number;
-  quantidadeInversores?: number;
+  quantidadePaineis?: number | null;
+  quantidadeInversores?: number | null;
   valorTotal?: number;
 }
 

@@ -1,6 +1,6 @@
 /** Projeções de exportação do mock; não redefinem as entidades persistidas. */
 export interface ObraFinanceiraEntrada {
-  id: number; clienteNome: string; status: string; quantidadePaineis: number;
+  id: number; clienteNome: string; status: string; quantidadePaineis: number | null;
   dataInicioReal?: string | null; dataInicioEstimada?: string | null;
 }
 export interface ApuracaoFinanceiraEntrada {
@@ -12,7 +12,7 @@ export interface ContextoFinanceiro {
 }
 export interface DocumentoFinanceiro {
   inicio?: string; fim?: string; cliente: string; emissao: string;
-  obras: { id: number; clienteNome: string; status: string; quantidadePaineis: number; inicioObra: string | null;
+  obras: { id: number; clienteNome: string; status: string; quantidadePaineis: number | null; inicioObra: string | null;
     relatorio: ApuracaoFinanceiraEntrada | null }[];
   totais: { apuradas: number; receita: number | null; custo: number | null; resultado: number | null };
 }

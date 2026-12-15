@@ -14,7 +14,7 @@ export function DadosContratoObra({ obra, podeVerFaturamento, onAbrirMateriais }
                   Dados do Contrato e Local
                 </h2>
                 <Badge variante="neutral" tamanho="sm" comBorda>
-                  {obra.categoria || "Residencial"}
+                  {obra.categoria || "Categoria não informada"}
                 </Badge>
               </div>
 
@@ -26,7 +26,7 @@ export function DadosContratoObra({ obra, podeVerFaturamento, onAbrirMateriais }
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Localização</p>
                     <p className="text-sm font-semibold text-foreground">{obra.cliente?.cidade || "Cidade não informada"}</p>
-                    {obra.endereco && <p className="text-xs text-muted-foreground mt-0.5">{obra.endereco}</p>}
+                    <p className="text-xs text-muted-foreground mt-0.5">{obra.endereco || 'Endereço não informado'}</p>
                   </div>
                 </div>
 
@@ -37,9 +37,9 @@ export function DadosContratoObra({ obra, podeVerFaturamento, onAbrirMateriais }
                   <div>
                     <p className="text-xs text-muted-foreground font-medium">Capacidade Instalada</p>
                     <p className="text-sm font-semibold text-foreground tabular-nums">
-                      {obra.quantidadePaineis ?? 0} módulos solares
+                      {obra.quantidadePaineis == null ? 'Quantidade de painéis não informada' : `${obra.quantidadePaineis} módulos solares`}
                     </p>
-                    {obra.quantidadeInversores ? (
+                    {obra.quantidadeInversores != null ? (
                       <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
                         {obra.quantidadeInversores} inversor(es)
                       </p>
@@ -72,7 +72,7 @@ export function DadosContratoObra({ obra, podeVerFaturamento, onAbrirMateriais }
                         {podeVerFaturamento ? "Faturamento e Prazos" : "Prazo Contratual"}
                       </p>
                       <p className="text-sm font-semibold text-foreground font-mono tabular-nums">
-                        Prazo: {obra.pagamento.prazoContratualDias} dias
+                        {obra.pagamento.prazoContratualDias == null ? 'Prazo contratual não informado' : `Prazo: ${obra.pagamento.prazoContratualDias} dias`}
                       </p>
                       {podeVerFaturamento && obra.pagamento.dataConfirmacao && (
                         <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">

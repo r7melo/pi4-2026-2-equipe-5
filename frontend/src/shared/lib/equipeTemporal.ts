@@ -8,9 +8,14 @@ const quantidade = z.number().int().nonnegative();
 const data = z.string().refine(dataCivilValida);
 export const integranteTemporalSchema = z.object({ usuarioId: id, nome: z.string().min(1), dataEntrada: data, dataSaida: data })
   .refine(i => periodoCivilValido(i.dataEntrada, i.dataSaida));
+export const avisoConflitoAgendaSchema = z.object({
+  usuarioId: id, nome: z.string().trim().min(1), obraConflitanteId: id,
+  obraConflitanteNome: z.string().trim().min(1).optional(), dataInicio: data, dataFim: data,
+}).refine(aviso => periodoCivilValido(aviso.dataInicio, aviso.dataFim));
 export const equipeTemporalSchema = z.object({
   pessoasPrevistas: id, pessoasAlocadas: quantidade, pessoasFaltantes: quantidade,
   pessoaDia: z.number().finite().nonnegative(), integrantes: z.array(integranteTemporalSchema),
+  avisosConflito: z.array(avisoConflitoAgendaSchema).nullish(),
 }).refine(e => new Set(e.integrantes.map(i => i.usuarioId)).size === e.integrantes.length);
 export const disponibilidadeSchema = z.array(z.object({ usuarioId: id, nome: z.string().min(1), ocupado: z.boolean(),
   ocupacoes: z.array(z.object({ obraId: id, dataInicio: data, dataFim: data }).refine(o => periodoCivilValido(o.dataInicio, o.dataFim))),

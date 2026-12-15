@@ -1,4 +1,5 @@
 import type { SetStateAction } from "react";
+import type { SubStatusPosObra } from '@/shared/constants/kanbanStatus';
 import type { GanttFiltrosAvancados, CategoriaObraGantt } from "@/features/cronograma/types/gantt";
 
 export type { CategoriaObraGantt };
@@ -11,10 +12,11 @@ export type { CategoriaObraGantt };
 export interface ObraGanttResumo {
   id: number | string;
   clienteNome?: string;
-  categoria?: string;
+  categoria?: string | null;
   status?: string;
+  subStatusPosObra?: SubStatusPosObra | null;
   atualizadoPor?: string;
-  quantidadePaineis?: number;
+  quantidadePaineis?: number | null;
   dataFimEstimada?: string | null;
 }
 

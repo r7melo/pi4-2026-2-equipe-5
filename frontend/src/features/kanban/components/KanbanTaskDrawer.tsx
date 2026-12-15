@@ -117,11 +117,14 @@ export default function KanbanTaskDrawer({
   if (!card) return null;
 
   const statusAtual = detalheObra?.status ?? card.status;
-  const subStatusAtual = detalheObra?.subStatusPosObra ?? card.subStatusPosObra ?? null;
+  const subStatusAtual = detalheObra?.subStatusPosObra !== undefined
+    ? detalheObra.subStatusPosObra
+    : card.subStatusPosObra ?? null;
+  const categoriaAtual = detalheObra?.categoria !== undefined ? detalheObra.categoria : card.categoria;
   const colunaAtual = resolverColunaKanban({ status: statusAtual, subStatusPosObra: subStatusAtual });
   const isObraConcluida = statusAtual === "Concluido";
   const metaMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
-  const qtdPaineis = detalheObra?.quantidadePaineis ?? card.quantidadePaineis;
+  const qtdPaineis = detalheObra ? detalheObra.quantidadePaineis : card.quantidadePaineis;
   const qtdInversores = detalheObra?.quantidadeInversores;
   const inversoresResumo =
     typeof qtdInversores === "number"
@@ -131,7 +134,7 @@ export default function KanbanTaskDrawer({
   const fimCurto = isoParaDataBR(detalheObra?.dataFimEstimada ?? card.dataFimEstimada).slice(0, 5);
   const janelaResumo =
     inicioCurto && fimCurto ? `${inicioCurto} – ${fimCurto}` : fimCurto || inicioCurto;
-  const subtituloResumo = [card.cidade, `${qtdPaineis} painéis`, inversoresResumo, janelaResumo]
+  const subtituloResumo = [card.cidade, qtdPaineis == null ? 'Painéis não informados' : `${qtdPaineis} painéis`, inversoresResumo, janelaResumo]
     .filter(Boolean)
     .join(" · ");
   const contadores: Partial<Record<AbaDrawerKanban, number>> = {
@@ -142,8 +145,8 @@ export default function KanbanTaskDrawer({
     <div className="min-w-0 space-y-1.5">
       <h2 title={card.clienteNome} className="text-base font-semibold text-foreground truncate">{card.clienteNome}</h2>
       <div className="flex items-center gap-1.5 flex-wrap" aria-label="Classificação da obra">
-      <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0", getCategoriaBadgeStyle(card.categoria))}>
-        {card.categoria}
+      <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0", getCategoriaBadgeStyle(categoriaAtual))}>
+        {categoriaAtual ?? 'Categoria não informada'}
       </span>
       {isObraConcluida && (
         <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 bg-success-light text-success border-success-border">

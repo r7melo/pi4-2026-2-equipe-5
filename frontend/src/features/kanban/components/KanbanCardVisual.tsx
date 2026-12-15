@@ -6,8 +6,8 @@ import type { ObraKanbanCard } from "../types/kanban";
 import { cn } from "@/shared/lib/utils";
 import { getIniciaisNome, calcularDiasRestantes } from "./kanbanUtils";
 
-function getCategoriaCardBadgeStyle(categoria: string): string {
-  switch (categoria.toLowerCase()) {
+function getCategoriaCardBadgeStyle(categoria: string | null): string {
+  switch (categoria?.toLowerCase()) {
     case "residencial":
       return "bg-muted text-foreground-muted";
     case "comercial":
@@ -40,7 +40,7 @@ export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMat
               getCategoriaCardBadgeStyle(card.categoria)
             )}
           >
-            {card.categoria}
+            {card.categoria ?? 'Não informada'}
           </span>
           {isObraConcluida && (
             <span className="px-1.5 py-0.5 rounded text-xs font-medium whitespace-nowrap shrink-0 bg-success-light text-success">
@@ -72,10 +72,10 @@ export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMat
         <div className="flex items-center gap-2 min-w-0">
           <span
             className="inline-flex items-center gap-1 whitespace-nowrap"
-            title={`${card.quantidadePaineis} painéis`}
+            title={card.quantidadePaineis == null ? 'Quantidade de painéis não informada' : `${card.quantidadePaineis} painéis`}
           >
             <Sun className="w-3 h-3 text-subtle-foreground shrink-0" aria-hidden="true" />
-            {card.quantidadePaineis}
+            {card.quantidadePaineis ?? '—'}
           </span>
           <span
             className={cn(

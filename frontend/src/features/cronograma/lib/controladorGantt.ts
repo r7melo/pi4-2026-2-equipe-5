@@ -47,7 +47,9 @@ export function criarControladorGantt(
   configurarTemplatesGantt(gantt, () => controle.hojeCivil);
   gantt.config.drag_move = controle.canDrag;
   gantt.config.drag_resize = false;
-  gantt.config.order_branch = controle.canDrag;
+  // O fornecedor instala o arraste vertical apenas no init. Os eventos abaixo
+  // conferem canDrag a cada gesto, inclusive durante consultas e escritas.
+  gantt.config.order_branch = true;
   gantt.config.drag_progress = false;
   gantt.config.drag_links = false;
   if (controle.janelaDatas) {

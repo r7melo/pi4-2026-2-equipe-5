@@ -6,6 +6,7 @@ import { periodoCivilValido, diasUteisCivis, dataFimDiasUteisCivil, diaUtilCivil
 import { hojeCivilOperacional } from '@/shared/lib/datas/instantes';
 import type { Programacao, CriarProgramacaoPayload } from '@/shared/types/programacoes';
 import type { EquipeTemporal, AlteracaoEquipeTemporal, OcupacaoGantt, DisponibilidadeInstalador } from '@/shared/types/equipeTemporal';
+import { obraAptaParaProgramar } from '@/shared/lib/programacaoObra';
 
 export class FalhaEquipeTemporal extends Error {
   status: number;
@@ -43,8 +44,8 @@ export function criarProgramacaoTemporal(payload: CriarProgramacaoPayload) {
   const obras = obterObrasArmazenadas();
   const obra = obras.find(o => o.id === payload.obraId);
   if (!obra) throw new FalhaEquipeTemporal(404, 'OBRA_NOT_FOUND', 'Obra não encontrada.');
-  if (!['Separado','EmAndamento','Assistencia'].includes(obra.status)) throw new FalhaEquipeTemporal(400,'VALIDATION_ERROR','A obra precisa estar apta para instalação.');
-  if (!obra.quantidadePaineis || !diaUtilCivil(payload.dataInicio) || !Number.isInteger(payload.pessoasPrevistas) || (payload.pessoasPrevistas ?? 0) < 1) falhar('Informe painéis, pessoas previstas e início em dia útil.');
+  if (!obra.quantidadePaineis || !diaUtilCivil(payload.dataInicio) || !Number.isInteger(payload.pessoasPrevistas) || (payload.pessoasPrevistas ?? 0) < 1) return falhar('Informe painéis, pessoas previstas e início em dia útil.');
+  if (!obraAptaParaProgramar(obra)) throw new FalhaEquipeTemporal(400,'VALIDATION_ERROR','A obra precisa estar apta para instalação.');
   const fim = dataFimDiasUteisCivil(payload.dataInicio, Math.ceil(obra.quantidadePaineis/9));
   const ids = payload.integrantesIds ?? [];
   if (new Set(ids).size !== ids.length) falhar('Não repita integrantes.');

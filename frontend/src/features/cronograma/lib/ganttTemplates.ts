@@ -11,6 +11,7 @@ import {
 import { diasUteisCivis } from "@/shared/lib/datas/civil";
 import { formatarDataBR } from "@/shared/lib/datas/br";
 import { calcularPercentualDecorridoCivil } from "@/features/cronograma/lib/reordenacaoVerticalGantt";
+import { etapaObraCronograma } from './etapaObra';
 
 const TOOLTIP_STATUS_META: Record<
   string,
@@ -22,6 +23,7 @@ const TOOLTIP_STATUS_META: Record<
   NoDeposito: { label: "No Depósito", tone: "info", mat: "No Depósito", matTone: "info" },
   MaterialComprado: { label: "Material Comprado", tone: "warning", mat: "Comprado", matTone: "warning" },
   Assistencia: { label: "Assistência", tone: "warning", mat: "Assistência", matTone: "warning" },
+  AssistenciaConcluida: { label: "Assistência Concluída", tone: "success", mat: "Kit Pronto / Separado", matTone: "success" },
 };
 
 export function configurarTemplatesGantt(
@@ -56,13 +58,14 @@ export function configurarTemplatesGantt(
         return "gantt-project-team";
       }
       let classeBase: string;
+      const etapa = etapaObraCronograma({ status: task.statusObra, subStatusPosObra: task.subStatusPosObra });
       if ((task.pessoasFaltantes ?? 0) > 0) {
         classeBase = "gantt-equipe-incompleta";
-      } else if (task.statusObra === "Separado" || task.statusObra === "Concluido") {
+      } else if (etapa === "Separado" || etapa === "Concluido" || etapa === "AssistenciaConcluida") {
         classeBase = "gantt-material-pronto";
       } else if (task.statusObra === "EmAndamento" || task.statusObra === "NoDeposito") {
         classeBase = "gantt-material-pendente";
-      } else if (task.statusObra === "MaterialComprado" || task.statusObra === "Assistencia") {
+      } else if (etapa === "MaterialComprado" || etapa === "Assistencia") {
         classeBase = "gantt-material-assistencia";
       } else if (task.materialPronto === true) {
         classeBase = "gantt-material-pronto";
@@ -124,7 +127,8 @@ export function configurarTemplatesGantt(
         return `<div class="gantt-tt-card"><div class="gantt-tt-accent is-info" aria-hidden="true"></div><div class="gantt-tt-body"><div class="gantt-tt-head"><span class="gantt-tt-title">${escaparHtml(task.text || "")}</span></div><div class="gantt-tt-meta">${escaparHtml(dataIni)} – ${escaparHtml(dataFim)}</div></div></div>`;
       }
 
-      const metaStatus = task.statusObra ? TOOLTIP_STATUS_META[task.statusObra] : undefined;
+      const etapa = etapaObraCronograma({ status: task.statusObra, subStatusPosObra: task.subStatusPosObra });
+      const metaStatus = etapa ? TOOLTIP_STATUS_META[etapa] : undefined;
       const tone: "success" | "info" | "warning" =
         metaStatus?.tone ?? (task.materialPronto ? "success" : "info");
       const matLabel =

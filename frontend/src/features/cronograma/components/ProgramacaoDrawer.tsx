@@ -9,6 +9,7 @@ import type { FaseReagendamento } from '../types/gavetaGantt';
 import { PainelEquipeTemporal } from './PainelEquipeTemporal';
 import { FormularioReagendamento } from './drawer/FormularioReagendamento';
 import { PainelProntidao } from './drawer/PainelProntidao';
+import { etapaObraCronograma } from '../lib/etapaObra';
 
 export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra, homologacao, onClose, canEdit, podeEditar, onReagendar, bloqueado, fase, aviso, renderizarAcoesObra, mapaConflitos }: {
   programacao: Programacao; programacoes: Programacao[]; obrasPorId?: ReadonlyMap<number, ResumoObraConflito>; obra?: ObraGanttResumo; homologacao?: HomologacaoGanttResumo;
@@ -95,7 +96,7 @@ export function ProgramacaoDrawer({ programacao, programacoes, obrasPorId, obra,
 
         <div className="p-5">
           <PainelProntidao
-            materialStatus={obra?.status}
+            materialStatus={etapaObraCronograma(obra)}
             parecerHomologacao={homologacao?.parecerAcesso}
             registroTecnico={homologacao?.artTrt}
             prazoVistoria={homologacao?.prazoVistoria}

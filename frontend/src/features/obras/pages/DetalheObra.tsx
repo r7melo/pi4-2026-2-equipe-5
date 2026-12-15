@@ -54,7 +54,7 @@ export default function DetalheObra() {
       ? "Falha de conexão"
       : !obra
         ? "Obra não encontrada"
-        : `${obra.categoria || "Residencial"} · ${obra.cliente?.cidade || "Cidade não informada"} · ${rotuloStatus}`;
+        : `${obra.categoria || "Categoria não informada"} · ${obra.cliente?.cidade || "Cidade não informada"} · ${rotuloStatus}`;
 
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-background-app">

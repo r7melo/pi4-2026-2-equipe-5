@@ -153,8 +153,8 @@ export function filtrarOrdenarObrasKanban(
   return filtros.baseOrdenada ? list : ordenarObrasPorPrazo(list);
 }
 
-export function getCategoriaBadgeStyle(categoria: string) {
-  switch (categoria.toLowerCase()) {
+export function getCategoriaBadgeStyle(categoria: string | null) {
+  switch (categoria?.toLowerCase()) {
     case "residencial":
       return "bg-info-light text-info border-info-border";
     case "comercial":

@@ -2,6 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listarObras } from "@/features/obras/services/obras";
 import type { ListaObras } from "@/shared/types/obras";
+import { obraAptaParaProgramar } from '@/shared/lib/programacaoObra';
 import { cederAoNavegador } from "@/shared/lib/cederAoNavegador";
 import { assinarSessaoOperacional, capturarSessaoOperacional, exigirSessaoOperacional, sessaoOperacionalVigente } from "@/shared/lib/sessaoOperacao";
 
@@ -48,7 +49,7 @@ export function useCatalogoOperacionalObras(destino: "kanban" | "cronograma") {
     if (!atual?.data || atual.status !== "success" || atual.isInvalidated || atual.fetchStatus !== "idle") return false;
     if (obraId === undefined) return true;
     const obra = atual.data.itens.find(o => o.id === obraId);
-    return Boolean(obra && ["Separado", "EmAndamento", "Assistencia"].includes(obra.status) && (obra.quantidadePaineis ?? 0) > 0);
+    return Boolean(obra && obraAptaParaProgramar(obra));
   }, [cliente, destino, sessao]);
   const consulta = useQuery({
     queryKey: ["obras", destino === "kanban" ? "kanbanIntegral" : "cronogramaIntegral", sessao],

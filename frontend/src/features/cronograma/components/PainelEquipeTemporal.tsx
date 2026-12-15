@@ -1,6 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { CalendarDays, Pencil, Trash2, Users } from 'lucide-react';
 import type { Programacao } from '@/shared/types/programacoes';
 import type { IntegranteTemporal, AlteracaoEquipeTemporal } from '@/shared/types/equipeTemporal';
@@ -211,10 +210,6 @@ export function PainelEquipeTemporal({
     const enviadas = { ...versoes.current };
     const campos: Campo[] = alteracao.tipo === 'previstas' ? ['previstas']
       : alteracao.tipo === 'remover' ? ['saidaRemocao'] : ['entrada', 'saida', 'usuarioId'];
-    const avisoConflito =
-      (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') && conflitoSelecionado
-        ? `${conflitoSelecionado.nome} (${conflitoSelecionado.detalhe}).`
-        : '';
     setErro(''); setSucesso('');
     const operacao = { id: idOrigem, sessao, alteracao };
     operacaoParticipacao.current = operacao;
@@ -225,9 +220,6 @@ export function PainelEquipeTemporal({
           (perfilAtual !== 'Administrador' && perfilAtual !== 'Engenharia')) return;
       const limpos = campos.filter(campo => versoes.current[campo] === enviadas[campo]);
       setSujos(atual => Object.assign({}, atual, Object.fromEntries(limpos.map(campo => [campo, false]))));
-      if (avisoConflito) {
-        toast.warning('Conflito de agenda', { description: avisoConflito });
-      }
       setSucesso('Equipe atualizada.');
       if (alteracao.tipo === 'incluir' || alteracao.tipo === 'datas') {
         if (limpos.includes('usuarioId')) setUsuarioId('');

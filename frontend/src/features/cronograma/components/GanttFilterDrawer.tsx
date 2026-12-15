@@ -11,7 +11,7 @@ import type { Usuario } from "@/shared/types/autorizacao";
 import type { GanttFiltrosAvancados } from "../types/gantt";
 import type { CategoriaObraGantt } from "@/features/cronograma/types/visaoCronograma";
 import { CATEGORIAS_OBRA } from "@/shared/constants/categoriasObra";
-import { COLUNAS_KANBAN, type StatusObra } from "@/shared/constants/kanbanStatus";
+import { COLUNAS_QUADRO_KANBAN, type ColunaKanbanId } from "@/shared/constants/kanbanStatus";
 
 interface GanttFilterDrawerProps {
   aberto: boolean;
@@ -27,9 +27,9 @@ const OPCOES_CATEGORIA: ReadonlyArray<OpcaoSelect<"" | CategoriaObraGantt>> = [
   ...CATEGORIAS_OBRA.map((cat) => ({ valor: cat, rotulo: cat })),
 ];
 
-const OPCOES_ETAPA: ReadonlyArray<OpcaoSelect<"" | StatusObra>> = [
+const OPCOES_ETAPA: ReadonlyArray<OpcaoSelect<"" | ColunaKanbanId>> = [
   { valor: "", rotulo: "Todas" },
-  ...COLUNAS_KANBAN.map((col) => ({ valor: col.id, rotulo: col.label })),
+  ...COLUNAS_QUADRO_KANBAN.map((col) => ({ valor: col.id, rotulo: col.label })),
 ];
 
 const OPCOES_PRIORIDADE: ReadonlyArray<OpcaoSelect> = [

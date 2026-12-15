@@ -33,7 +33,7 @@ it.each([['2026-12-11', 200, 200], ['2026-12-12', 200, 200], ['2026-12-11', 20, 
     expect(p.duracaoEstimadaDias).toBe(diasUteisCivis(p.dataInicio, p.dataFim));
     expect(p.duracaoEstimadaDias).toBeGreaterThanOrEqual(2); expect(p.duracaoEstimadaDias).toBeLessThanOrEqual(15);
     const obra = obras.find(o => o.id === p.obraId)!;
-    expect(Math.ceil(obra.quantidadePaineis / 9)).toBe(p.duracaoEstimadaDias);
+    expect(Math.ceil(obra.quantidadePaineis! / 9)).toBe(p.duracaoEstimadaDias);
     if (obra.status === 'Concluido') expect(p.dataFim < hojeUtil).toBe(true);
     else if (obra.status === 'EmAndamento') expect(p.dataInicio <= hojeUtil && p.dataFim >= hojeUtil).toBe(true);
     else expect(p.dataInicio > hojeUtil).toBe(true);

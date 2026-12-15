@@ -19,7 +19,7 @@ export interface EquipeTemporal {
   pessoasFaltantes: number;
   pessoaDia: number;
   integrantes: IntegranteTemporal[];
-  avisosConflito?: AvisoConflitoAgenda[];
+  avisosConflito?: AvisoConflitoAgenda[] | null;
 }
 export interface DisponibilidadeInstalador {
   usuarioId: number;

@@ -16,11 +16,11 @@ export interface ObraDetalheKanban {
   dataFimEstimada: string | null;
   dataInicioReal?: string | null;
   dataFimReal?: string | null;
-  endereco?: string;
-  quantidadePaineis?: number;
-  quantidadeInversores?: number;
+  endereco?: string | null;
+  quantidadePaineis?: number | null;
+  quantidadeInversores?: number | null;
   valorTotal?: number;
-  categoria?: string;
+  categoria?: string | null;
   observacoes?: string;
   descricao?: string | null;
 }

@@ -107,7 +107,7 @@ export async function gerarPdfRelatorio(obras: ObraFinanceiraEntrada[], relatori
   });
   text(`${s.apuradas} de ${d.obras.length} obras com apuração financeira. Totais consideram somente as obras apuradas.`, left, 379 - ajuste, 9, regular, muted);
   text('Obras do recorte', left, 350 - ajuste, 12, bold, navy); y = 335 - ajuste;
-  const rows = d.obras.map(o => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis, o.inicioObra ? formatarDataBR(o.inicioObra) : 'Não informado', brl(o.relatorio?.receita), brl(o.relatorio?.custoTotal), brl(o.relatorio?.lucro)]);
+  const rows = d.obras.map(o => [o.id, o.clienteNome, (statuses[o.status] ?? o.status), o.quantidadePaineis ?? 'Não informado', o.inicioObra ? formatarDataBR(o.inicioObra) : 'Não informado', brl(o.relatorio?.receita), brl(o.relatorio?.custoTotal), brl(o.relatorio?.lucro)]);
   table(['Obra', 'Cliente', 'Situação', 'Painéis', 'Início', 'Receita', 'Custo', 'Resultado'], rows, [36, 190, 88, 47, 85, 102, 102, area - 650], ['left', 'left', 'left', 'right', 'left', 'right', 'right', 'right'], 'Obras do recorte • continuação');
   if (y < 105) next(); text('Não informado: a obra não possui apuração financeira disponível.', left, y, 8, regular, muted);
   const apuradas = d.obras.filter(o => o.relatorio);

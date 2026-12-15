@@ -27,9 +27,9 @@ interface AbaDadosObraProps {
 
 function criarCampos(card: ObraKanbanCard, detalhe?: ObraDetalheKanban) {
   return {
-    endereco: detalhe?.endereco ?? card.endereco ?? "",
-    quantidadePaineis: detalhe?.quantidadePaineis ?? card.quantidadePaineis ?? 0,
-    quantidadeInversores: detalhe?.quantidadeInversores !== undefined ? String(detalhe.quantidadeInversores) : "",
+    endereco: (detalhe ? detalhe.endereco : card.endereco) ?? "",
+    quantidadePaineis: String((detalhe ? detalhe.quantidadePaineis : card.quantidadePaineis) ?? ""),
+    quantidadeInversores: detalhe?.quantidadeInversores != null ? String(detalhe.quantidadeInversores) : "",
     previsaoFim: detalhe?.dataFimEstimada ?? card.dataFimEstimada ?? "",
     observacoes: detalhe?.descricao ?? detalhe?.observacoes ?? card.observacoes ?? "",
   };
@@ -80,7 +80,7 @@ export function AbaDadosObra({
     e.preventDefault();
     if (!canEdit || loadingDetalhe || !onSalvar) return;
 
-    if (!formDados.endereco.trim()) {
+    if (!formDados.endereco.trim() && criarCampos(card, detalhe).endereco.trim()) {
       setErroEndereco(true);
       document.getElementById("endereco-kanban")?.focus();
       toast.error("O endereço da obra é obrigatório.");
@@ -104,8 +104,8 @@ export function AbaDadosObra({
 
     try {
       await onSalvar(card.id, {
-        endereco: formDados.endereco.trim(),
-        quantidadePaineis: Number(formDados.quantidadePaineis),
+        endereco: formDados.endereco.trim() || undefined,
+        quantidadePaineis: formDados.quantidadePaineis.trim() ? Number(formDados.quantidadePaineis) : undefined,
         ...(inversoresNum !== undefined && Number.isFinite(inversoresNum)
           ? { quantidadeInversores: inversoresNum }
           : {}),
@@ -125,7 +125,7 @@ export function AbaDadosObra({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-3 space-y-1">
             <label htmlFor="endereco-kanban" className="text-xs font-semibold text-foreground-muted block">
-              Endereço <span className="text-destructive">*</span>
+              Endereço
             </label>
             <input
               id="endereco-kanban"
@@ -144,7 +144,7 @@ export function AbaDadosObra({
                 "w-full h-9 text-xs px-2.5 bg-surface-subtle focus:bg-surface text-foreground border rounded-lg disabled:bg-muted disabled:text-muted-foreground",
                 erroEndereco ? "border-destructive" : "border-border-strong"
               )}
-              placeholder="Endereço da instalação..."
+              placeholder="Não informado"
             />
             {erroEndereco && (
               <p id="erro-endereco-kanban" className="text-xs text-destructive">
@@ -162,8 +162,10 @@ export function AbaDadosObra({
               type="number"
               min="1"
               step="1"
+              required={criarCampos(card, detalhe).quantidadePaineis !== ''}
+              placeholder="Não informado"
               value={formDados.quantidadePaineis}
-              onChange={(e) => editarCampo('quantidadePaineis', Number(e.target.value))}
+              onChange={(e) => editarCampo('quantidadePaineis', e.target.value)}
               disabled={!canEdit || loadingDetalhe}
               className="w-full h-9 text-xs px-2.5 bg-surface-subtle focus:bg-surface text-foreground border border-border-strong rounded-lg tabular-nums disabled:bg-muted disabled:text-muted-foreground"
             />
@@ -178,7 +180,8 @@ export function AbaDadosObra({
               type="number"
               min="0"
               step="1"
-              placeholder="—"
+              placeholder="Não informado"
+              required={detalhe?.quantidadeInversores != null}
               value={formDados.quantidadeInversores}
               onChange={(e) => editarCampo('quantidadeInversores', e.target.value)}
               disabled={!canEdit || loadingDetalhe}
