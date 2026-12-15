@@ -17,21 +17,21 @@ export default function DashboardLayout() {
   const token = useAuthStore((s) => s.token);
   const [headerNode, setHeaderNode] = useState<HTMLElement | null>(null);
 
-  if (!perfilEscritorio(perfil)) {
+  if (!perfilEscritorio(perfil) && perfil !== "InstaladorCampo") {
     return <Navigate to="/sem-permissao" state={{ de: location.pathname }} replace />;
   }
 
-  return (
-    <SignalRProvider>
-      <SidebarProvider>
-        <ModoDisplayProvider autorizado={Boolean(token) && podeVerModo(perfil)} identidadeSessao={token} perfil={perfil}>
+  const conteudo = (
+    <SidebarProvider>
+      <ModoDisplayProvider autorizado={Boolean(token) && podeVerModo(perfil)} identidadeSessao={token} perfil={perfil}>
         <HeaderPortalContext.Provider value={headerNode}>
           <DashboardConteudo onHeader={setHeaderNode} />
         </HeaderPortalContext.Provider>
-        </ModoDisplayProvider>
-      </SidebarProvider>
-    </SignalRProvider>
+      </ModoDisplayProvider>
+    </SidebarProvider>
   );
+  // O painel de campo utiliza HTTP e não consome os eventos operacionais de escritório.
+  return perfil === "InstaladorCampo" ? conteudo : <SignalRProvider>{conteudo}</SignalRProvider>;
 }
 
 function DashboardConteudo({ onHeader }: { onHeader: (no: HTMLElement | null) => void }) {

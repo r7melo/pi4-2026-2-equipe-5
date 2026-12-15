@@ -96,18 +96,16 @@ function App({ ambiente: Ambiente = Fragment }: AplicacaoProps) {
             <Route path="/sem-permissao" element={comCarregamento(<SemPermissao />)} />
           </Route>
 
-          {/* Rota Mobile Standalone (layout próprio, sem Sidebar) */}
-          <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
-            <Route path="/linkparainstaladores" element={comCarregamento(<RegiaoTemporal><LinkInstaladores /></RegiaoTemporal>)} />
-          </Route>
-
-          {/* Rotas Privadas (Protegidas por JWT com DashboardLayout) */}
+          {/* Rotas privadas: JWT e layout adequado ao contexto de cada perfil. */}
           <Route element={<ProtectedRoute />}>
             <Route element={comCarregamento(<DashboardLayout />)}>
+              <Route path="/configuracoes" element={comCarregamento(<Configuracoes />)} />
+              <Route element={<ProtectedRoute allowedRoles={["InstaladorCampo"]} />}>
+                <Route path="/linkparainstaladores" element={comCarregamento(<RegiaoTemporal><LinkInstaladores /></RegiaoTemporal>)} />
+              </Route>
               {/* Kanban: Visível para Admin, Engenharia e Financeiro */}
               <Route element={<ProtectedRoute allowedRoles={["Administrador", "Engenharia", "Financeiro"]} />}>
                 <Route path="/kanban" element={comCarregamento(<RegiaoTemporal><Kanban /></RegiaoTemporal>)} />
-                <Route path="/configuracoes" element={comCarregamento(<Configuracoes />)} />
               </Route>
 
               {/* Equipes (Gantt): Visível para Admin, Engenharia e Financeiro */}

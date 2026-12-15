@@ -51,7 +51,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
           </div>
         ) : (
           <>
-            <div className="bg-surface-subtle border-b border-border-subtle pt-3.5 pb-4 px-4 space-y-3">
+            <div className="w-full max-w-7xl mx-auto border-b border-border-subtle p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)] gap-4 lg:gap-6 shrink-0">
               {instalacoes.length > 1 && (
                 <div className="space-y-1">
                   <label
@@ -75,7 +75,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
               )}
 
               {detalhes && (
-                <>
+                <div className={`min-w-0 space-y-3 ${instalacoes.length === 1 ? "lg:col-span-2" : ""}`}>
                   <div className="flex justify-between items-start">
                     <div>
                       <Badge
@@ -90,11 +90,9 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
                           : ""}
                         {detalhes.equipeNome || "Equipe de Campo"}
                       </Badge>
-                      <h1 className="text-xl font-bold mt-2 text-foreground leading-tight">
-                        Instalação
-                        <br />
-                        {detalhes.clienteNome}
-                      </h1>
+                      <h2 className="text-xl font-semibold mt-2 text-foreground leading-tight break-words">
+                        Instalação {detalhes.clienteNome}
+                      </h2>
                     </div>
                   </div>
 
@@ -102,7 +100,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
                     <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                     <span className="leading-snug">{detalhes.endereco}</span>
                   </p>
-                </>
+                </div>
               )}
             </div>
 
@@ -128,7 +126,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
               </div>
             ) : (
               <>
-                <main className="flex-1 px-4 py-4 space-y-4">
+                <div className="flex-1 w-full max-w-7xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-4 content-start">
 
                   <div className="bg-surface p-3.5 rounded-xl border border-border-subtle flex items-center justify-between gap-3">
                     <div className="min-w-0">
@@ -150,7 +148,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
                     ) : null}
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0 lg:row-span-2">
                     <h3 className="text-xs font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
                       <Package className="w-4 h-4 text-muted-foreground" /> Resumo do Kit
                     </h3>
@@ -180,7 +178,7 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
                   </div>
 
                   {detalhes.instrucoes && (
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0 lg:col-start-1">
                       <h3 className="text-xs font-semibold text-foreground-muted uppercase tracking-wider flex items-center gap-1.5">
                         <AlertCircle className="w-4 h-4 text-muted-foreground" /> Instruções de Campo
                       </h3>
@@ -190,12 +188,12 @@ export function PainelInstalacoes({ ativo }: { ativo: boolean }) {
                     </div>
                   )}
 
-                </main>
+                </div>
 
-                <div className="sticky bottom-0 sm:rounded-b-xl bg-surface border-t border-border-subtle p-3.5 flex gap-2.5">
+                <div className="sticky bottom-0 bg-surface border-t border-border-subtle p-4 sm:px-6 flex justify-end gap-2.5 shrink-0">
                   <Button
                     onClick={() => abrirRotaMapa(detalhes.endereco, detalhes.linkNavegacao)}
-                    className="flex-1 h-11 text-xs font-semibold flex justify-center items-center gap-2 cursor-pointer"
+                    className="w-full sm:w-auto sm:min-w-44 h-11 text-sm font-semibold flex justify-center items-center gap-2 cursor-pointer"
                   >
                     <Navigation className="w-4 h-4" />
                     Iniciar Rota

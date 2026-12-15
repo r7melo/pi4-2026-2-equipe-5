@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Menu,
+  HardHat,
 } from "lucide-react";
 import { Drawer } from "@/shared/components/ui/Drawer";
 import { AvatarIniciais } from "@/shared/components/ui/AvatarIniciais";
@@ -67,6 +68,12 @@ export default function Sidebar() {
 
   const navItems: NavItem[] = [
     {
+      label: "Painel do instalador",
+      path: "/linkparainstaladores",
+      icon: HardHat,
+      roles: ["InstaladorCampo"],
+    },
+    {
       label: "Obras",
       path: "/kanban",
       icon: LayoutDashboard,
@@ -115,7 +122,7 @@ export default function Sidebar() {
   const rotuloPerfil = perfilCanonico(perfil) ? ROTULOS_PERFIS[perfil] : perfil || "Conta ativa";
   const nomeConta = usuario?.nome?.trim() || "Usuário autenticado";
   const mostrarConfiguracoes = location.pathname.replace(/\/+$/, "") !== "/sem-permissao" &&
-    Boolean(perfil && ["Administrador", "Engenharia", "Financeiro"].includes(perfil));
+    perfilCanonico(perfil);
   const allowedItems = navItems.filter((item) => perfil && item.roles.includes(perfil));
 
   const checkIsActive = (path: string) => {

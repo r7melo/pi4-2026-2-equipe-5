@@ -35,7 +35,7 @@ export const paginas = {
 
 export type NomePagina = keyof typeof paginas;
 export function paginasDoPerfil(perfil?: NomePerfil): NomePagina[] {
-  if (perfil === 'InstaladorCampo') return ['instalador'];
+  if (perfil === 'InstaladorCampo') return ['layout', 'instalador', 'configuracoes'];
   if (!perfil || !['Administrador', 'Engenharia', 'Financeiro'].includes(perfil)) return [];
   const comuns: NomePagina[] = ['layout', 'kanban', 'equipes', 'detalheObra', 'materiaisObra', 'configuracoes'];
   if (perfil === 'Administrador' || perfil === 'Engenharia') comuns.push('clientes', 'cadastrarObra', 'homologacao');

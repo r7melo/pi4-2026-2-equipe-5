@@ -23,6 +23,7 @@ const ROTAS_ESTATICAS_PERMITIDAS = new Set([
   "/financeiro",
   "/produtos",
   "/linkparainstaladores",
+  "/configuracoes",
 ]);
 
 const REGEX_OBRAS_DINAMICAS = /^\/obras\/\d+(\/materiais)?$/;
@@ -126,7 +127,10 @@ export function salvarRotaRetorno(rota: string): void {
 export function isRotaAutorizadaParaPerfil(pathname: string, perfilNome?: NomePerfil): boolean {
   if (!perfilNome) return false;
 
-  // InstaladorCampo possui acesso exclusivo a /linkparainstaladores (Rotas #37-#39); perfis de escritório não acessam
+  // Preferências e segurança da própria conta estão disponíveis a todos os perfis.
+  if (pathname === "/configuracoes") return perfilCanonico(perfilNome);
+
+  // O painel de campo é exclusivo do instalador; as rotas de escritório continuam bloqueadas.
   if (pathname === "/linkparainstaladores") {
     return perfilNome === "InstaladorCampo";
   }
@@ -141,7 +145,6 @@ export function isRotaAutorizadaParaPerfil(pathname: string, perfilNome?: NomePe
     if (
       pathname === "/kanban" ||
       pathname === "/equipes" ||
-      pathname === "/configuracoes" ||
       pathname === "/relatorios" ||
       pathname === "/financeiro" ||
       pathname === "/produtos"
@@ -157,7 +160,6 @@ export function isRotaAutorizadaParaPerfil(pathname: string, perfilNome?: NomePe
     if (
       pathname === "/kanban" ||
       pathname === "/equipes" ||
-      pathname === "/configuracoes" ||
       pathname === "/clientes" ||
       pathname === "/cadastrarobra" ||
       pathname === "/acompanharhomologacao"
