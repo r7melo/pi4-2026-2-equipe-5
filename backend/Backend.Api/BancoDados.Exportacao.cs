@@ -19,7 +19,11 @@ public sealed partial class BancoDados
         using var conexao = Abrir();
         using var transacao = SnapshotExportacao(conexao);
         using var comando = Comando(conexao, transacao, """
-            SELECT o.id, c.nome, o.status::text, o.quantidade_paineis,
+            SELECT o.id, c.nome,
+                   CASE WHEN o.status = 'MaterialComprado' AND NOT EXISTS (
+                       SELECT 1 FROM material m WHERE m.id_obra = o.id AND m.status_logistico::text <> 'EmSolicitacao'
+                   ) THEN 'AguardandoCompra' ELSE o.status::text END,
+                   o.quantidade_paineis,
                    COALESCE(o.data_inicio_real, o.data_inicio_estimada),
                    r.valor_obra, r.custo_mao_obra, r.custo_insumos, r.custo_total
             FROM obra o JOIN cliente c ON c.id = o.id_cliente
@@ -58,9 +62,9 @@ public sealed partial class BancoDados
         using var conexao = Abrir();
         using var transacao = SnapshotExportacao(conexao);
         string cliente, status;
-        string? endereco, descricao, instrucoes, projeto;
+        string? endereco, descricao;
         using (var comando = Comando(conexao, transacao, """
-            SELECT c.nome, o.endereco, o.status::text, o.descricao, o.instrucoes, o.projeto_arquivo
+            SELECT c.nome, o.endereco, o.status::text, o.descricao
             FROM obra o JOIN cliente c ON c.id = o.id_cliente
             WHERE o.id = @id AND o.excluida_em IS NULL
             """, ("id", obraId)))
@@ -68,7 +72,7 @@ public sealed partial class BancoDados
             using var leitor = comando.ExecuteReader();
             if (!leitor.Read()) return null;
             cliente = leitor.GetString(0); endereco = Texto(leitor, 1); status = leitor.GetString(2);
-            descricao = Texto(leitor, 3); instrucoes = Texto(leitor, 4); projeto = Texto(leitor, 5);
+            descricao = Texto(leitor, 3);
         }
         var materiais = new List<MaterialExportacao>();
         using (var comando = Comando(conexao, transacao, """
@@ -83,7 +87,7 @@ public sealed partial class BancoDados
         }
         PrepararExportacao.ConferirLimite(materiais.Count);
         var programacoes = ProgramacoesExportacao(conexao, transacao, null, null, obraId);
-        var documento = new DocumentoInstalacao(contexto, obraId, cliente, endereco, status, descricao, instrucoes, projeto, materiais, programacoes);
+        var documento = new DocumentoInstalacao(contexto, obraId, cliente, endereco, status, descricao, materiais, programacoes);
         PrepararExportacao.ConferirInstalacao(documento);
         transacao.Commit();
         return documento;

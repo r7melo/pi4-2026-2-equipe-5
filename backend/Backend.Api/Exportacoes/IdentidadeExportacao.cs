@@ -22,7 +22,13 @@ public static class IdentidadeExportacao
     public static string Situacao(string status) => status switch
     {
         "Concluido" => "Concluída", "EmAndamento" => "Em andamento", "NoDeposito" => "No depósito",
-        "MaterialComprado" => "Material comprado", "Separado" => "Separada", "Agendado" => "Agendada",
+        "MaterialComprado" => "Material comprado", "AguardandoCompra" => "Aguardando compra de materiais",
+        "Separado" => "Separada", "Agendado" => "Agendada",
         "Recebido" => "Recebida", "Assistencia" => "Assistência", "EmSolicitacao" => "Em solicitação", _ => status,
     };
+
+    public static string SituacaoInstalacao(string status, IReadOnlyList<MaterialExportacao> materiais) =>
+        status == "MaterialComprado" && !materiais.Any(m => m.Situacao != "EmSolicitacao")
+            ? "Aguardando compra de materiais"
+            : Situacao(status);
 }

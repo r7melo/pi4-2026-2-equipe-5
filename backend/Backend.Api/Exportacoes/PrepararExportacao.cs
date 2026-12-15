@@ -56,7 +56,6 @@ public static class PrepararExportacao
         var avisos = new List<string>();
         if (string.IsNullOrWhiteSpace(d.Endereco)) avisos.Add("Endereço não informado");
         if (string.IsNullOrWhiteSpace(d.Descricao)) avisos.Add("Observações técnicas não informadas");
-        if (string.IsNullOrWhiteSpace(d.Instrucoes)) avisos.Add("Instruções de instalação não informadas");
         if (!d.Materiais.Any(m => m.Quantidade > 0)) avisos.Add("Kit de materiais não informado");
         if (d.Programacoes.Count == 0) avisos.Add("Equipe e período não informados");
         foreach (var p in d.Programacoes.Where(p => p.Integrantes.Count == 0)) avisos.Add($"Equipe não informada — programação #{p.Id}");
@@ -70,7 +69,7 @@ public static class PrepararExportacao
     {
         ConferirLimite(d.Materiais.Count);
         ConferirProgramacoes(d.Programacoes);
-        foreach (var s in new[] { d.Cliente, d.Endereco, d.Status, d.Descricao, d.Instrucoes, d.Projeto }) _ = Texto(s);
+        foreach (var s in new[] { d.Cliente, d.Endereco, d.Status, d.Descricao }) _ = Texto(s);
         foreach (var m in d.Materiais) foreach (var s in new[] { DescricaoMaterial(m), m.Tipo, m.Unidade, m.Situacao }) _ = Texto(s);
     }
 }

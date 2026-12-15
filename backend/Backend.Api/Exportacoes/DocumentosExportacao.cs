@@ -27,5 +27,5 @@ public sealed record DocumentoCronograma(ContextoExportacao Contexto, IReadOnlyL
 // Não há campos financeiros nestes contratos ou nas consultas do dossiê.
 public sealed record MaterialExportacao(int Id, string Nome, string Tipo, int Quantidade, string Unidade, string Situacao, string? NomeCatalogo = null);
 public sealed record DocumentoInstalacao(ContextoExportacao Contexto, int ObraId, string Cliente, string? Endereco,
-    string Status, string? Descricao, string? Instrucoes, string? Projeto,
+    string Status, string? Descricao,
     IReadOnlyList<MaterialExportacao> Materiais, IReadOnlyList<ProgramacaoExportacao> Programacoes);

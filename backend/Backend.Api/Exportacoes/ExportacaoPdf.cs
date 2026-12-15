@@ -272,12 +272,12 @@ public static class ExportacaoPdf
         public void CartaoInstalacao(DocumentoInstalacao d)
         {
             var linhas = new List<LinhaCartao>();
-            foreach (var campo in new[] { ("Obra", $"#{d.ObraId} — {d.Cliente}"), ("Cliente", d.Cliente), ("Endereço", Texto(d.Endereco)), ("Situação", Situacao(d.Status)), ("Projeto", Texto(d.Projeto)) })
+            foreach (var campo in new[] { ("Obra", $"#{d.ObraId} — {d.Cliente}"), ("Cliente", d.Cliente), ("Endereço", Texto(d.Endereco)), ("Situação", SituacaoInstalacao(d.Status, d.Materiais)) })
             {
                 var partes = Quebrar(campo.Item2, Area - 116, 8.5f);
                 linhas.AddRange(partes.Select((parte, i) => new LinhaCartao(i == 0 ? campo.Item1 : "", parte, true)));
             }
-            foreach (var campo in new[] { ("Observações técnicas", d.Descricao), ("Instruções de instalação", d.Instrucoes) })
+            foreach (var campo in new[] { ("Observações técnicas", d.Descricao) })
             {
                 linhas.Add(new("", campo.Item1, Separador: true));
                 linhas.AddRange(Quebrar(Texto(campo.Item2), Area - 32, 8.5f).Select(parte => new LinhaCartao("", parte)));

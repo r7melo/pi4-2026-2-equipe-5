@@ -37,7 +37,7 @@ public sealed partial class BancoDados
         string? endereco;
         string? projeto, instrucoes;
         using (var comando = Comando(conexao, """
-            SELECT o.id, c.nome, o.endereco, o.projeto_arquivo, o.instrucoes
+            SELECT o.id, c.nome, o.endereco, o.projeto_arquivo, COALESCE(NULLIF(btrim(o.instrucoes), ''), NULLIF(btrim(o.descricao), ''))
             FROM obra o JOIN cliente c ON c.id = o.id_cliente
             WHERE o.id = @obra AND o.excluida_em IS NULL AND EXISTS
                 (SELECT 1 FROM equipe_integrante i JOIN programacao_obra p ON p.id = i.id_programacao

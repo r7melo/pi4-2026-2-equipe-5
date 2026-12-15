@@ -30,7 +30,7 @@ if (args.Contains("--limites"))
     PrepararExportacao.ConferirProgramacoes(Enumerable.Repeat(p with{Integrantes=[]},1000).ToArray());
     Falha(()=>PrepararExportacao.ConferirProgramacoes(Enumerable.Repeat(p with{Integrantes=[]},1001).ToArray()),400);
     var longo=string.Concat(Enumerable.Repeat("a😀 ",1500))+"FIM_UNICODE";
-    var d=new DocumentoInstalacao(contexto,1,"Cliente",null,"EmAndamento",longo,null,null,[],[]);
+    var d=new DocumentoInstalacao(contexto,1,"Cliente",null,"EmAndamento",longo,[],[]);
     using(var w=new XLWorkbook(new MemoryStream(ExportacaoXlsx.Instalacao(d))))
         Check(w.Worksheet("Instalação").Cell("B7").GetString()==longo,"Texto Unicode cortado.");
     var limite=PrepararExportacao.Financeiro(contexto,[new(1,new string('a',32767),"EmAndamento",null,null,null,null,null,null)]);
@@ -114,7 +114,7 @@ await Caso("Consultas reais, filtros inclusivos, ausência e obra excluída", as
     Check(banco.ExportarFinanceiro(contexto with { Inicio=new(2026,12,1), Fim=new(2026,12,1) }).Obras.Single().Id == 307,"Borda financeira incorreta.");
     Check(banco.ExportarCronograma(contexto with { Inicio=new(2026,12,4), Fim=new(2026,12,4) }).Programacoes.Single().Id == 701,"Sobreposição não inclusiva.");
     var instalacao=banco.ExportarInstalacao(307, contexto)!;
-    Check(instalacao.Descricao!.Contains("Telhado") && instalacao.Instrucoes!.Contains("Fixar") && instalacao.Materiais.Single().Id==501,"Dossiê não preserva campos ou mistura materiais.");
+    Check(instalacao.Descricao!.Contains("Telhado") && instalacao.Materiais.Single().Id==501,"Dossiê não preserva campos ou mistura materiais.");
     Check(instalacao.Programacoes.Single().Integrantes.Count==2,"Equipe incorreta.");
     await Sql("UPDATE produto SET nome='Produto renomeado no catálogo' WHERE id=(SELECT id_produto FROM material WHERE id=501)");
     var renomeado=PrepararExportacao.DescricaoMaterial(banco.ExportarInstalacao(307,contexto)!.Materiais.Single());
@@ -142,7 +142,7 @@ await Caso("PDF/XLSX tipados e paridade com o modelo comum", async () =>
             Check(pdf.GetPages().All(p=>p.Letters.All(l=>l.BoundingBox.Left>=43 && l.BoundingBox.Right<=p.Width-43 && l.BoundingBox.Bottom>=25 && l.BoundingBox.Top<=p.Height-20)),"Conteúdo fora da página.");
             Check(pdf.GetPages().All(p=>p.Text.Contains($"Página {p.Number} de {pdf.NumberOfPages}")),"Rodapé ou total de páginas incorreto.");
             if(nome=="financeiro") Check(texto.Contains("15.500,00") && texto.Contains("Mão de obra"),"Valores/detalhes ausentes no PDF.");
-            if(nome=="instalacao") Check(!texto.Contains("30.000") && texto.Contains("Fixar estrutura"),"Dossiê com valores ou instruções perdidas.");
+            if(nome=="instalacao") Check(!texto.Contains("30.000") && texto.Contains("Telhado metálico"),"Dossiê com valores ou observações perdidas.");
             leituras[nome+"-pdf"]=new{paginas=pdf.NumberOfPages,texto};
         }
         else

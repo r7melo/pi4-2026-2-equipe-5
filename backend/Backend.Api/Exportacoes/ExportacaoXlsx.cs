@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Xml.Linq;
 using ClosedXML.Excel;
 using ClosedXML.Graphics;
 using SixLabors.Fonts;
@@ -62,8 +64,7 @@ public static class ExportacaoXlsx
             var ficha = Folha(w, "Instalação", [30, 85]);
             Banner(ficha, "Dossiê de instalação solar — ZL Engenharia", 2);
             var campos = new (string, object?)[] { ("Obra", d.ObraId), ("Cliente", d.Cliente), ("Endereço", d.Endereco),
-                ("Situação", Situacao(d.Status)), ("Emissão", Emissao(d.Contexto)), ("Observações técnicas", d.Descricao),
-                ("Instruções de instalação", d.Instrucoes), ("Projeto", d.Projeto) };
+                ("Situação", SituacaoInstalacao(d.Status, d.Materiais)), ("Emissão", Emissao(d.Contexto)), ("Observações técnicas", d.Descricao) };
             var linha = 2;
             foreach (var campo in campos) Campo(ficha, linha++, campo.Item1, campo.Item2);
             foreach (var aviso in Faltantes(d)) { Campo(ficha, linha, "Dados não informados", aviso); ficha.Row(linha++).Style.Fill.BackgroundColor = Cor(AlertaFundo); }
@@ -89,15 +90,12 @@ public static class ExportacaoXlsx
         try
         {
             using var fonte = AbrirFonte(); using var negrito = AbrirFonte(true);
-            using var livro = new XLWorkbook(new LoadOptions { GraphicEngine = DefaultGraphicEngine.CreateOnlyWithFonts(fonte, negrito) });
-            livro.Style.Font.FontName = "Calibri"; livro.Style.Font.FontSize = 11;
-            livro.Style.Font.FontColor = Cor(IdentidadeExportacao.Texto);
-            livro.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
-            livro.Style.Alignment.WrapText = true;
+            using var livro = new XLWorkbook(new ClosedXML.Excel.LoadOptions { GraphicEngine = DefaultGraphicEngine.CreateOnlyWithFonts(fonte, negrito) });
             livro.Properties.Author = "ZL Engenharia";
             preencher(livro);
+            AplicarEstiloBase(livro);
             AjustarLeitura(livro);
-            using var saida = new MemoryStream(); livro.SaveAs(saida); return saida.ToArray();
+            using var saida = new MemoryStream(); livro.SaveAs(saida); return OrdenarColunasXml(saida.ToArray());
         }
         catch (FalhaExportacao) { throw; }
         catch (Exception ex) when (ex is not OutOfMemoryException) { throw FalhaExportacao.Geracao(ex); }
@@ -161,6 +159,57 @@ public static class ExportacaoXlsx
     {
         folha.Range(1, 1, Math.Max(1, ultimaLinha), colunas).SetAutoFilter();
         if (ultimaLinha == 1) folha.Cell(2, 1).Value = "Nenhum registro";
+    }
+
+    static void AplicarEstiloBase(XLWorkbook livro)
+    {
+        foreach (var folha in livro.Worksheets)
+        {
+            var usada = folha.RangeUsed();
+            if (usada is null) continue;
+            var estilo = usada.Style;
+            estilo.Font.FontName = "Calibri";
+            estilo.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+            estilo.Alignment.WrapText = true;
+        }
+    }
+
+    // Leitores como o Google Planilhas ignoram <col> quando o ClosedXML grava intervalos fora de ordem.
+    static byte[] OrdenarColunasXml(byte[] xlsx)
+    {
+        using var entrada = new MemoryStream(xlsx);
+        using var saida = new MemoryStream();
+        using (var origem = new ZipArchive(entrada, ZipArchiveMode.Read))
+        using (var destino = new ZipArchive(saida, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var item in origem.Entries)
+            {
+                var novo = destino.CreateEntry(item.FullName, CompressionLevel.Optimal);
+                using var sOrigem = item.Open();
+                using var sDestino = novo.Open();
+                if (item.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase) &&
+                    item.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    var doc = XDocument.Load(sOrigem);
+                    var ns = doc.Root?.GetDefaultNamespace() ?? XNamespace.None;
+                    var cols = doc.Root?.Element(ns + "cols");
+                    if (cols is not null)
+                    {
+                        var ordenadas = cols.Elements(ns + "col")
+                            .OrderBy(c => (int?)c.Attribute("min") ?? int.MaxValue)
+                            .ThenBy(c => (int?)c.Attribute("max") ?? int.MaxValue)
+                            .ToArray();
+                        cols.ReplaceAll(ordenadas);
+                    }
+                    doc.Save(sDestino);
+                }
+                else
+                {
+                    sOrigem.CopyTo(sDestino);
+                }
+            }
+        }
+        return saida.ToArray();
     }
 
     // Mede com a fonte distribuída. Conteúdo acima da altura máxima legível permanece na célula
