@@ -274,8 +274,8 @@ public sealed partial class BancoDados
         return equipe;
     }
 
-    // RF-09 / Q10: desloca a programação e, em cadeia, as seguintes que têm integrantes em comum com alguma já
-    // deslocada, na ordem de início e prioridade. Programação e integrantes andam o mesmo número de dias úteis.
+    // RF-09: desloca só a programação arrastada, com os integrantes andando o mesmo número de dias úteis. Sem cascata
+    // (2º mapeamento): sobreposição com outras programações vira avisosConflito; programacoesAfetadas sai sempre vazia.
     public ReordenacaoBanco? Reordenar(int id, DateOnly novaDataInicio, int usuarioId)
     {
         using var conexao = Abrir();
@@ -287,59 +287,26 @@ public sealed partial class BancoDados
             alvo = LerLinhas(buscar).SingleOrDefault();
         if (alvo is null) return null;
 
-        List<LinhaProgramacao> candidatas;
-        using (var buscar = Comando(conexao, transacao, SelecionarProgramacao + """
-             WHERE p.reserva_agenda AND p.id <> @id AND p.data_inicio >= @inicio
-             ORDER BY p.data_inicio, p.prioridade, p.id FOR UPDATE
-            """, ("id", id), ("inicio", alvo.DataInicio)))
-            candidatas = LerLinhas(buscar);
-        var equipes = LerEquipes(conexao, transacao, candidatas.Select(c => c.Id).Append(id).ToArray());
-        var ocupados = equipes[id].Integrantes.Select(i => i.UsuarioId).ToHashSet();
-        var movidas = new List<LinhaProgramacao> { alvo };
-        foreach (var candidata in candidatas)
-        {
-            var integrantes = equipes[candidata.Id].Integrantes.Select(i => i.UsuarioId).ToList();
-            if (!integrantes.Any(ocupados.Contains)) continue;
-            movidas.Add(candidata);
-            ocupados.UnionWith(integrantes);
-        }
-
+        var integrantes = LerEquipes(conexao, transacao, [id])[id].Integrantes;
         var deslocamento = Gantt.DeslocamentoEmDiasUteis(alvo.DataInicio, novaDataInicio);
-        // Cada programação mantém a quantidade de dias úteis que já ocupava.
-        var novas = movidas.Select(p =>
-        {
-            var inicio = Gantt.Deslocar(p.DataInicio, deslocamento);
-            return new DeslocamentoBanco(p.Id, inicio, Gantt.DataFim(inicio, Gantt.DiasUteis(p.DataInicio, p.DataFim)));
-        }).ToList();
-        var ids = novas.Select(n => n.Id).ToArray();
-        var avisos = new List<AvisoConflitoBanco>();
-        foreach (var (movida, nova) in movidas.Zip(novas))
-            foreach (var integrante in equipes[movida.Id].Integrantes)
-            {
-                var (entrada, saida) = NovoVinculo(integrante, movida, nova, deslocamento);
-                avisos.AddRange(ConflitosDeAgenda(conexao, transacao, [integrante.UsuarioId], entrada, saida, ids));
-            }
+        // Mantém a quantidade de dias úteis que já ocupava.
+        var inicio = Gantt.Deslocar(alvo.DataInicio, deslocamento);
+        var nova = new DeslocamentoBanco(id, inicio, Gantt.DataFim(inicio, Gantt.DiasUteis(alvo.DataInicio, alvo.DataFim)));
+        var vinculos = integrantes.Select(i => (i.UsuarioId, Periodo: NovoVinculo(i, alvo, nova, deslocamento))).ToList();
+        var avisos = vinculos.SelectMany(v =>
+            ConflitosDeAgenda(conexao, transacao, [v.UsuarioId], v.Periodo.Entrada, v.Periodo.Saida, [id])).ToList();
 
-        foreach (var (movida, nova) in (deslocamento > 0 ? movidas.Zip(novas).Reverse() : movidas.Zip(novas)).ToList())
-        {
-            using var atualizar = Comando(conexao, transacao,
-                "UPDATE programacao_obra SET data_inicio = @inicio, data_fim = @fim WHERE id = @id",
-                ("inicio", nova.NovaDataInicio), ("fim", nova.NovaDataFim), ("id", nova.Id));
+        using (var atualizar = Comando(conexao, transacao,
+            "UPDATE programacao_obra SET data_inicio = @inicio, data_fim = @fim WHERE id = @id",
+            ("inicio", nova.NovaDataInicio), ("fim", nova.NovaDataFim), ("id", id)))
             atualizar.ExecuteNonQuery();
-            // Todo integrante é atualizado: além das datas, o banco renova o período de referência dele.
-            foreach (var integrante in equipes[movida.Id].Integrantes)
-            {
-                var (entrada, saida) = NovoVinculo(integrante, movida, nova, deslocamento);
-                AtualizarDatasIntegrante(conexao, transacao, null, integrante.UsuarioId, entrada, saida, nova.Id);
-            }
-        }
+        // Todo integrante é atualizado: além das datas, o banco renova o período de referência dele.
+        foreach (var (usuarioIdIntegrante, periodo) in vinculos)
+            AtualizarDatasIntegrante(conexao, transacao, null, usuarioIdIntegrante, periodo.Entrada, periodo.Saida, id);
         Auditar(conexao, transacao, usuarioId, "Reordenacao", "programacao_obra", id,
-            new { deslocamentoDiasUteis = deslocamento, programacoes = novas });
+            new { deslocamentoDiasUteis = deslocamento, programacoes = new[] { nova } });
         Confirmar(transacao);
-        var afetadas = novas.Skip(1).Zip(movidas.Skip(1))
-            .Where(par => par.First.NovaDataInicio != par.Second.DataInicio || par.First.NovaDataFim != par.Second.DataFim)
-            .Select(par => par.First).ToList();
-        return new ReordenacaoBanco(id, novas[0].NovaDataInicio, novas[0].NovaDataFim, afetadas, avisos.Distinct().ToList());
+        return new ReordenacaoBanco(id, nova.NovaDataInicio, nova.NovaDataFim, [], avisos.Distinct().ToList());
     }
 
     // Quem cobria o período inteiro acompanha o novo período; vínculo parcial anda os mesmos dias úteis e fica

@@ -162,7 +162,7 @@ await Case("Duas sessoes reais recebem os cinco topicos sem payload somente apos
         new { descricao = "Comentario SignalR", tipo = "Cartao" }, HttpStatusCode.Created,
         async () => await Scalar<long>(db.Connection, $"SELECT count(*) FROM comentario WHERE id_obra={id} AND descricao='Comentario SignalR'") == 1
             && await Scalar<long>(db.Connection, $"SELECT count(*) FROM historico_obra WHERE id_obra={id} AND observacao='Comentario SignalR'") == 1);
-    // Equipe temporal (Sprint 5): o mesmo instalador nas duas programacoes faz a reordenacao propagar.
+    // 2o mapeamento: reordenar move so a programacao arrastada, mesmo com o instalador em comum na seguinte.
     var instaladorLivre = await Scalar<int>(db.Connection, "SELECT id FROM usuario WHERE id_equipe=10 AND id_perfil=5 ORDER BY id LIMIT 1");
     var schedule = await Mutate("ProgramacaoCriada", HttpMethod.Post, "/api/programacoes",
         new { obraId = id, dataInicio = "2030-01-07", prioridade = 1, pessoasPrevistas = 1, integrantesIds = new[] { instaladorLivre } },
@@ -178,8 +178,8 @@ await Case("Duas sessoes reais recebem os cinco topicos sem payload somente apos
     var reordered = await Mutate("ProgramacaoAtualizada", HttpMethod.Put, $"/api/programacoes/{scheduleId}/reordenar",
         new { novaDataInicio = "2030-01-14" }, HttpStatusCode.OK,
         async () => await Scalar<DateOnly>(db.Connection, $"SELECT data_inicio FROM programacao_obra WHERE id={scheduleId}") == new DateOnly(2030, 1, 14)
-            && await Scalar<DateOnly>(db.Connection, $"SELECT data_inicio FROM programacao_obra WHERE id={followingId}") == new DateOnly(2030, 1, 16));
-    Check(reordered.GetProperty("programacoesAfetadas").GetArrayLength() == 1, "Reordenacao nao propagou a programacao seguinte.");
+            && await Scalar<DateOnly>(db.Connection, $"SELECT data_inicio FROM programacao_obra WHERE id={followingId}") == new DateOnly(2030, 1, 9));
+    Check(reordered.GetProperty("programacoesAfetadas").GetArrayLength() == 0, "Reordenacao deslocou outra programacao.");
     await first.ExpectSilence(); await second.ExpectSilence();
 
     // A segunda sessao recebe apenas invalidacoes: as consultas REST continuam filtradas por equipe.

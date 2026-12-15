@@ -125,7 +125,7 @@ A numeração é a de `07-api.md`. Rotas com sufixo (ex.: `10a`) entraram na rev
 | 28 | GET | `/api/programacoes` | Cronograma (visão Gantt) com equipes | Administrador, Engenharia, Financeiro; Instalador **E** | RF-07, RF-08 |
 | 28a | GET | `/api/gantt/ocupacao` | Ocupação dos instaladores no período | Administrador, Engenharia, Financeiro | RF-07 |
 | 29 | POST | `/api/programacoes` | Programar obra com equipe | Administrador, Engenharia | RF-07, RF-08, RF-10 |
-| 30 | PUT | `/api/programacoes/{id}/reordenar` | Reordenar com propagação | Administrador, Engenharia | RF-09 |
+| 30 | PUT | `/api/programacoes/{id}/reordenar` | Reordenar programação | Administrador, Engenharia | RF-09 |
 | 31 | GET | `/api/obras/{id}/custos` | Custos e valor da obra | Administrador, Financeiro | RF-14, RF-26 |
 | 31a | GET | `/api/financeiro/quadro` | Cards do quadro financeiro | Administrador, Financeiro | RF-14 (#168 a #170) |
 | 32 | POST | `/api/obras/{id}/custos` | Registrar custos e valor da obra | Financeiro | RF-14, RF-26 |
@@ -756,7 +756,7 @@ Aviso de conflito (item de `avisosConflito`): instalador, obra onde ele já est�
 - **Erros:** `400 VALIDATION_ERROR` (obra não apta, sem quantidade de painéis, início em fim de semana, `pessoasPrevistas` ≤ 0), `400 INTEGRANTE_INVALIDO`, `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 30. `PUT /api/programacoes/{id}/reordenar`
-- **Descrição:** Reordena uma programação no Gantt e propaga o deslocamento, em dias úteis e em cadeia, para as programações seguintes que têm integrantes em comum, na ordem de prioridade (proposta Q10). As datas dos integrantes que cobriam o período inteiro acompanham; integrantes com datas parciais ficam para revisão. O horário de cada tarefa é preservado. (RF-09)
+- **Descrição:** Reordena uma programação no Gantt, mantendo os dias úteis que ela ocupa. Desde o 2º mapeamento (14/12/2026), só a programação arrastada muda: as outras não são deslocadas, e a sobreposição de integrantes volta em `avisosConflito`. `programacoesAfetadas` fica no formato da resposta, mas sai sempre vazia. As datas dos integrantes que cobriam o período inteiro acompanham; integrantes com datas parciais andam os mesmos dias úteis dentro do novo período. (RF-09)
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
@@ -768,9 +768,7 @@ Aviso de conflito (item de `avisosConflito`): instalador, obra onde ele já est�
   "id": 611,
   "novaDataInicio": "2026-10-21",
   "novaDataFim": "2026-10-22",
-  "programacoesAfetadas": [
-    { "id": 612, "novaDataInicio": "2026-10-23", "novaDataFim": "2026-10-27" }
-  ],
+  "programacoesAfetadas": [],
   "avisosConflito": []
 }
 ```
@@ -1025,7 +1023,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ✅ (Sprint 5) |
 | 28 | `GET /api/programacoes` | ✅ (Sprint 5) com o objeto `equipe` (equipe temporal) |
 | 29 | `POST /api/programacoes` | ✅ (Sprint 5) recebe `pessoasPrevistas` e `integrantesIds`; conflito por instalador vira `avisosConflito` (2º mapeamento) |
-| 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (Sprint 5) propaga pelas programações com integrantes em comum |
+| 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (14/12/2026) move só a programação arrastada; conflito vira `avisosConflito` |
 | 31, 32 | Custos | ✅ (28/11/2026); coluna financeira, liberação e tags em 14/12/2026 |
 | 31a | `GET /api/financeiro/quadro` | ✅ (14/12/2026) |
 | 33, 34 | Relatório de custo e DRE | ✅ (28/11/2026) no `CustosController` |

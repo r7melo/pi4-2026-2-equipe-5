@@ -36,7 +36,7 @@ No código, os comentários citam o identificador da regra (`RN-01`, `RF-07`...)
 | :---- | :---- | :---- | :---- |
 | Duração em dias (RN-01) | `Gantt.DuracaoEmDias` | #23 | Implementada |
 | Término = início + duração em dias úteis, início conta como primeiro dia | `Gantt.DataFim` | #23, #24 | Implementada |
-| Propagação: ao deslocar uma alocação, as seguintes da mesma equipe andam o mesmo número de dias úteis, na ordem de data e prioridade, mantendo os dias úteis que cada uma ocupa | `BancoDados.Reordenar`, `Gantt.DeslocamentoEmDiasUteis`, `Gantt.Deslocar`, `Gantt.DiasUteis` | #24 | Implementada |
+| Reordenar desloca só a programação arrastada, mantendo os dias úteis que ela ocupa; sem propagação para as seguintes (2º mapeamento), e a sobreposição vira `avisosConflito` | `BancoDados.Reordenar`, `Gantt.DeslocamentoEmDiasUteis`, `Gantt.Deslocar`, `Gantt.DiasUteis` | #24 | Implementada (14/12/2026; antes propagava em cadeia) |
 | Conflito de período | `BancoDados.GarantirAgendaLivre` (checado para cada alocação deslocada) | #23, #24 | Implementada (`409 SCHEDULE_CONFLICT`) |
 | Obra só é alocada se estiver apta (materiais separados) | `BancoDados.StatusAptos` (`Separado`, `EmAndamento`, `Assistencia`) em `CriarProgramacao` | #23 | Implementada (`400 VALIDATION_ERROR` informa o status atual) |
 | Alocar atualiza o status e o Kanban (RF-10) | `CriarProgramacao`: obra `Separado` vai para `EmAndamento` | #23 | Parcial (evento em tempo real via SignalR pendente) |
