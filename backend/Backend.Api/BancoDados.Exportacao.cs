@@ -1,64 +1,133 @@
+using System.Data;
+using Backend.Api.Exportacoes;
+using Npgsql;
+
 namespace Backend.Api;
 
-// Dados das exportações (RF-15). RNF-05: no máximo 1.000 registros por arquivo.
 public sealed partial class BancoDados
 {
-    public const int LimiteExportacao = 1000;
+    static NpgsqlTransaction SnapshotExportacao(NpgsqlConnection conexao)
+    {
+        var transacao = conexao.BeginTransaction(IsolationLevel.RepeatableRead);
+        using var comando = Comando(conexao, transacao, "SET TRANSACTION READ ONLY");
+        comando.ExecuteNonQuery();
+        return transacao;
+    }
 
-    // Rota 35, tipo financeiro: obras ativas cuja data de início (real ou estimada) cai no período.
-    public List<object?[]> LinhasRelatorioFinanceiro(DateOnly? inicio, DateOnly? fim)
+    public DocumentoFinanceiro ExportarFinanceiro(ContextoExportacao contexto)
     {
         using var conexao = Abrir();
-        using var comando = Comando(conexao, """
-            SELECT o.id, c.nome, o.status::text, COALESCE(o.data_inicio_real, o.data_inicio_estimada),
-                   pg.data_confirmacao, r.valor_obra, r.custo_mao_obra, r.custo_insumos, r.custo_total
+        using var transacao = SnapshotExportacao(conexao);
+        using var comando = Comando(conexao, transacao, """
+            SELECT o.id, c.nome, o.status::text, o.quantidade_paineis,
+                   COALESCE(o.data_inicio_real, o.data_inicio_estimada),
+                   r.valor_obra, r.custo_mao_obra, r.custo_insumos, r.custo_total
             FROM obra o JOIN cliente c ON c.id = o.id_cliente
-                LEFT JOIN relatorio_custo r ON r.id_obra = o.id LEFT JOIN pagamento pg ON pg.id_obra = o.id
+                LEFT JOIN relatorio_custo r ON r.id_obra = o.id
             WHERE o.excluida_em IS NULL
-              AND (@inicio::date IS NULL OR COALESCE(o.data_inicio_real, o.data_inicio_estimada) >= @inicio)
-              AND (@fim::date IS NULL OR COALESCE(o.data_inicio_real, o.data_inicio_estimada) <= @fim)
-            ORDER BY o.id LIMIT @limite
-            """, ("inicio", inicio), ("fim", fim), ("limite", LimiteExportacao));
-        using var leitor = comando.ExecuteReader();
-        var linhas = new List<object?[]>();
-        while (leitor.Read())
+                AND (@inicio::date IS NULL OR COALESCE(o.data_inicio_real, o.data_inicio_estimada) >= @inicio)
+                AND (@fim::date IS NULL OR COALESCE(o.data_inicio_real, o.data_inicio_estimada) <= @fim)
+            ORDER BY o.id LIMIT 1001
+            """, ("inicio", contexto.Inicio), ("fim", contexto.Fim));
+        var linhas = new List<LinhaFinanceira>();
+        using (var leitor = comando.ExecuteReader())
         {
-            decimal? Valor(int i) => leitor.IsDBNull(i) ? null : leitor.GetDecimal(i);
-            var valor = Valor(5);
-            var total = Valor(8);
-            linhas.Add([leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2),
-                leitor.IsDBNull(3) ? null : leitor.GetFieldValue<DateOnly>(3),
-                leitor.IsDBNull(4) ? null : leitor.GetFieldValue<DateOnly>(4),
-                valor, Valor(6), Valor(7), total, valor - total]);
+            while (leitor.Read())
+            {
+                decimal? Valor(int i) => leitor.IsDBNull(i) ? null : leitor.GetDecimal(i);
+                linhas.Add(new(leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2),
+                    leitor.IsDBNull(3) ? null : leitor.GetInt32(3), Data(leitor, 4), Valor(5), Valor(6), Valor(7), Valor(8)));
+            }
         }
-        return linhas;
+        var documento = PrepararExportacao.Financeiro(contexto, linhas);
+        transacao.Commit();
+        return documento;
     }
 
-    // Rota 36: cabeçalho da instalação, sem valores (RF-26). null quando a obra não existe ou foi excluída.
-    public (string Cliente, string? Endereco, string Status, string? Instrucoes, string? Projeto)? CabecalhoInstalacao(int obraId)
+    public DocumentoCronograma ExportarCronograma(ContextoExportacao contexto)
     {
         using var conexao = Abrir();
-        using var comando = Comando(conexao, """
-            SELECT c.nome, o.endereco, o.status::text, o.instrucoes, o.projeto_arquivo
-            FROM obra o JOIN cliente c ON c.id = o.id_cliente WHERE o.id = @id AND o.excluida_em IS NULL
-            """, ("id", obraId));
-        using var leitor = comando.ExecuteReader();
-        if (!leitor.Read()) return null;
-        return (leitor.GetString(0), Texto(leitor, 1), leitor.GetString(2),
-            leitor.IsDBNull(3) ? null : leitor.GetString(3), leitor.IsDBNull(4) ? null : leitor.GetString(4));
+        using var transacao = SnapshotExportacao(conexao);
+        var programacoes = ProgramacoesExportacao(conexao, transacao, contexto.Inicio, contexto.Fim, null);
+        transacao.Commit();
+        return new(contexto, programacoes);
     }
 
-    public List<object?[]> KitInstalacao(int obraId)
+    public DocumentoInstalacao? ExportarInstalacao(int obraId, ContextoExportacao contexto)
     {
         using var conexao = Abrir();
-        using var comando = Comando(conexao, """
-            SELECT p.nome, p.tipo, m.quantidade, p.unidade, m.status_logistico::text
-            FROM material m JOIN produto p ON p.id = m.id_produto WHERE m.id_obra = @id ORDER BY m.id
-            """, ("id", obraId));
-        using var leitor = comando.ExecuteReader();
-        var linhas = new List<object?[]>();
-        while (leitor.Read())
-            linhas.Add([leitor.GetString(0), leitor.GetString(1), leitor.GetInt32(2), leitor.GetString(3), leitor.GetString(4)]);
-        return linhas;
+        using var transacao = SnapshotExportacao(conexao);
+        string cliente, status;
+        string? endereco, descricao, instrucoes, projeto;
+        using (var comando = Comando(conexao, transacao, """
+            SELECT c.nome, o.endereco, o.status::text, o.descricao, o.instrucoes, o.projeto_arquivo
+            FROM obra o JOIN cliente c ON c.id = o.id_cliente
+            WHERE o.id = @id AND o.excluida_em IS NULL
+            """, ("id", obraId)))
+        {
+            using var leitor = comando.ExecuteReader();
+            if (!leitor.Read()) return null;
+            cliente = leitor.GetString(0); endereco = Texto(leitor, 1); status = leitor.GetString(2);
+            descricao = Texto(leitor, 3); instrucoes = Texto(leitor, 4); projeto = Texto(leitor, 5);
+        }
+        var materiais = new List<MaterialExportacao>();
+        using (var comando = Comando(conexao, transacao, """
+            SELECT m.id, m.tipo, p.tipo, m.quantidade, p.unidade, m.status_logistico::text, p.nome
+            FROM material m JOIN produto p ON p.id = m.id_produto
+            WHERE m.id_obra = @id ORDER BY m.id LIMIT 1001
+            """, ("id", obraId)))
+        {
+            using var leitor = comando.ExecuteReader();
+            while (leitor.Read()) materiais.Add(new(leitor.GetInt32(0), leitor.GetString(1), leitor.GetString(2),
+                leitor.GetInt32(3), leitor.GetString(4), leitor.GetString(5), leitor.GetString(6)));
+        }
+        PrepararExportacao.ConferirLimite(materiais.Count);
+        var programacoes = ProgramacoesExportacao(conexao, transacao, null, null, obraId);
+        var documento = new DocumentoInstalacao(contexto, obraId, cliente, endereco, status, descricao, instrucoes, projeto, materiais, programacoes);
+        PrepararExportacao.ConferirInstalacao(documento);
+        transacao.Commit();
+        return documento;
+    }
+
+    static IReadOnlyList<ProgramacaoExportacao> ProgramacoesExportacao(NpgsqlConnection conexao, NpgsqlTransaction transacao,
+        DateOnly? inicio, DateOnly? fim, int? obraId)
+    {
+        var linhas = new List<(int Id, int ObraId, DateOnly Inicio, DateOnly Fim, int Prioridade, int Previstas)>();
+        using (var comando = Comando(conexao, transacao, """
+            SELECT p.id, p.id_obra, p.data_inicio, p.data_fim, COALESCE(p.prioridade, 1), COALESCE(e.pessoas_previstas, 0)
+            FROM programacao_obra p JOIN obra o ON o.id = p.id_obra
+                LEFT JOIN equipe_temporal e ON e.id_programacao = p.id
+            WHERE o.excluida_em IS NULL AND (@obra::int IS NULL OR p.id_obra = @obra)
+                AND (@inicio::date IS NULL OR p.data_fim >= @inicio)
+                AND (@fim::date IS NULL OR p.data_inicio <= @fim)
+            ORDER BY p.data_inicio, p.prioridade, p.id LIMIT 1001
+            """, ("obra", obraId), ("inicio", inicio), ("fim", fim)))
+        {
+            using var leitor = comando.ExecuteReader();
+            while (leitor.Read()) linhas.Add((leitor.GetInt32(0), leitor.GetInt32(1), leitor.GetFieldValue<DateOnly>(2),
+                leitor.GetFieldValue<DateOnly>(3), leitor.GetInt32(4), leitor.GetInt32(5)));
+        }
+        PrepararExportacao.ConferirLimite(linhas.Count);
+        var integrantes = linhas.ToDictionary(p => p.Id, _ => new List<IntegranteExportacao>());
+        if (linhas.Count > 0)
+        {
+            using var comando = Comando(conexao, transacao, """
+                SELECT i.id_programacao, u.id, u.nome, i.data_entrada, i.data_saida
+                FROM equipe_integrante i JOIN usuario u ON u.id = i.id_usuario
+                WHERE i.id_programacao = ANY(@ids) ORDER BY i.id_programacao, i.data_entrada, u.nome, u.id LIMIT 10001
+                """, ("ids", linhas.Select(p => p.Id).ToArray()));
+            using var leitor = comando.ExecuteReader();
+            var total = 0;
+            while (leitor.Read())
+            {
+                PrepararExportacao.ConferirLimite(++total, PrepararExportacao.MaxVinculos);
+                integrantes[leitor.GetInt32(0)].Add(new(leitor.GetInt32(1), PrepararExportacao.Texto(leitor.GetString(2)),
+                    leitor.GetFieldValue<DateOnly>(3), leitor.GetFieldValue<DateOnly>(4)));
+            }
+        }
+        var resultado = linhas.Select(p => new ProgramacaoExportacao(p.Id, p.ObraId, p.Inicio, p.Fim, p.Prioridade,
+            p.Previstas, integrantes[p.Id])).ToArray();
+        PrepararExportacao.ConferirProgramacoes(resultado);
+        return resultado;
     }
 }
