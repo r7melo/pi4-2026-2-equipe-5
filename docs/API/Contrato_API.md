@@ -46,7 +46,7 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 | 400 | `VALIDATION_ERROR` | Regra de negócio violada (a mensagem explica qual) |
 | 400 | `MISSING_STATUS` | `statusNovo` não informado ao mover o cartão |
 | 400 | `INVALID_STATUS` | Status de obra inexistente (a mensagem lista os valores aceitos) |
-| 400 | `INVALID_STATUS_TRANSITION` | Transição não permitida no funil (a mensagem lista as próximas etapas permitidas) |
+| 400 | `INVALID_STATUS_TRANSITION` | Movimento sem mudança: status (e substatus de pós-obra) iguais aos atuais |
 | 400 | `INVALID_STATUS_LOGISTICO` | Status logístico inexistente ou fora da ordem (Q12) |
 | 400 | `PRODUTO_INATIVO` | Produto inexistente ou desativado na inclusão de material |
 | 400 | `SENHA_ATUAL_INCORRETA` | Senha atual não confere na alteração autenticada de senha |
@@ -74,7 +74,7 @@ Todo erro retorna o corpo padrão `{ "error": { "code": "...", "message": "..." 
 
 Os códigos 404 por entidade (`CLIENTE_NOT_FOUND`, `USUARIO_NOT_FOUND` etc.) e o `EMAIL_ALREADY_EXISTS` não constam em `07-api.md`; foram acrescentados aqui para o frontend distinguir os casos.
 
-**Transições válidas do funil (rota #17):** `MaterialComprado → NoDeposito → Separado → EmAndamento → Concluido`; `EmAndamento → Assistencia`; `Concluido → Assistencia`; `Assistencia → EmAndamento`. Mudar para o status atual também é recusado.
+**Movimentação do funil (rota #17):** livre desde o 2º mapeamento (14/12/2026): a obra pode ir para qualquer status, em qualquer direção. Só é recusado o movimento sem mudança (status e substatus iguais aos atuais).
 
 **Ordem do status logístico do material (rota #20):** `EmSolicitacao → Comprado → EmTransito → Disponivel → Utilizado`. Pular ou voltar status ainda está em aberto (Q12); até a decisão, só o próximo status da ordem é aceito.
 
@@ -125,7 +125,7 @@ A numeração é a de `07-api.md`. Rotas com sufixo (ex.: `10a`) entraram na rev
 | 28 | GET | `/api/programacoes` | Cronograma (visão Gantt) com equipes | Administrador, Engenharia, Financeiro; Instalador **E** | RF-07, RF-08 |
 | 28a | GET | `/api/gantt/ocupacao` | Ocupação dos instaladores no período | Administrador, Engenharia, Financeiro | RF-07 |
 | 29 | POST | `/api/programacoes` | Programar obra com equipe | Administrador, Engenharia | RF-07, RF-08, RF-10 |
-| 30 | PUT | `/api/programacoes/{id}/reordenar` | Reordenar com propagação | Administrador, Engenharia | RF-09 |
+| 30 | PUT | `/api/programacoes/{id}/reordenar` | Reordenar programação | Administrador, Engenharia | RF-09 |
 | 31 | GET | `/api/obras/{id}/custos` | Custos e valor da obra | Administrador, Financeiro | RF-14, RF-26 |
 | 31a | GET | `/api/financeiro/quadro` | Cards do quadro financeiro | Administrador, Financeiro | RF-14 (#168 a #170) |
 | 32 | POST | `/api/obras/{id}/custos` | Registrar custos e valor da obra | Financeiro | RF-14, RF-26 |
@@ -464,7 +464,7 @@ Para Engenharia e Instalador, a mesma resposta **sem** `valorObra` e sem `pagame
   "emailNotificacaoEnviado": false
 }
 ```
-- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 VALIDATION_ERROR` (`subStatusPosObra` inválido ou sem `Concluido`), `400 INVALID_STATUS_TRANSITION` (inclui status e substatus iguais aos atuais), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
+- **Erros:** `400 MISSING_STATUS`, `400 INVALID_STATUS`, `400 VALIDATION_ERROR` (`subStatusPosObra` inválido ou sem `Concluido`), `400 INVALID_STATUS_TRANSITION` (status e substatus iguais aos atuais), `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 ---
 
@@ -756,7 +756,7 @@ Aviso de conflito (item de `avisosConflito`): instalador, obra onde ele já est�
 - **Erros:** `400 VALIDATION_ERROR` (obra não apta, sem quantidade de painéis, início em fim de semana, `pessoasPrevistas` ≤ 0), `400 INTEGRANTE_INVALIDO`, `404 OBRA_NOT_FOUND`, `403 ACCESS_DENIED`.
 
 #### 30. `PUT /api/programacoes/{id}/reordenar`
-- **Descrição:** Reordena uma programação no Gantt e propaga o deslocamento, em dias úteis e em cadeia, para as programações seguintes que têm integrantes em comum, na ordem de prioridade (proposta Q10). As datas dos integrantes que cobriam o período inteiro acompanham; integrantes com datas parciais ficam para revisão. O horário de cada tarefa é preservado. (RF-09)
+- **Descrição:** Reordena uma programação no Gantt, mantendo os dias úteis que ela ocupa. Desde o 2º mapeamento (14/12/2026), só a programação arrastada muda: as outras não são deslocadas, e a sobreposição de integrantes volta em `avisosConflito`. `programacoesAfetadas` fica no formato da resposta, mas sai sempre vazia. As datas dos integrantes que cobriam o período inteiro acompanham; integrantes com datas parciais andam os mesmos dias úteis dentro do novo período. (RF-09)
 - **Perfis:** `Administrador`, `Engenharia`
 - **Entrada:**
 ```json
@@ -768,9 +768,7 @@ Aviso de conflito (item de `avisosConflito`): instalador, obra onde ele já est�
   "id": 611,
   "novaDataInicio": "2026-10-21",
   "novaDataFim": "2026-10-22",
-  "programacoesAfetadas": [
-    { "id": 612, "novaDataInicio": "2026-10-23", "novaDataFim": "2026-10-27" }
-  ],
+  "programacoesAfetadas": [],
   "avisosConflito": []
 }
 ```
@@ -1011,7 +1009,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 10, 11 | Clientes (listar, cadastrar) | ✅ (28/11/2026) com `quantidadeObras` e `CPF_CNPJ_DUPLICADO` |
 | 10a, 10b | Clientes (editar, excluir) | ✅ (28/11/2026) |
 | 12 | `GET /api/obras` | ✅ |
-| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, grava o dia do cadastro, porque `pagamento.data_confirmacao` é `NOT NULL` (seção 6) |
+| 13 | `POST /api/obras` | ✅ (28/11/2026) aceita o formato do contrato. Por compatibilidade com o front, ainda aceita `pagamento.prazoContratualDias`, `pagamento.dataConfirmacao` e cliente novo em `cliente`. Sem a data, `pagamento.dataConfirmacao` fica nulo até o Financeiro registrar (rota 32) |
 | 14 | `GET /api/obras/{id}` | ✅ (Sprint 5) `pagamento.dataConfirmacao` e `valorObra` só para Administrador e Financeiro (RF-26) |
 | 15 | `PUT /api/obras/{id}` | ✅ (Sprint 5) sem campos de valor; `pagamento.dataConfirmacao`, se enviado, é ignorado |
 | 16 | `DELETE /api/obras/{id}` | ✅ (28/11/2026) |
@@ -1025,7 +1023,7 @@ Legenda: ✅ implementada e alinhada a este contrato · ⚠️ implementada na v
 | 26, 27–27c, 28a | Disponibilidade, integrantes, equipe, ocupação | ✅ (Sprint 5) |
 | 28 | `GET /api/programacoes` | ✅ (Sprint 5) com o objeto `equipe` (equipe temporal) |
 | 29 | `POST /api/programacoes` | ✅ (Sprint 5) recebe `pessoasPrevistas` e `integrantesIds`; conflito por instalador vira `avisosConflito` (2º mapeamento) |
-| 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (Sprint 5) propaga pelas programações com integrantes em comum |
+| 30 | `PUT /api/programacoes/{id}/reordenar` | ✅ (14/12/2026) move só a programação arrastada; conflito vira `avisosConflito` |
 | 31, 32 | Custos | ✅ (28/11/2026); coluna financeira, liberação e tags em 14/12/2026 |
 | 31a | `GET /api/financeiro/quadro` | ✅ (14/12/2026) |
 | 33, 34 | Relatório de custo e DRE | ✅ (28/11/2026) no `CustosController` |
@@ -1062,7 +1060,6 @@ A versão anterior deste contrato tinha 37 rotas numeradas em sequência. Corres
 
 As mudanças pedidas na revisão de 07/11/2026 entraram nas migrations de 22/11/2026 (Sprint 5): equipe temporal (`equipe_temporal` e `equipe_integrante`), catálogo (`produto` e `material.id_produto`), status `EmSolicitacao` e tokens de redefinição de senha com a versão da credencial (`usuario.versao_credencial`). O que ainda diverge do contrato:
 
-- **`pagamento.data_confirmacao` obrigatória:** a coluna é `NOT NULL`, mas pelo contrato a obra é cadastrada sem campo de valor e a data de confirmação do pagamento é registrada depois pelo Financeiro (rota 32). Enquanto a coluna não aceitar nulo, a rota 13 continua exigindo `pagamento.dataConfirmacao`. Afeta a rota 13.
 - **Manutenção ligada à equipe fixa:** `manutencao.id_equipe` aponta para `equipe` (fixa), e a equipe do instalador vem de `usuario.id_equipe`. Para seguir o "integra ou integrou" do contrato, a manutenção precisa ser ligada à programação ou à equipe temporal. Afeta as rotas 39 a 41.
 - **Perfil `VisualizadorLeitor`:** continua no schema e no seed, mas fora da matriz de permissões (Q4). Nenhuma rota concede acesso a ele.
 
