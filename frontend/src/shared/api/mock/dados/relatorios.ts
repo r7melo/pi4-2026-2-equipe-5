@@ -1,4 +1,4 @@
-import type { RelatorioCusto, CustosObra, AtualizarCustosPayload } from "@/shared/types/relatorios";
+import { TAG_FINANCEIRA_IDS, type CardFinanceiro, type RelatorioCusto, type CustosObra, type AtualizarCustosPayload } from "@/shared/types/relatorios";
 import type { DREObra } from "@/shared/types/dre";
 import type { ObraDetalhe } from "@/shared/types/obras";
 import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiros";
@@ -7,8 +7,24 @@ import { obterMateriaisArmazenados } from "./materiais";
 import { lerDadosCenario, salvarDadosCenario } from "../core/estadoCenario";
 import { calcularDRE } from "@/shared/lib/dreCalculos";
 
-type CustosArmazenados = Pick<CustosObra, "custoMaoObra" | "custoInsumos" | "valorObra">;
+type CustosArmazenados = Pick<CustosObra, "custoMaoObra" | "custoInsumos" | "valorObra" | "colunaFinanceira" | "liberadaParaObra" | "tags">;
 const CHAVE_CUSTOS = "mock_custos_obras_v1";
+
+export function listarQuadroArmazenado(): CardFinanceiro[] {
+  const custos = lerDadosCenario<Record<number, CustosArmazenados>>(CHAVE_CUSTOS);
+  const detalhes = lerDadosCenario<Record<number, ObraDetalhe>>("mock_detalhes_v1");
+  return obterObrasArmazenadas().map(obra => ({
+    obraId: obra.id,
+    clienteNome: obra.clienteNome,
+    status: obra.status,
+    subStatusPosObra: obra.subStatusPosObra,
+    colunaFinanceira: custos[obra.id]?.colunaFinanceira ?? "ObraAvulsa",
+    liberadaParaObra: custos[obra.id]?.liberadaParaObra ?? false,
+    tags: custos[obra.id]?.tags ?? [],
+    valorObra: custos[obra.id]?.valorObra ?? null,
+    dataConfirmacaoPagamento: detalhes[obra.id]?.pagamento.dataConfirmacao ?? null,
+  }));
+}
 
 export function buscarCustosArmazenados(obraId: number): CustosObra | null {
   if (!obterObrasArmazenadas().some(obra => obra.id === obraId)) return null;
@@ -20,6 +36,9 @@ export function buscarCustosArmazenados(obraId: number): CustosObra | null {
   return {
     obraId, custoMaoObra, custoInsumos, valorObra,
     dataConfirmacaoPagamento: detalhe?.pagamento.dataConfirmacao ?? null,
+    colunaFinanceira: custos?.colunaFinanceira ?? "ObraAvulsa",
+    liberadaParaObra: custos?.liberadaParaObra ?? false,
+    tags: custos?.tags ?? [],
     precificacaoCompleta: custoMaoObra !== null && custoInsumos !== null && valorObra !== null,
     materiais: obterMateriaisArmazenados().filter(item => item.obraId === obraId).map(item => ({
       id: item.id, produtoNome: item.produtoNome, quantidade: item.quantidade, custoUnitario: item.custoUnitario,
@@ -35,6 +54,9 @@ export function atualizarCustosArmazenados(obraId: number, payload: AtualizarCus
     custoMaoObra: payload.custoMaoObra ?? anterior.custoMaoObra,
     custoInsumos: payload.custoInsumos ?? anterior.custoInsumos,
     valorObra: payload.valorObra ?? anterior.valorObra,
+    colunaFinanceira: payload.colunaFinanceira ?? anterior.colunaFinanceira,
+    liberadaParaObra: payload.liberadaParaObra ?? anterior.liberadaParaObra,
+    tags: payload.tags === undefined ? anterior.tags : TAG_FINANCEIRA_IDS.filter(tag => payload.tags!.includes(tag)),
   };
   mapa[obraId] = custos;
   salvarDadosCenario(CHAVE_CUSTOS, mapa);

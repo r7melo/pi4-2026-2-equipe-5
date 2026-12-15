@@ -4,6 +4,7 @@ import {
   buscarCustosArmazenados,
   atualizarCustosArmazenados,
   apurarDreArmazenado,
+  listarQuadroArmazenado,
 } from "../dados/relatorios";
 import { extrairQueryParams, extrairDados } from "../core/http";
 import { obterDetalhesArmazenados } from "../dados/detalhes";
@@ -14,8 +15,18 @@ import type { ApuracaoFinanceiraEntrada } from "../geradores/contratosFinanceiro
 import { FalhaRelatorioFinanceiro } from "../geradores/prepararFinanceiro";
 import { dataCivilValida } from "@/shared/lib/datas/civil";
 import type { AtualizarCustosPayload } from "@/shared/types/relatorios";
+import { camposFluxoFinanceiroSchema } from "../core/contratosCenario";
 
 export function registrarFinanceiro(mock: MockAdapter): void {
+  mock.onGet(/\/financeiro\/quadro\/?(\?.*)?$/).reply(config => {
+    const auth = resolverUsuarioAutenticadoMock(config.headers?.Authorization);
+    if (!auth) return [401, { error: { code: "UNAUTHORIZED", message: "Sessão ausente ou expirada." } }];
+    if (!["Administrador", "Financeiro"].includes(auth.perfil.nomePerfil)) {
+      return [403, { error: { code: "ACCESS_DENIED", message: "Você não possui permissão para consultar o fluxo financeiro." } }];
+    }
+    return [200, listarQuadroArmazenado()];
+  });
+
   // GET /obras/:id/relatorio-custo — Rota #33
   mock.onGet(/\/obras\/\d+\/relatorio-custo\/?(\?.*)?$/).reply((config) => {
     const auth = resolverUsuarioAutenticadoMock(config.headers?.Authorization);
@@ -73,6 +84,12 @@ export function registrarFinanceiro(mock: MockAdapter): void {
     const match = config.url?.match(/\/obras\/(\d+)\/custos/);
     const obraId = match ? Number(match[1]) : 0;
     const payload = extrairDados<AtualizarCustosPayload>(config.data);
+    if (!camposFluxoFinanceiroSchema.safeParse(payload).success) {
+      return [400, { error: { code: "VALIDATION_ERROR", message: "Coluna, liberação ou tags financeiras inválidas." } }];
+    }
+    if (payload.tags && new Set(payload.tags).size !== payload.tags.length) {
+      return [400, { error: { code: "VALIDATION_ERROR", message: "Não repita tags financeiras na mesma requisição." } }];
+    }
 
     // Validação de limites numéricos não negativos
     for (const valor of [payload.custoMaoObra, payload.custoInsumos, payload.valorObra]) {
