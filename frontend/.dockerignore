@@ -1,0 +1,20 @@
+# Dependências e builds locais (reconstruídos dentro da imagem Docker)
+node_modules
+dist
+dist-ssr
+coverage
+
+# Arquivos de ambiente local (nunca enviar para o contexto de build)
+.env
+.env.local
+.env.*.local
+
+# Controle de versão, editor e logs
+.git
+.gitignore
+.vscode
+.idea
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
