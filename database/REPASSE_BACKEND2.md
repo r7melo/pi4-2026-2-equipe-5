@@ -6,20 +6,21 @@ Contrato final após as Entregas 1 e 2: `01_schema.sql` mais as migrations abaix
 
 ## Histórico e execução das migrations
 
-Há **10 migrations**, em ordem. As duas primeiras precedem o array `Sprint5` do `SchemaMigrator`; as **oito seguintes** compõem esse array e são aplicadas individualmente em transações próprias.
+Há **11 migrations**, em ordem. As duas primeiras precedem o array `Sprint5` do `SchemaMigrator`; as **nove seguintes** compõem esse array e são aplicadas individualmente em transações próprias.
 
 | Ordem | Migration | Efeito e observações |
 | --- | --- | --- |
 | 1 | `20261018_expansao_modelo.sql` | Expansão de clientes, usuários, obras, materiais e custos; equipes fixas, manutenção, auditoria, compartilhamento, constraints e índices. O schema novo já incorpora o baseline; o migrador também reconhece/adota a expansão instalada manualmente. |
 | 2 | `20261031_padroniza_perfil_engenharia.sql` | Renomeia EngenhariaObras para Engenharia preservando IDs/vínculos; recusa enum ambíguo ou sem perfil esperado. |
-| 3 | `20261122_01_status_em_solicitacao.sql` | Sprint5 1/8: acrescenta EmSolicitacao antes de Comprado no enum logístico. Precisa confirmar antes de usar o novo valor. |
-| 4 | `20261122_02_catalogo_produtos.sql` | Sprint5 2/8: cria produto e material.id_produto inicialmente opcional, FK RESTRICT e idx_material_produto. |
-| 5 | `20261122_03_materiais_corte.sql` | Sprint5 3/8: exige produto e status em todo material; default EmSolicitacao; triggers de inclusão e imutabilidade do vínculo. Aborta se houver materiais sem reconciliação. |
-| 6 | `20261122_04_equipes_temporais.sql` | Sprint5 4/8: equipe_temporal, equipe_integrante, período gerado, reserva e FKs compostas; converte vínculos fixos, torna programacao_obra.id_equipe opcional. A exclusão de sobreposição instalada nessa fase é removida na fase de 07/12. |
-| 7 | `20261122_05_redefinicao_senha.sql` | Sprint5 5/8: versão de credencial, hash de token, validade, consumo atômico e índices de redefinição de senha. |
-| 8 | `20261201_01_ajustes_finais_banco.sql` | Sprint5 6/8: confirmação de pagamento e equipe de manutenção opcionais; normaliza categoria e instala CHECK; remove leitores sem referências e inativa os demais, preservando perfil/enum; preenche emails ausentes dos dez clientes da fixture. |
-| 9 | `20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql` | Sprint5 7/8: converte Assistencia em Concluido + substatus Assistencia, adiciona substatus/CHECK/índice e o tipo de histórico MudancaSubStatus; remove as duas exclusões de agenda e cria GiST parcial não exclusivo para consultar sobreposições. |
-| 10 | `20261208_01_fluxo_financeiro_e_tags.sql` | Sprint5 8/8: painéis/endereço/prazo opcionais; enums de quatro colunas e seis tags; liberação para obra, pagamento_tag e índices financeiros. Backfill de confirmados somente quando cria coluna_financeira. |
+| 3 | `20261122_01_status_em_solicitacao.sql` | Sprint5 1/9: acrescenta EmSolicitacao antes de Comprado no enum logístico. Precisa confirmar antes de usar o novo valor. |
+| 4 | `20261122_02_catalogo_produtos.sql` | Sprint5 2/9: cria produto e material.id_produto inicialmente opcional, FK RESTRICT e idx_material_produto. |
+| 5 | `20261122_03_materiais_corte.sql` | Sprint5 3/9: exige produto e status em todo material; default EmSolicitacao; triggers de inclusão e imutabilidade do vínculo. Aborta se houver materiais sem reconciliação. |
+| 6 | `20261122_04_equipes_temporais.sql` | Sprint5 4/9: equipe_temporal, equipe_integrante, período gerado, reserva e FKs compostas; converte vínculos fixos, torna programacao_obra.id_equipe opcional. A exclusão de sobreposição instalada nessa fase é removida na fase de 07/12. |
+| 7 | `20261122_05_redefinicao_senha.sql` | Sprint5 5/9: versão de credencial, hash de token, validade, consumo atômico e índices de redefinição de senha. |
+| 8 | `20261201_01_ajustes_finais_banco.sql` | Sprint5 6/9: confirmação de pagamento e equipe de manutenção opcionais; normaliza categoria e instala CHECK; remove leitores sem referências e inativa os demais, preservando perfil/enum; preenche emails ausentes dos dez clientes da fixture. |
+| 9 | `20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql` | Sprint5 7/9: converte Assistencia em Concluido + substatus Assistencia, adiciona substatus/CHECK/índice e o tipo de histórico MudancaSubStatus; remove as duas exclusões de agenda e cria GiST parcial não exclusivo para consultar sobreposições. |
+| 10 | `20261208_01_fluxo_financeiro_e_tags.sql` | Sprint5 8/9: painéis/endereço/prazo opcionais; enums de quatro colunas e seis tags; liberação para obra, pagamento_tag e índices financeiros. Backfill de confirmados somente quando cria coluna_financeira. |
+| 11 | `20261215_01_saneamento_historico_pos_obra.sql` | Sprint5 9/9: converte transições legadas de assistência em MudancaSubStatus sem campos de status; reconcilia a conclusão ausente, preservando cronologia, observações e proteção do histórico. Reaplicação não duplica eventos. |
 
 O migrador serializa inicializações com advisory lock de sessão, liberado em finally; registra versão e checksum na mesma transação da fase. O baseline aceita `baseline-schema-v1`. Versões já registradas são conferidas pelo checksum. As fases Sprint5 confirmam separadamente, inclusive a inclusão de EmSolicitacao antes do corte.
 
@@ -28,7 +29,7 @@ SELECT version, checksum, aplicado_em
 FROM schema_migrations ORDER BY version;
 ```
 
-`04_catalogo_demonstracao.sql` é carga auxiliar, **não uma 11ª migration**. Antes do corte, o migrador só carrega a demonstração se o catálogo estiver vazio, existirem materiais sem produto e todos os materiais sem produto tiverem IDs entre 501 e 515. Em outras bases, reconciliar produto/status explicitamente. O runner carrega essa fixture após a fase 02 e antes da 03. A conversão temporal da fase 04 ainda pode recusar conflitos existentes nessa etapa; o estado final sem bloqueios chega com 07/12.
+`04_catalogo_demonstracao.sql` é carga auxiliar, **não integra a contagem de migrations**. Antes do corte, o migrador só carrega a demonstração se o catálogo estiver vazio, existirem materiais sem produto e todos os materiais sem produto tiverem IDs entre 501 e 515. Em outras bases, reconciliar produto/status explicitamente. O runner carrega essa fixture após a fase 02 e antes da 03. A conversão temporal da fase 04 ainda pode recusar conflitos existentes nessa etapa; o estado final sem bloqueios chega com 07/12.
 
 ## Adaptações obrigatórias no Backend 2
 
@@ -84,6 +85,6 @@ Histórico e auditoria rejeitam UPDATE/DELETE; a API deve inserir os registros n
 powershell -NoProfile -File tests/executar-banco-sprint5.ps1
 ```
 
-O runner usa PostgreSQL 16 descartável, reconstrói o legado para os **44 objetos** de testes_integridade.sql, testa catálogo antes do corte e schema final após as oito fases Sprint5. Confere dump/restore, preservação de materiais, equivalência novo/upgrade, reaplicação das migrations de 07/12 e 08/12, sobreposições concorrentes permitidas e consumo único concorrente de token. Não constitui teste dos fluxos Front/API nem do registro de versões pelo SchemaMigrator.
+O runner usa PostgreSQL 16 descartável, reconstrói o legado para os **44 objetos** de testes_integridade.sql, testa catálogo antes do corte e schema final após as nove fases Sprint5. Confere dump/restore, preservação de materiais, equivalência novo/upgrade, reaplicação das migrations de 07/12, 08/12 e 15/12 (histórico e sequência sem alterações), sobreposições concorrentes permitidas e consumo único concorrente de token. Não constitui teste dos fluxos Front/API nem do registro de versões pelo SchemaMigrator.
 
 `tests/executar-backend1.ps1` cobre build e suítes Backend 1. O arquivo `tests/database/testes_integridade.sql` foi atualizado com cobertura condicional para `pagamento_tag`: 46 objetos no schema inicial, preservando compatibilidade com o inventário legado de 44 objetos usado pelo runner Sprint5. O runner `tests/executar-banco-sprint5.ps1` segue sendo o validador principal do estado final com todas as migrations. Veja [índices e testes](INDICES_E_TESTES.md).

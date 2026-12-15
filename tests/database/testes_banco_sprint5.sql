@@ -2,10 +2,6 @@
 
 BEGIN;
 
--- O novo valor do enum deve ser aceito e o registro será desfeito no rollback final.
-INSERT INTO public.historico_obra (tipo_acao, id_obra, id_usuario)
-VALUES ('MudancaSubStatus', 308, 1);
-
 DO $testes$
 DECLARE
     produto_teste INT;
@@ -319,5 +315,74 @@ BEGIN
     END LOOP;
 END;
 $financeiro$;
+
+DO $historico_pos_obra$
+DECLARE
+    ultima_conclusao public.historico_obra%ROWTYPE;
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.historico_obra
+               WHERE tipo_acao = 'MudancaSubStatus'
+                 AND (status_anterior IS NOT NULL OR status_novo IS NOT NULL)) THEN
+        RAISE EXCEPTION 'MudancaSubStatus contém status de obra';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.historico_obra h JOIN public.obra o ON o.id = h.id_obra
+        WHERE o.status = 'Concluido' AND h.tipo_acao = 'MudancaStatus'
+          AND (h.status_anterior = 'Assistencia' OR h.status_novo = 'Assistencia')
+    ) THEN
+        RAISE EXCEPTION 'Obra concluída mantém assistência como transição de status';
+    END IF;
+
+    -- Espelha a cadeia cronológica exigida por conclusaoObra.ts, inclusive em empates.
+    IF EXISTS (
+        SELECT 1 FROM (
+            SELECT h.status_anterior, h.status_novo,
+                   lag(h.status_novo) OVER (PARTITION BY h.id_obra ORDER BY h.data_alteracao, h.id) AS anterior,
+                   row_number() OVER (PARTITION BY h.id_obra ORDER BY h.data_alteracao, h.id) AS ordem
+            FROM public.historico_obra h JOIN public.obra o ON o.id = h.id_obra
+            WHERE o.status = 'Concluido' AND h.tipo_acao = 'MudancaStatus'
+        ) cadeia
+        WHERE status_anterior IS NULL OR status_novo IS NULL OR status_anterior = status_novo
+           OR (ordem > 1 AND status_anterior IS DISTINCT FROM anterior)
+    ) OR EXISTS (
+        SELECT 1 FROM public.obra o
+        LEFT JOIN LATERAL (
+            SELECT h.status_novo FROM public.historico_obra h
+            WHERE h.id_obra = o.id AND h.tipo_acao = 'MudancaStatus'
+            ORDER BY h.data_alteracao DESC, h.id DESC LIMIT 1
+        ) ultima ON TRUE
+        WHERE o.status = 'Concluido'
+          AND EXISTS (SELECT 1 FROM public.historico_obra h WHERE h.id_obra = o.id)
+          AND ultima.status_novo IS DISTINCT FROM 'Concluido'
+    ) THEN
+        RAISE EXCEPTION 'Cadeia de status de obra concluída inválida';
+    END IF;
+
+    SELECT * INTO ultima_conclusao FROM public.historico_obra
+    WHERE id_obra = 308 AND tipo_acao = 'MudancaStatus'
+    ORDER BY data_alteracao DESC, id DESC LIMIT 1;
+    IF ultima_conclusao.status_novo IS DISTINCT FROM 'Concluido' OR NOT EXISTS (
+        SELECT 1 FROM public.historico_obra h
+        WHERE h.id_obra = 308 AND h.tipo_acao = 'MudancaSubStatus'
+          AND h.status_anterior IS NULL AND h.status_novo IS NULL
+          AND (h.data_alteracao, h.id) > (ultima_conclusao.data_alteracao, ultima_conclusao.id)
+    ) THEN
+        RAISE EXCEPTION 'Granja Silva sem conclusão seguida de substatus de pós-obra saneado';
+    END IF;
+    IF (SELECT count(*) FROM public.historico_obra WHERE id_obra = 308) <> 2 THEN
+        RAISE EXCEPTION 'Saneamento duplicou o histórico da obra 308';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                   WHERE tgrelid = 'public.historico_obra'::regclass
+                     AND tgname = 'trg_historico_somente_insert' AND tgenabled = 'O') THEN
+        RAISE EXCEPTION 'Proteção contra alteração do histórico não foi restaurada';
+    END IF;
+END;
+$historico_pos_obra$;
+
+-- Confere a inclusão do novo tipo após validar o histórico real do seed/upgrade.
+INSERT INTO public.historico_obra (tipo_acao, id_obra, id_usuario)
+VALUES ('MudancaSubStatus', 308, 1);
 
 ROLLBACK;

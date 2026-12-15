@@ -2,7 +2,7 @@
 
 **2º mapeamento — dezembro/2026 | PostgreSQL 16 | Entrega 3**
 
-Inventário do estado final: `01_schema.sql` mais migrations até `20261208_01_fluxo_financeiro_e_tags.sql`. A existência de índice não comprova uso pelo PostgreSQL: consulta, seletividade, estatísticas e volume determinam o plano. Esta revisão não executa EXPLAIN nem mede desempenho.
+Inventário do estado final: `01_schema.sql` mais migrations até a migration #11, `20261215_01_saneamento_historico_pos_obra.sql`. A existência de índice não comprova uso pelo PostgreSQL: consulta, seletividade, estatísticas e volume determinam o plano. Esta revisão não executa EXPLAIN nem mede desempenho.
 
 ## Índices explícitos do schema final
 
@@ -135,9 +135,9 @@ Executado após `20261122_01` e `20261122_02`, antes de `20261122_03`. Verifica 
 
 ### testes_banco_sprint5.sql — contrato final
 
-Executado após as oito fases Sprint5, nos caminhos novo e atualizado. Valida materiais reconciliados, custo/nome copiados, produto ativo e obrigatório, conversão temporal, instalador ativo, contenção do intervalo, equipe obrigatória, reordenação com coerência da FK de período, preservação de manutenção e liberação de reservas na exclusão lógica.
+Executado após as nove fases Sprint5, nos caminhos novo e atualizado. Valida materiais reconciliados, custo/nome copiados, produto ativo e obrigatório, conversão temporal, instalador ativo, contenção do intervalo, equipe obrigatória, reordenação com coerência da FK de período, preservação de manutenção e liberação de reservas na exclusão lógica.
 
-Cobre consumo/expiração de token e versão de credencial; ajustes de categorias/leitores/emails; conversão de Assistencia para substatus; CHECK do substatus fora de Concluido; ausência das exclusões e presença do GiST não exclusivo; sobreposição inclusiva permitida. Também cobre criação financeira com campos opcionais, quatro colunas/seis tags, defaults/backfill, rejeição de valores inválidos, duplicata de tag, cascatas e índices financeiros. Não é um inventário exaustivo de todos os objetos do schema final.
+Cobre consumo/expiração de token e versão de credencial; ajustes de categorias/leitores/emails; conversão de Assistencia para substatus; CHECK do substatus fora de Concluido; ausência das exclusões e presença do GiST não exclusivo; sobreposição inclusiva permitida. Também cobre criação financeira com campos opcionais, quatro colunas/seis tags, defaults/backfill, rejeição de valores inválidos, duplicata de tag, cascatas e índices financeiros. A migration #11 é validada pelo histórico da obra 308, por substatus sem campos de status e pela cadeia de transições encerrada em Concluido. Não é um inventário exaustivo de todos os objetos do schema final.
 
 ## Runners PowerShell
 
@@ -146,7 +146,7 @@ Cobre consumo/expiração de token e versão de credencial; ajustes de categoria
 | `tests/executar-banco-sprint5.ps1` | PostgreSQL 16 isolado em container aleatório, sem rede/portas e sem Compose. Reconstrói legado, executa inventário de 44 objetos, dump/restore, confirma enum em sessão separada, testa catálogo nos dois caminhos, verifica proteção do corte antes da reconciliação, carrega demonstração e aplica fases restantes. |
 | `tests/executar-backend1.ps1` | Cria PostgreSQL 16 e rede Docker exclusivos; usa SDK .NET 8, build da API e suites perfis/usuarios/cadastros/operacoes, removendo recursos próprios em finally. O arquivo `tests/database/testes_integridade.sql` agora cobre condicionalmente `pagamento_tag` no schema inicial (46 objetos), mantendo compatibilidade com a reconstrução legada de 44 objetos do runner Sprint5. O runner `tests/executar-banco-sprint5.ps1` valida o estado final completo após todas as migrations. |
 
-O runner Sprint5 compara schemas finais novo/upgrade e dados originais dos materiais, reaplica 07/12 e 08/12 conferindo schema e preservação das escolhas financeiras/tags, e abre duas conexões para comprovar **duas alocações sobrepostas aceitas sem 23P01** e **um único consumo do mesmo token**. Não verifica registro/checksums do SchemaMigrator nem fluxos Front/API. Os arquivos SQL de testes são executados por psql; as migrations são aplicadas diretamente pelo runner.
+O runner Sprint5 compara schemas finais novo/upgrade e dados originais dos materiais, reaplica 07/12, 08/12 e 15/12 conferindo schema, preservação das escolhas financeiras/tags e igualdade do histórico e da sequência (sem eventos duplicados), e abre duas conexões para comprovar **duas alocações sobrepostas aceitas sem 23P01** e **um único consumo do mesmo token**. Não verifica registro/checksums do SchemaMigrator nem fluxos Front/API. Os arquivos SQL de testes são executados por psql; as migrations são aplicadas diretamente pelo runner.
 
 ```powershell
 powershell -NoProfile -File tests/executar-banco-sprint5.ps1
