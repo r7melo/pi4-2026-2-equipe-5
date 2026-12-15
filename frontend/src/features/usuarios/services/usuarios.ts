@@ -8,7 +8,8 @@ const erroSchema = z.object({ error: z.object({ code: z.string().optional() }).o
 
 export async function criarUsuario(payload: CriarUsuarioPayload, sessao403?: number): Promise<UsuarioCriado> {
   try {
-    const resposta = await api.post<UsuarioCriado>("/usuarios", payload, { timeout: 15_000, suprimirToast403: true, sessao403, politica401: "sessao" });
+    const { nome, email, perfil } = payload;
+    const resposta = await api.post<UsuarioCriado>("/usuarios", { nome, email, perfil }, { timeout: 15_000, suprimirToast403: true, sessao403, politica401: "sessao" });
     if (resposta.status !== 201) {
       throw new ApiErro(resposta.status, "UNEXPECTED_RESPONSE", "Não foi possível confirmar o cadastro.");
     }

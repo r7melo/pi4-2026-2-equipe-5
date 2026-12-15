@@ -68,10 +68,6 @@ const idUsuarioMockSchema = z.number().int().positive().refine(Number.isSafeInte
 const cadastroUsuarioMockSchema = z.object({
   nome: z.string().trim().min(3).max(200),
   email: z.string().trim().toLowerCase().max(200).regex(EMAIL_USUARIO),
-  senha: z.string().refine((senha) => {
-    const tamanho = new TextEncoder().encode(senha).byteLength;
-    return tamanho >= 6 && tamanho <= 72;
-  }),
   perfil: perfilUsuarioMockSchema,
 });
 

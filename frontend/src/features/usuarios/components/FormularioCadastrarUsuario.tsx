@@ -10,7 +10,6 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiErro } from "@/shared/api/api";
 import type { FormularioCadastroProps } from "../types/gestaoUsuarios";
-import { BotaoVisibilidadeSenha } from "@/shared/components/ui/BotaoVisibilidadeSenha";
 import { Input } from "@/shared/components/ui/Input";
 import { Button } from "@/shared/components/ui/Button";
 import { SelectCampo } from "@/shared/components/ui/SelectCampo";
@@ -19,7 +18,7 @@ import type { CadastroUsuarioEntrada, CadastroUsuarioDados } from "../types/usua
 import { useCriarUsuario } from "../hooks/useUsuarios";
 
 const VALORES_INICIAIS: CadastroUsuarioEntrada = {
-  nome: "", email: "", senha: "", perfil: "",
+  nome: "", email: "", perfil: "",
 };
 const OPCOES_PERFIL = [
   { valor: "", rotulo: "Selecionar perfil" },
@@ -30,7 +29,6 @@ const CLASSE_LABEL = "block text-sm font-medium text-foreground-secondary";
 export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onSemPermissao, emModal = false, onCancelar }: FormularioCadastroProps) {
   const capturarContexto = useContextoUsuario();
   const [semPermissao, setSemPermissao] = useState(false);
-  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [focoPendente, setFocoPendente] = useState(false);
   const travaEnvio = useRef(false);
   const form = useForm<CadastroUsuarioEntrada, undefined, CadastroUsuarioDados>({
@@ -42,7 +40,7 @@ export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onS
   const { register, control, handleSubmit, reset, setError, setFocus,
     formState: { errors, isSubmitting } } = form;
   const cadastro = useCriarUsuario();
-  function negarAcesso() { reset(VALORES_INICIAIS); setMostrarSenha(false); setSemPermissao(true); onSemPermissao?.(); }
+  function negarAcesso() { reset(VALORES_INICIAIS); setSemPermissao(true); onSemPermissao?.(); }
   const ocupado = isSubmitting || cadastro.isPending;
   useEffect(() => { onOcupado?.(ocupado); }, [ocupado, onOcupado]);
 
@@ -64,7 +62,6 @@ export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onS
       toast.success("Usuário cadastrado com sucesso.");
       if (onConcluido) { onConcluido(); return; }
       reset(VALORES_INICIAIS);
-      setMostrarSenha(false);
       setFocoPendente(true);
     } catch (erro) {
       if (!vigente() || erroDaSessaoAnterior(erro)) { erroObsoleto = true; return; }
@@ -150,51 +147,32 @@ export default function FormularioCadastrarUsuario({ onConcluido, onOcupado, onS
           {...register("email")}
           error={errors.email?.message}
         />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
-          <div className="space-y-1.5">
-            <label htmlFor="usuario-perfil" className={CLASSE_LABEL}>Perfil de acesso</label>
-            <Controller
-              name="perfil"
-              control={control}
-              render={({ field }) => (
-                <SelectCampo
-                  id="usuario-perfil"
-                  valor={field.value}
-                  onChange={field.onChange}
-                  opcoes={OPCOES_PERFIL}
-                  tamanho="md"
-                  invalido={!!errors.perfil}
-                  ariaDescribedBy={errors.perfil ? "usuario-perfil-erro" : undefined}
-                  className="h-11 rounded-lg px-3.5"
-                  ref={field.ref}
-                />
-              )}
-            />
-            {errors.perfil && (
-              <p id="usuario-perfil-erro" className="text-xs text-destructive">
-                {errors.perfil.message}
-              </p>
-            )}
-          </div>
-          <Input
-            id="usuario-senha"
-            type={mostrarSenha ? "text" : "password"}
-            label="Senha inicial"
-            placeholder="Mínimo 8 caracteres"
-            autoComplete="new-password"
-            required
-            className="h-11 py-0 pr-14"
-            {...register("senha")}
-            error={errors.senha?.message}
-            acaoDireita={
-              <BotaoVisibilidadeSenha
-                visivel={mostrarSenha}
-                onAlternar={() => setMostrarSenha((visivel) => !visivel)}
-                disabled={ocupado}
+        <div className="space-y-1.5">
+          <label htmlFor="usuario-perfil" className={CLASSE_LABEL}>Perfil de acesso</label>
+          <Controller
+            name="perfil"
+            control={control}
+            render={({ field }) => (
+              <SelectCampo
+                id="usuario-perfil"
+                valor={field.value}
+                onChange={field.onChange}
+                opcoes={OPCOES_PERFIL}
+                tamanho="md"
+                invalido={!!errors.perfil}
+                ariaDescribedBy={errors.perfil ? "usuario-perfil-erro" : undefined}
+                className="h-11 rounded-lg px-3.5"
+                ref={field.ref}
               />
-            }
+            )}
           />
+          {errors.perfil && (
+            <p id="usuario-perfil-erro" className="text-xs text-destructive">
+              {errors.perfil.message}
+            </p>
+          )}
         </div>
+        <p className="text-sm text-muted-foreground">A senha inicial será gerada automaticamente e enviada para o e-mail informado.</p>
         <div className="pt-3 border-t border-border-subtle flex items-center justify-end gap-2">
           {onCancelar && (
             <Button type="button" variant="outline" onClick={onCancelar} disabled={ocupado} className="h-10">

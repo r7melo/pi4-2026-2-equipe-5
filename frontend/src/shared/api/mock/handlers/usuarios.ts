@@ -15,7 +15,8 @@ export function registrarUsuarios(mock: MockAdapter): void {
       const parsed = validarCadastroUsuarioMock(extrairDados<unknown>(config.data));
       if (!parsed.success) return erroUsuarioMock(400, "VALIDATION_ERROR", "Dados inválidos.");
       const dados = parsed.data;
-      const senhaHash = await gerarHashSenhaMock(dados.senha);
+      // O mock gera a credencial, mas não simula entrega por e-mail.
+      const senhaHash = await gerarHashSenhaMock(`Aa1${crypto.randomUUID()}`);
   
       // Seção síncrona: nenhuma suspensão entre releitura, validação e persistência.
       const operadorAtual = resolverUsuarioAutenticadoMock(config.headers?.Authorization);

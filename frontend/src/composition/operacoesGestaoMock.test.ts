@@ -100,12 +100,16 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
       {
         nome: "Lucas Campo",
         email: emailInicial,
-        senha: "Senha123!",
         perfil: "InstaladorCampo",
       },
       sessao,
     );
     expect(criado).not.toHaveProperty("equipeId");
+    expect(criado).not.toHaveProperty('senha');
+    expect(criado).not.toHaveProperty('senhaHash');
+    expect(JSON.parse(mock!.history.post.at(-1)!.data)).toEqual({
+      nome: 'Lucas Campo', email: emailInicial, perfil: 'InstaladorCampo',
+    });
 
     const listagemInicial = await listarUsuarios(
       { page: 1, pageSize: 20, busca: emailInicial, ativo: "true" },
@@ -156,7 +160,6 @@ describe("gestaoUsuarios alinhada ao contrato oficial sem equipe fixa", () => {
       {
         nome: "Rafael Sem Equipe",
         email: emailTeste,
-        senha: "Senha123!",
         perfil: "InstaladorCampo",
       },
       sessao,

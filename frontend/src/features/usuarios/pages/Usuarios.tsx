@@ -91,7 +91,7 @@ export default function Usuarios({ usuarioId }: UsuariosProps) {
         <Modal
           isOpen
           titulo="Cadastrar usuário"
-          subtitulo="Defina acesso e senha inicial para o novo colaborador."
+          subtitulo="Informe os dados e o perfil de acesso do novo colaborador."
           tamanho="md"
           onClose={fechar}
           fecharBloqueado={ocupado}
