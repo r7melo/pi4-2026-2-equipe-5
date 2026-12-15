@@ -4,6 +4,13 @@ import { dataCivilValida } from "@/shared/lib/datas/civil";
 import { instanteISOValido } from "@/shared/lib/datas/instantes";
 import { equipeTemporalSchema } from "@/shared/lib/equipeTemporal";
 import { z } from "zod";
+import { COLUNA_FINANCEIRA_IDS, TAG_FINANCEIRA_IDS } from "@/shared/types/relatorios";
+
+export const camposFluxoFinanceiroSchema = z.object({
+  colunaFinanceira: z.enum(COLUNA_FINANCEIRA_IDS).optional(),
+  liberadaParaObra: z.boolean().optional(),
+  tags: z.array(z.enum(TAG_FINANCEIRA_IDS)).optional(),
+});
 const id = z.number().int().positive().refine(Number.isSafeInteger);
 const registro = z.object({ id }).passthrough();
 const status = z.enum(["MaterialComprado", "NoDeposito", "Separado", "EmAndamento", "Concluido", "Assistencia"]);
@@ -19,7 +26,7 @@ const material = registro.extend({ obraId: id, produtoId: id, produtoNome: z.str
 const historico = historicoObraSchema;
 const comentario = registro.extend({ obraId: id, tipo: z.enum(["Cartao", "Manutencao", "Timeline"]).optional(), descricao: z.string(), dataRegistro: instante, usuario: autor });
 const relatorio = z.object({ obraId: id, receita: z.number(), custoTotal: z.number(), lucro: z.number(), itens: z.array(z.object({ descricao: z.string(), valor: z.number() })) }).passthrough();
-const itemCusto = z.object({ custoMaoObra: z.number().nullable().optional(), custoInsumos: z.number().nullable().optional(), valorObra: z.number().nullable().optional(), dataConfirmacaoPagamento: dataOpcional });
+const itemCusto = camposFluxoFinanceiroSchema.extend({ custoMaoObra: z.number().nullable().optional(), custoInsumos: z.number().nullable().optional(), valorObra: z.number().nullable().optional(), dataConfirmacaoPagamento: dataOpcional });
 const gestao = z.object({ versao: z.literal(1), novos: z.array(registro), contas: z.record(z.string(), registro), revisoes: z.record(z.string(), z.string()), acessos: z.record(z.string(), z.number()) }).strict();
 const formatos: Record<string, z.ZodType> = {
   mock_obras_v3: z.array(obra), mock_detalhes_v1: z.record(z.string(), detalhe),

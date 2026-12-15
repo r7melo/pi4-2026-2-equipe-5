@@ -10,6 +10,8 @@ import { DollarSign, FileText } from "lucide-react";
 import { useCatalogoObras } from "@/shared/hooks/useCatalogoObras";
 import { PainelDRE } from "../components/PainelDreObra";
 import { SeletorObraFinanceiro } from "../components/SeletorObraFinanceiro";
+import { SegmentedControl } from "@/shared/components/ui/SegmentedControl";
+import { QuadroFinanceiro } from "../components/QuadroFinanceiro";
 export default function Financeiro() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,6 +26,7 @@ export default function Financeiro() {
   } = useCatalogoObras();
 
   const stateObraId = (location.state as { selectedObraId?: number } | null)?.selectedObraId ?? null;
+  const [aba, setAba] = useState<"quadro" | "dre">(stateObraId !== null ? "dre" : "quadro");
   const [obraIdSelecionadaState, setObraIdSelecionada] = useState<number | null>(stateObraId);
   const primeiroObraId = listaObras?.itens?.[0]?.id ?? null;
   const obraIdSelecionada = obraIdSelecionadaState ?? primeiroObraId;
@@ -33,7 +36,14 @@ export default function Financeiro() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-background-app">
       <PageHeader title="Financeiro" />
-      {loadingObras ? (
+      <div className="px-4 sm:px-6 py-3 border-b border-border-subtle shrink-0">
+        <SegmentedControl valor={aba} onChange={setAba} ariaLabel="Visualização do financeiro" tamanho="sm"
+          opcoes={[{ valor: "quadro", rotulo: "Fluxo Financeiro" }, { valor: "dre", rotulo: "Custos e DRE" }]} />
+      </div>
+      {aba === "quadro" ? <QuadroFinanceiro key={sessaoAtual} perfil={perfil} onAbrirDre={obraId => {
+        setObraIdSelecionada(obraId);
+        setAba("dre");
+      }} /> : loadingObras ? (
         <FeedbackLoading mensagem="Carregando obras do módulo financeiro..." />
       ) : erroObras ? (
         <FeedbackErro
