@@ -42,7 +42,16 @@ ALTER TABLE public.obra ALTER COLUMN quantidade_paineis SET NOT NULL;
 ALTER TABLE public.obra ALTER COLUMN endereco SET NOT NULL;
 ALTER TABLE public.obra DROP COLUMN substatus_pos_conclusao;
 DROP TYPE public.substatus_pos_conclusao_enum;
-UPDATE public.obra SET status = 'Assistencia' WHERE id = 308;
+UPDATE public.obra SET status = 'Assistencia', data_inicio_real = NULL, data_fim_real = NULL WHERE id = 308;
+-- Reproduz o seed legado defeituoso, sem a conclusão explícita da obra 308.
+ALTER TABLE public.historico_obra DISABLE TRIGGER trg_historico_somente_insert;
+DELETE FROM public.historico_obra WHERE id = 9015;
+UPDATE public.historico_obra
+SET status_anterior = 'Concluido', status_novo = 'Assistencia',
+    data_alteracao = '2026-10-02 07:00:00',
+    observacao = 'Cliente relatou problema no inversor.', id_usuario = 5
+WHERE id = 9014;
+ALTER TABLE public.historico_obra ENABLE TRIGGER trg_historico_somente_insert;
 ALTER TABLE public.programacao_obra ADD CONSTRAINT ex_programacao_equipe_periodo
     EXCLUDE USING gist (id_equipe WITH =, daterange(data_inicio, data_fim, '[]') WITH &&);
 SQL
@@ -104,11 +113,19 @@ for base in novo atualizado; do
     migracao_s5 "$base" 20261201_01_ajustes_finais_banco.sql
     migracao_s5 "$base" 20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql
     migracao_s5 "$base" 20261208_01_fluxo_financeiro_e_tags.sql
+    migracao_s5 "$base" 20261215_01_saneamento_historico_pos_obra.sql
+    psql_s5 -At -d "$base" -c 'COPY (SELECT * FROM public.historico_obra ORDER BY id) TO STDOUT' > "/tmp/$base.historico_antes"
+    psql_s5 -At -d "$base" -c 'SELECT last_value, is_called FROM public.historico_obra_id_seq' > "/tmp/$base.sequencia_antes"
     pg_dump -U postgres --schema-only --no-owner --no-privileges "$base" -f "/tmp/$base.antes_reaplicar.sql"
     sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.antes_reaplicar.sql" > "/tmp/$base.antes_reaplicar"
     # Reaplicar também deve funcionar, preservando schema e dados convertidos.
     migracao_s5 "$base" 20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql
     migracao_s5 "$base" 20261208_01_fluxo_financeiro_e_tags.sql
+    migracao_s5 "$base" 20261215_01_saneamento_historico_pos_obra.sql
+    psql_s5 -At -d "$base" -c 'COPY (SELECT * FROM public.historico_obra ORDER BY id) TO STDOUT' > "/tmp/$base.historico_depois"
+    psql_s5 -At -d "$base" -c 'SELECT last_value, is_called FROM public.historico_obra_id_seq' > "/tmp/$base.sequencia_depois"
+    cmp -s "/tmp/$base.historico_antes" "/tmp/$base.historico_depois"
+    cmp -s "/tmp/$base.sequencia_antes" "/tmp/$base.sequencia_depois"
     pg_dump -U postgres --schema-only --no-owner --no-privileges "$base" -f "/tmp/$base.schema.sql"
     sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' "/tmp/$base.schema.sql" > "/tmp/$base.schema"
     cmp -s "/tmp/$base.antes_reaplicar" "/tmp/$base.schema"
@@ -139,7 +156,7 @@ done
 cmp -s /tmp/novo.schema /tmp/atualizado.schema
 psql_s5 -At -d atualizado -c 'COPY (SELECT id,tipo,quantidade,quantidade_utilizada,custo_unitario,status_logistico,id_obra FROM public.material ORDER BY id) TO STDOUT' >/tmp/atualizado.materiais
 cmp -s /tmp/legado.materiais /tmp/atualizado.materiais
-echo 'PASSOU: corte protegido, materiais reconciliados, equipes, senha e schemas finais equivalentes.'
+echo 'PASSOU: corte protegido, materiais reconciliados, equipes, senha, historico pos-obra idempotente e schemas finais equivalentes.'
 
 psql_s5 -d atualizado <<'SQL'
 BEGIN;

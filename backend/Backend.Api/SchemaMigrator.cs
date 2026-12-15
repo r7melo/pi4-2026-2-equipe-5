@@ -19,6 +19,7 @@ internal static class SchemaMigrator
         "20261201_01_ajustes_finais_banco.sql",
         "20261207_01_gantt_sem_bloqueios_e_substatus_obra.sql",
         "20261208_01_fluxo_financeiro_e_tags.sql",
+        "20261215_01_saneamento_historico_pos_obra.sql",
     ];
     private const string CorteMateriais = "20261122_03_materiais_corte.sql";
 
