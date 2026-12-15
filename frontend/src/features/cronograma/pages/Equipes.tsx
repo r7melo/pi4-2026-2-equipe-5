@@ -62,15 +62,25 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true
   );
+  const [cabecalhoAmplo, setCabecalhoAmplo] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1280px)').matches : true
+  );
   const buscaInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(min-width: 768px)');
+    const mqCabecalho = window.matchMedia('(min-width: 1280px)');
     const sync = () => setIsDesktop(mq.matches);
+    const syncCabecalho = () => setCabecalhoAmplo(mqCabecalho.matches);
     sync();
+    syncCabecalho();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    mqCabecalho.addEventListener('change', syncCabecalho);
+    return () => {
+      mq.removeEventListener('change', sync);
+      mqCabecalho.removeEventListener('change', syncCabecalho);
+    };
   }, []);
 
   useEffect(() => {
@@ -156,11 +166,11 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
     <PageHeader
       title="Cronograma de Equipes"
       ocultarMenuLateral={modo.ativo}
-      badge={!modo.ativo && isDesktop ? alternadorVisao(false) : undefined}
+      badge={!modo.ativo && cabecalhoAmplo ? alternadorVisao(false) : undefined}
       extraRow={
-        !modo.ativo && !isDesktop ? (
+        !modo.ativo && !cabecalhoAmplo ? (
           <div className="w-full flex items-center gap-1.5 pt-1.5 border-t border-border-subtle/60">
-            {alternadorVisao(true)}
+            {alternadorVisao(!isDesktop)}
             {visao === 'gantt' && (
               <SearchInput
                 ref={buscaInputRef}
@@ -176,7 +186,7 @@ export default function Equipes({ obras, carregandoObras = false, mapaHomologaco
         ) : undefined
       }
     >
-      {!modo.ativo && isDesktop && visao === 'gantt' && (
+      {!modo.ativo && cabecalhoAmplo && visao === 'gantt' && (
         <SearchInput
           ref={buscaInputRef}
           tamanho="xs"

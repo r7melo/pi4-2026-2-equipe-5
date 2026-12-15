@@ -33,7 +33,8 @@ export const useAuthStore = create<AuthState>()(
       storage: createJSONStorage(() => localStorage),
       merge: (persistido, atual) => {
         const salvo = persistido as Partial<AuthState> | undefined;
-        if (!salvo?.token || !salvo.usuario || !instanteISOValido(salvo.expiresAt)) {
+        // A restauração ocorre antes das rotas: credenciais já expiradas não montam a árvore privada.
+        if (!salvo?.token || !salvo.usuario || !instanteISOValido(salvo.expiresAt) || Date.parse(salvo.expiresAt) <= Date.now()) {
           return { ...atual, token: null, usuario: null, expiresAt: null };
         }
         return { ...atual, token: salvo.token, usuario: salvo.usuario, expiresAt: salvo.expiresAt };

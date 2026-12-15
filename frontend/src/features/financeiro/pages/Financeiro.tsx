@@ -72,7 +72,7 @@ export default function Financeiro() {
             obraIdSelecionada={obraIdSelecionada}
             onSelecionar={setObraIdSelecionada}
           />
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6">
+          <div className="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-4 sm:p-6">
             <div className="max-w-5xl mx-auto">
               {obraAtual ? (
                 <PainelDRE

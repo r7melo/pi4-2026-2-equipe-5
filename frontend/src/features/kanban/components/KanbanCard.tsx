@@ -58,7 +58,7 @@ const KanbanCardConteudo = memo(function KanbanCardConteudo({ card, onSelect, ma
       ativavel ? 'cursor-pointer hover:border-border-strong' : 'cursor-default', canDrag && 'active:cursor-grabbing', isDragging && 'shadow-xl border-info ring-2 ring-info/20')}>
     {ativavel && <button type="button" aria-label={`Obra ${card.id}: ${card.clienteNome} - Etapa ${rotulo}`} onClick={abrir} className="absolute inset-0 z-0 rounded-lg cursor-pointer" />}
     <div className="relative pointer-events-none">
-      <KanbanCardVisual card={card} hojeCivil={hojeCivil} statusMaterial={statusMaterial ?? calcularStatusGargalo(materiaisObra)} acaoDireita={
+      <KanbanCardVisual card={card} hojeCivil={hojeCivil} tooltipPrazo={!somenteLeitura && !isDragging} statusMaterial={statusMaterial ?? calcularStatusGargalo(materiaisObra)} acaoDireita={
         <div className="relative z-10 pointer-events-auto flex items-center gap-0.5 shrink-0">
           {perfil === 'Financeiro' && <span className="p-0.5 text-subtle-foreground inline-flex" title="Somente leitura para o seu perfil"><Lock className="w-3.5 h-3.5" aria-hidden="true" /><span className="sr-only">Somente leitura para o seu perfil</span></span>}
           {canDrag && <Menu.Trigger handle={menuHandle} payload={card} id={`mover-obra-${card.id}`} aria-label="Mover para..." title="Mover para..."

@@ -58,9 +58,9 @@ function PainelDREConteudo({
   const textoCusto = (valor: number) => (valor > 0 ? `-${formatarMoeda(valor)}` : formatarMoeda(0));
 
   return (
-    <div className="space-y-5">
-      <div className="bg-surface rounded-xl border border-border-subtle p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+    <div className="@container/dre space-y-5">
+      <div className="bg-surface rounded-xl border border-border-subtle p-4 flex flex-col @2xl/dre:flex-row @2xl/dre:items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className="text-sm font-bold text-foreground truncate">{clienteNome}</h2>
             <Badge variante={varianteStatusObra(statusObra)} tamanho="xs" comBorda>
@@ -73,7 +73,7 @@ function PainelDREConteudo({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full @2xl/dre:w-auto max-w-full shrink-0">
           {podeGerenciarCustos && (
             <Button
               ref={botaoLancamento}
@@ -82,7 +82,7 @@ function PainelDREConteudo({
                 evento.currentTarget.focus();
                 setModalAberto(true);
               }}
-              className="flex-1 sm:flex-none justify-center h-8 px-3 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-nowrap"
+              className="flex-auto @2xl/dre:flex-none min-w-0 justify-center min-h-8 h-auto px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-normal"
             >
               <PlusCircle className="w-3.5 h-3.5 shrink-0" />
               Lançar / Atualizar Custos
@@ -97,7 +97,7 @@ function PainelDREConteudo({
                   state: { from: "/financeiro", selectedObraId: obraId },
                 })
               }
-              className="flex-1 sm:flex-none justify-center h-8 px-3 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-nowrap"
+              className="flex-auto @2xl/dre:flex-none min-w-0 justify-center min-h-8 h-auto px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium cursor-pointer whitespace-normal"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               Ver Obra
@@ -116,13 +116,13 @@ function PainelDREConteudo({
           {bannerParcial.descricao}
         </AlertBanner>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-surface rounded-xl p-5 border border-border-subtle">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4">
+        <div className="min-w-0 bg-surface rounded-xl p-5 border border-border-subtle">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold text-muted-foreground">Valor da Obra (Receita)</p>
             <DollarSign className="w-4 h-4 text-muted-foreground" />
           </div>
-          <p className="text-2xl font-bold font-mono tracking-tight tabular-nums text-foreground">
+          <p className="text-2xl font-bold font-mono tracking-tight tabular-nums text-foreground wrap-anywhere">
             {formatarMoeda(apuracao.valorObra)}
           </p>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -130,12 +130,12 @@ function PainelDREConteudo({
           </p>
         </div>
 
-        <div className="bg-surface rounded-xl p-5 border border-border-subtle">
+        <div className="min-w-0 bg-surface rounded-xl p-5 border border-border-subtle">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-semibold text-muted-foreground">Custo Total Apurado</p>
             <TrendingDown className="w-4 h-4 text-destructive" />
           </div>
-          <p className="text-2xl font-bold font-mono tracking-tight tabular-nums text-foreground">
+          <p className="text-2xl font-bold font-mono tracking-tight tabular-nums text-foreground wrap-anywhere">
             {formatarMoeda(apuracao.custoTotal)}
           </p>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -144,7 +144,7 @@ function PainelDREConteudo({
         </div>
 
         <div
-          className={`rounded-xl p-5 border ${
+          className={`min-w-0 rounded-xl p-5 border ${
             positivo
               ? "bg-success-light/30 border-success-border/60"
               : "bg-destructive-light/30 border-destructive-border/60"
@@ -159,7 +159,7 @@ function PainelDREConteudo({
             />
           </div>
           <p
-            className={`text-2xl font-bold font-mono tracking-tight tabular-nums ${
+            className={`text-2xl font-bold font-mono tracking-tight tabular-nums wrap-anywhere ${
               positivo ? "text-success" : "text-destructive"
             }`}
           >

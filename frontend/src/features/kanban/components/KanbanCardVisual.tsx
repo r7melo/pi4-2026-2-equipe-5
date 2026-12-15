@@ -5,6 +5,7 @@ import { obterMetaStatusLogistico } from "@/shared/constants/statusLogistico";
 import type { ObraKanbanCard } from "../types/kanban";
 import { cn } from "@/shared/lib/utils";
 import { getIniciaisNome, calcularDiasRestantes } from "./kanbanUtils";
+import { PrazoContratualTooltip } from "./PrazoContratualTooltip";
 
 function getCategoriaCardBadgeStyle(categoria: string | null): string {
   switch (categoria?.toLowerCase()) {
@@ -22,9 +23,10 @@ export interface KanbanCardVisualProps {
   hojeCivil: string;
   statusMaterial?: StatusLogistico;
   acaoDireita?: React.ReactNode;
+  tooltipPrazo?: boolean;
 }
 
-export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMaterial, acaoDireita, hojeCivil }: KanbanCardVisualProps) {
+export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMaterial, acaoDireita, hojeCivil, tooltipPrazo = true }: KanbanCardVisualProps) {
   const prazoRestante = calcularDiasRestantes(card.dataFimEstimada, card.status, hojeCivil);
   const iniciaisAutor = getIniciaisNome(card.atualizadoPor || "Carlos Administrador");
   const metaStatusMaterial = statusMaterial ? obterMetaStatusLogistico(statusMaterial) : null;
@@ -77,20 +79,24 @@ export const KanbanCardVisual = memo(function KanbanCardVisual({ card, statusMat
             <Sun className="w-3 h-3 text-subtle-foreground shrink-0" aria-hidden="true" />
             {card.quantidadePaineis ?? '—'}
           </span>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 whitespace-nowrap",
-              prazoRestante.concluido
-                ? "text-muted-foreground"
-                : prazoRestante.urgente
-                ? "text-destructive font-semibold"
-                : "text-muted-foreground"
-            )}
-            title={card.prazoContratualDias == null ? "Prazo contratual não informado" : `Prazo: ${card.prazoContratualDias}d`}
-          >
-            <Calendar className="w-3 h-3 text-subtle-foreground shrink-0" aria-hidden="true" />
-            {prazoRestante.texto}
-          </span>
+          <PrazoContratualTooltip obraId={card.id} prazo={card.prazoContratualDias} disabled={!tooltipPrazo}>
+            <span
+              tabIndex={tooltipPrazo ? 0 : undefined}
+              aria-label={`Prazo da obra ${card.id}: ${prazoRestante.texto}`}
+              className={cn(
+                "inline-flex items-center gap-1 whitespace-nowrap rounded focus-visible:outline-2 focus-visible:outline-ring",
+                tooltipPrazo && "pointer-events-auto",
+                prazoRestante.concluido
+                  ? "text-muted-foreground"
+                  : prazoRestante.urgente
+                  ? "text-destructive font-semibold"
+                  : "text-muted-foreground"
+              )}
+            >
+              <Calendar className="w-3 h-3 text-subtle-foreground shrink-0" aria-hidden="true" />
+              {prazoRestante.texto}
+            </span>
+          </PrazoContratualTooltip>
         </div>
 
         <span
